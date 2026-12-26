@@ -39,6 +39,29 @@ def load(role,channel,clock="power",include_censored=False):
         raise ValueError("No matching labels for this role, channel and clock")
     return tuple(pd.concat(frames,verify_integrity=True) for frames in zip(*parts))
 
+def load_target(role, channel, task="rul", early_weight=1.0):
+    """Return X, target Series, sample weight. RUL in working minutes or 150-min class."""
+    if channel not in ("voltage", "feed") or task not in ("rul", "alarm"):
+        raise ValueError((channel, task))
+    if not np.isfinite(early_weight) or early_weight <= 0 or (role != "train" and early_weight != 1):
+        raise ValueError("Only training samples may be reweighted")
+    name = channel + ("_estimate_min" if task == "rul" else "_within_150")
+    parts = []
+    for cid in CYCLES.index[CYCLES.role == role]:
+        x,y = read_pair(cid)
+        target = y[name].dropna().astype(float if task == "rul" else int)
+        if target.empty:
+            continue
+        x = x.loc[target.index]
+        reliable = x.gun_min.notna() | ((CYCLES.loc[cid,"left_censored"] == 0)
+                                       & x.unobserved_power_h.le(600/3600))
+        early = reliable & x.gun_min.fillna(x.observed_power_on_h*60).le(60)
+        weight = pd.Series(np.where(early, early_weight, 1.),index=x.index,name="weight")
+        parts.append((x,target,weight))
+    if not parts:
+        raise ValueError("No matching labels")
+    return tuple(pd.concat(frames,verify_integrity=True) for frames in zip(*parts))
+
 def check():
     hashes=ROOT/"SHA256SUMS.txt"
     for line in hashes.read_text(encoding="utf8").splitlines():
@@ -68,7 +91,24 @@ def check():
                 a,b=(y[f"{ch}_{k}_{v}_s"] for v in ("lower","upper"))
                 assert (a>=0).all() and (b[mask]>=a[mask]).all() and b[~mask].isna().all()
                 assert (b[mask]<=y.loc[mask,ch+"_calendar_s"]).all()
+            point=y[ch+"_estimate_min"]
             meter=y[ch+"_work_rul_min"]
+            assert np.array_equal(point.notna(),mask)
+            assert np.allclose(point,meter.fillna(y[ch+"_power_estimate_s"]/60),equal_nan=True)
+            for clock in ("power","processing"):
+                est=y[ch+"_"+clock+"_estimate_s"]
+                low=y[ch+"_"+clock+"_lower_s"]
+                high=y[ch+"_"+clock+"_upper_s"]
+                assert est[~mask].isna().all() and est.between(low,high)[mask].all()
+                assert ((high-low)[mask]==y.loc[mask,ch+"_gap_s"]).all()
+            alarm=y[ch+"_within_150"]
+            lo=meter.fillna(y[ch+"_work_lower_min"]).fillna(y[ch+"_power_lower_s"]/60)
+            hi=meter.fillna(y[ch+"_power_upper_s"]/60)
+            assert np.array_equal(alarm.eq(0).fillna(False),lo.gt(150))
+            assert np.array_equal(alarm.eq(1).fillna(False),hi.le(150))
+            assert alarm.count()==r[ch+"_alarm_rows"]
+            assert y[ch+"_extended"].sum()==r[ch+"_extended"]
+            assert np.allclose(point-150,y[ch+"_alarm_offset_min"],equal_nan=True)
             assert meter.count()==r[ch+"_meter"] and (meter.dropna()>=0).all()
             assert (meter.notna()==(mask & x.gun_min.notna())).all()
     for ch in ("voltage","feed"):
