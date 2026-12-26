@@ -1,0 +1,10 @@
+# Local preservation verification versions. CPU PyTorch is enough for inference.
+numpy==2.2.3
+pandas==2.2.3
+pyarrow==26.0.1
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.5.3
+threadpoolctl==3.8.0
+torch==2.9.1
+# Optional: matplotlib for the original plot_results.py, not needed by predict.py.

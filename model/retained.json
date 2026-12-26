@@ -1,0 +1,99 @@
+{
+  "candidate": "gru_compact",
+  "package_purpose": "retain historical candidate; no retraining",
+  "original_validation_winner": "ridge_v5_voltage",
+  "retention_decision": "user-selected historical GRU; not a newly blind-selected model",
+  "target": "first_product_start_of_reviewed_terminal_low_voltage_run",
+  "lead_minutes": 20,
+  "extra_shift_minutes": 0,
+  "upper_horizon_minutes": null,
+  "aggregation": "median of 3 minute predictions",
+  "dataset_split_sha256": "5d95616d81501cb99b683470aa08dd0fc4e88ef716a8e62383350ccccbc30b37",
+  "weights_sha256": "33cd71998f1f70791bbe53db5460e4de960408d6baa92b81a845cc6703cb5f51",
+  "members": [
+    {
+      "family": "gru",
+      "config": {
+        "window": "10m_12h",
+        "width": 12,
+        "depth": 1,
+        "dropout": 0.1,
+        "alpha": 0.002,
+        "loss": "exact"
+      },
+      "seed": 17,
+      "best_epoch": 1,
+      "parameter_count": 5109,
+      "fitted_rows": 8312,
+      "fitted_exact": 8312,
+      "fitted_censored": 0,
+      "dims": [
+        122,
+        [
+          10,
+          20
+        ],
+        [
+          12,
+          20
+        ]
+      ]
+    },
+    {
+      "family": "gru",
+      "config": {
+        "window": "10m_12h",
+        "width": 12,
+        "depth": 1,
+        "dropout": 0.1,
+        "alpha": 0.002,
+        "loss": "exact"
+      },
+      "seed": 53,
+      "best_epoch": 1,
+      "parameter_count": 5109,
+      "fitted_rows": 8312,
+      "fitted_exact": 8312,
+      "fitted_censored": 0,
+      "dims": [
+        122,
+        [
+          10,
+          20
+        ],
+        [
+          12,
+          20
+        ]
+      ]
+    },
+    {
+      "family": "gru",
+      "config": {
+        "window": "10m_12h",
+        "width": 12,
+        "depth": 1,
+        "dropout": 0.1,
+        "alpha": 0.002,
+        "loss": "exact"
+      },
+      "seed": 89,
+      "best_epoch": 1,
+      "parameter_count": 5109,
+      "fitted_rows": 8312,
+      "fitted_exact": 8312,
+      "fitted_censored": 0,
+      "dims": [
+        122,
+        [
+          10,
+          20
+        ],
+        [
+          12,
+          20
+        ]
+      ]
+    }
+  ]
+}
