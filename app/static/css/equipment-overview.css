@@ -665,8 +665,7 @@ html[data-page="portal"] .equipment-title h1 {
   }
   .equipment-anomaly { min-height: 44px; padding-block: 4px; }
   .equipment-overview .ds-hero { padding: 14px 20px 12px; }
-  .equipment-overview .ds-hero .equipment-reading strong { font-size: 44px; }
-  #equipmentEtaBlock .equipment-reading strong { font-size: 32px; }
+  .equipment-overview .ds-hero .equipment-reading strong { font-size: 44px; line-height: 1.08; }
   .equipment-parameter,
   .equipment-trend { padding: 14px 18px; }
   .equipment-station { min-height: 68px; padding-block: 8px; }

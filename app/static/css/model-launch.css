@@ -1,9 +1,9 @@
 /* 18769 presentation. Dashboard tokens own every colour; motion follows reduced-motion. */
-html[data-demo] { --launch-signal:#ff2a38; --launch-glow:drop-shadow(0 0 4px color-mix(in srgb, var(--launch-signal) 55%, transparent)); --launch-halo:color-mix(in srgb, var(--launch-signal) 38%, transparent); --launch-ease:cubic-bezier(.2,.7,.2,1);
-  --lp-wire-idle:rgba(232,227,217,.58); --lp-wire-live:color-mix(in srgb, var(--launch-signal) 22%, rgba(232,227,217,.58)); --lp-wire-hot:color-mix(in srgb, var(--launch-signal) 68%, #f5f1e8);
-  --lp-idle-live:color-mix(in srgb, var(--launch-signal) 34%, rgba(232,227,217,.55)); --lp-socket-idle:rgba(232,227,217,.36); --lp-socket-live:color-mix(in srgb, var(--launch-signal) 42%, rgba(232,227,217,.55));
-  --lp-label-ink:rgba(244,240,234,.92); --lp-label-peak:#ffffff; --lp-value-ink:rgba(232,227,217,.70);
-  --lp-link-opacity:.32; --lp-beam-peak:.42; --lp-gleam-peak:.72; }
+html[data-demo] { --launch-signal:#df82b6; --launch-glow:drop-shadow(0 0 4px color-mix(in srgb, var(--launch-signal) 42%, transparent)); --launch-halo:color-mix(in srgb, var(--launch-signal) 30%, transparent); --launch-ease:cubic-bezier(.2,.7,.2,1);
+  --lp-wire-idle:rgba(226,214,234,.42); --lp-wire-live:color-mix(in srgb, var(--launch-signal) 26%, rgba(226,214,234,.40)); --lp-wire-hot:color-mix(in srgb, var(--launch-signal) 72%, #fff3f8);
+  --lp-idle-live:color-mix(in srgb, var(--launch-signal) 34%, rgba(226,214,234,.42)); --lp-socket-idle:rgba(226,214,234,.30); --lp-socket-live:color-mix(in srgb, var(--launch-signal) 44%, rgba(226,214,234,.42));
+  --lp-label-ink:rgba(246,240,244,.92); --lp-label-peak:#ffffff; --lp-value-ink:rgba(232,222,232,.74);
+  --lp-link-opacity:.28; --lp-beam-peak:.34; --lp-gleam-peak:.58; }
 /* Glow reads as a smudge on a white panel, so the light theme relies on crisp weight and contrast. */
 html[data-demo][data-theme="light"] { --launch-signal:#6226d4; --launch-glow:none; --launch-halo:color-mix(in srgb, var(--launch-signal) 16%, transparent); --lp-beam-peak:.34; --lp-gleam-peak:.32; }
 html[data-page="realtime"][data-demo] .source-controls,
