@@ -49,9 +49,9 @@
     ['model_id','模型标识','Model ID',plain]
   ];
   const targets = {
-    terminal_continuous_low_voltage_first_start:['距末期连续低压首件开工','Time to terminal low-voltage run'],
-    next_single_low_voltage_product_start:['距下一件低压产品开工','Time to next low-voltage product'],
-    next_single_feed_outside_product_start:['距下一件送粉越界产品开工','Time to next out-of-range feed product']
+    terminal_continuous_low_voltage_first_start:['电极剩余带电时间','Electrode working life'],
+    next_single_low_voltage_product_start:['电极剩余带电时间','Electrode working life'],
+    next_single_feed_outside_product_start:['距送粉异常时间','Time to feed anomaly']
   };
   function rows(list, definitions, channel, unit) {
     if (!list.childElementCount) {

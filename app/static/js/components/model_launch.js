@@ -68,14 +68,14 @@
     footer: ["模拟输入，非真实设备预测 · 每一帧输入与输出对应同一采样序号", "Simulated inputs, not a forecast for real equipment · inputs and outputs share each sample ID"],
     keys: ["Enter 启动 · F 全屏 · R 重新演示", "Enter starts · F full screen · R replay"],
     inputs: ["输入预览 · 8 项", "Input Preview"], inputCount: ["", "8 parameters"], network: ["神经网络", "Neural network"], outputs: ["模型输出", "Model outputs"],
-    rul: ["剩余带电时间", "Remaining electrode lifetime"],
+    rul: ["电极剩余带电时间", "Electrode working life"],
+    feed: ["距送粉异常时间", "Time to feed anomaly"],
     // Real 28-input labels; the footer carries the suite brand.
     footer28: ["设备智能监测", "Equipment intelligence"],
-    network28: ["神经网络", "Neural network"], rul28: ["剩余带电时间", "Remaining electrode lifetime"],
+    network28: ["神经网络", "Neural network"], rul28: ["电极剩余带电时间", "Electrode working life"],
     factRefresh28: ["预测间隔", "Prediction step"],
   };
-  // Eight requested preview channels. These constants set schematic cadence,
-  // not model attribution; voltage uses the former leading row's cadence.
+  // Eight requested preview channels including both primary forecast signals (Voltage & Feed rate).
   const CHANNELS = [
     [["Voltage"], "电压", "Voltage", "V"],
     [["Power"], "功率", "Power", "kW"],
@@ -84,20 +84,20 @@
     [["Disk_1","Disk_2"], "送粉盘", "Powder disk", "%"],
     [["Feed_Factor_1","Feed_Factor_2"], "送料系数", "Feed factor", "—"],
     [["Weight_Hopper_1","Weight_Hopper_2"], "料斗重量", "Hopper weight", "kg"],
-    [["Press._Hopper_1","Press._Hopper_2"], "罐压", "Hopper pressure", "mbar"]
+    [["Feedrate_1","Feedrate_2"], "送粉速率", "Feed rate", "g/min"]
   ];
-  const ASSOCIATION = [.870,.870,.280,.276,.238,.233,.212,.163];
+  const ASSOCIATION = [.870,.870,.280,.276,.238,.233,.212,.840];
   const ROW = (i) => 78 + i * 38;
   const CONNECT_START = 0.10;
   const CONNECT_STEP = 0.175;
   const CONNECT_AT = (i) => +(CONNECT_START + i * CONNECT_STEP).toFixed(3);
   const SPARK = [216, 360];
   const LAYERS = [[456, 6, 46], [548, 4, 60], [640, 3, 70]];
-  const GAUGE = { cx: 784, cy: 186, r: 54 };
+  const GAUGE = { cx: 784, cy: 172, r: 54 };
   const WIDTH = SPARK[1] - SPARK[0];
   // Display sensitivity only (in each channel's unit), never alarm/model thresholds.
-  const FLOW_NOISE = [.05,.08,.1,1,.1,.1,.01,1];
-  const flowEdges = [], flowMemory = CHANNELS.map(() => ({ key: null, score: 0 }));
+  const FLOW_NOISE = [.05,.08,.1,1,.1,.1,.01,.06];
+  const flowEdges = [], flowMemory = CHANNELS.map(() => ({ key: null, score: 0, valid: false }));
   let flowStamp = null, flowSeenAt = null, flowWatch = 0;
   // Long enough for all 8 parameters to appear & connect one by one, followed by neural layers.
   const MIN_START_MS = 2800;
@@ -126,8 +126,18 @@
     const signal = snapshot.model_id === 'electrode' ? snapshot.electrode : snapshot.life;
     return signal?.status === 'ok' && signal.model_id === snapshot.model_id ? signal : null;
   };
-  const timeHours = snapshot => isRicky(snapshot) ? snapshot?.ricky?.calendar_hours
-    : snapshot?.model_id === 'electrode' || snapshot?.model_id?.startsWith('life') ? selectedSignal(snapshot)?.rul_hours : snapshot?.outputs?.rul_hours;
+  const timeHours = snapshot => {
+    const vMin = snapshot?.booth2?.voltage?.processing_eligible ? snapshot.booth2.voltage.predicted_remaining_min : null;
+    if (Number.isFinite(vMin) && vMin >= 0) return vMin / 60;
+    return isRicky(snapshot) ? snapshot?.ricky?.calendar_hours
+      : snapshot?.model_id === 'electrode' || snapshot?.model_id?.startsWith('life') ? selectedSignal(snapshot)?.rul_hours : snapshot?.outputs?.rul_hours;
+  };
+  const feedHours = snapshot => {
+    const fMin = snapshot?.booth2?.feed?.processing_eligible ? snapshot.booth2.feed.predicted_remaining_min : null;
+    if (Number.isFinite(fMin) && fMin >= 0) return fMin / 60;
+    const outMin = snapshot?.outputs?.feed_remaining_min;
+    return Number.isFinite(outMin) && outMin >= 0 ? outMin / 60 : null;
+  };
   const tr = (key) => isRicky(preview || first) && key==='rul' ? say('距低压末期','Time to end')
     : fieldLive() && key === "window" ? say("建立现场采样窗口", "Build the live sampling window")
     : copy[real28() && copy[key + "28"] ? key + "28" : key][en() ? 1 : 0];
@@ -309,8 +319,339 @@
     svg("circle", { cx: GAUGE.cx, cy: GAUGE.cy, r: 4.5 }, gauge);
     svg("text", { class: "lp-gauge-value", id: "launchRul", x: GAUGE.cx, y: GAUGE.cy + 36, "text-anchor": "middle" }, gauge).textContent = "—";
     svg("text", { class: "lp-gauge-label", x: GAUGE.cx, y: GAUGE.cy + 55, "text-anchor": "middle", "data-copy": "rul" }, gauge);
+    // Secondary dual output: time to feed anomaly (in working hours) cleanly tucked below the gauge.
+    svg("line", { class: "lp-feed-divider", x1: GAUGE.cx - 52, y1: GAUGE.cy + 74, x2: GAUGE.cx + 52, y2: GAUGE.cy + 74 }, gauge);
+    svg("circle", { class: "lp-feed-dot", id: "launchFeedDot", cx: GAUGE.cx - 38, cy: GAUGE.cy + 98, r: 3.5, "data-state": "idle" }, gauge);
+    svg("text", { class: "lp-feed-value", id: "launchFeedValue", x: GAUGE.cx + 6, y: GAUGE.cy + 104, "text-anchor": "middle" }, gauge).textContent = "—";
+    svg("text", { class: "lp-feed-label", id: "launchFeedLabel", x: GAUGE.cx, y: GAUGE.cy + 123, "text-anchor": "middle", "data-copy": "feed" }, gauge);
 
   }
+  /* ---------- 60fps HiDPI Canvas optical flow engine (feature-driven, zero blackout) ---------- */
+  const flowEngine = (() => {
+    const canvas = $("launchFlowCanvas");
+    const ctx = canvas?.getContext("2d");
+    const bezier = (ax, ay, bx, by) => {
+      const mx = (ax + bx) * 0.5;
+      return { ax, ay, cx1: mx, cy1: ay, cx2: mx, cy2: by, bx, by };
+    };
+    const evalCubic = (c, t) => {
+      const u = 1 - t, uu = u * u, tt = t * t;
+      return [
+        uu * u * c.ax + 3 * uu * t * c.cx1 + 3 * u * tt * c.cx2 + tt * t * c.bx,
+        uu * u * c.ay + 3 * uu * t * c.cy1 + 3 * u * tt * c.cy2 + tt * t * c.by,
+      ];
+    };
+    const inputPaths = CHANNELS.map((_, i) => {
+      const y = ROW(i);
+      const sorted = nodes[0]
+        .map((pt, idx) => ({ pt, idx, dist: Math.abs(pt[1] - y) }))
+        .sort((a, b) => a.dist - b.dist);
+      return sorted.map(({ pt, idx }) => ({
+        curve: bezier(366, y, pt[0] - 9.5, pt[1]),
+        fromChannel: i,
+        toLayer: 0,
+        toIdx: idx,
+      }));
+    });
+    const layerPaths = [0, 1].map((l) => {
+      const out = [];
+      nodes[l].forEach((a, i) => nodes[l + 1].forEach((b, j) => {
+        out.push({
+          curve: bezier(a[0] + 9.5, a[1], b[0] - 9.5, b[1]),
+          fromLayer: l,
+          fromIdx: i,
+          toLayer: l + 1,
+          toIdx: j,
+        });
+      }));
+      return out;
+    });
+    const outputPaths = nodes[2].map((a, i) => ({
+      curve: bezier(a[0] + 9.5, a[1], GAUGE.cx - GAUGE.r - 12, GAUGE.cy - 4),
+      fromLayer: 2,
+      fromIdx: i,
+    }));
+
+    const nodeGlow = nodes.map((list) => new Float32Array(list.length));
+    const photons = [];
+    const MAX_PHOTONS = 96;
+    let rafId = 0, lastTs = 0, liveBlend = 0, activeMode = "idle", alertLevel = 0, outputEnabled = false;
+    let spawnCarry = new Float32Array(CHANNELS.length);
+    let scanCarry = 0, hiddenCarry = 0, outCarry = 0;
+
+    function palette() {
+      const isLight = root.dataset.theme === "light";
+      if (alertLevel > 0.5) {
+        return isLight
+          ? { r: 204, g: 36, b: 64, core: "rgba(255,244,246,0.95)" }
+          : { r: 255, g: 72, b: 92, core: "rgba(255,248,244,0.98)" };
+      }
+      return isLight
+        ? { r: 162, g: 28, b: 92, core: "rgba(255,250,253,0.95)" }
+        : { r: 255, g: 58, b: 92, core: "rgba(255,246,248,0.98)" };
+    }
+
+    function spawn(path, opts) {
+      if (photons.length >= MAX_PHOTONS) return;
+      photons.push({
+        path,
+        t: 0,
+        speed: opts.speed,
+        tail: opts.tail,
+        alpha: opts.alpha,
+        width: opts.width,
+        stage: opts.stage,
+      });
+    }
+
+    function resize() {
+      if (!canvas) return false;
+      const rect = pipeline.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return false;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round(rect.height * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      return true;
+    }
+
+    function drawPhoton(p, sx, sy, col) {
+      const steps = 10;
+      const headT = p.t;
+      const tailT = Math.max(0, headT - p.tail);
+      const [hx, hy] = evalCubic(p.path.curve, headT);
+      const [tx, ty] = evalCubic(p.path.curve, tailT);
+      const fade = Math.sin(Math.min(1, headT) * Math.PI);
+      const edgeFade = Math.min(1, headT * 5.5) * Math.min(1, (1 - headT) * 5.5 + 0.15);
+      const alpha = Math.max(0, Math.min(1, p.alpha * (0.45 + 0.55 * fade) * edgeFade));
+      if (alpha < 0.02) return;
+
+      const grad = ctx.createLinearGradient(tx * sx, ty * sy, hx * sx, hy * sy);
+      grad.addColorStop(0, `rgba(${col.r},${col.g},${col.b},0)`);
+      grad.addColorStop(0.55, `rgba(${col.r},${col.g},${col.b},${(alpha * 0.58).toFixed(3)})`);
+      grad.addColorStop(0.9, `rgba(${col.r},${col.g},${col.b},${alpha.toFixed(3)})`);
+      grad.addColorStop(1, col.core);
+
+      ctx.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const u = tailT + ((headT - tailT) * s) / steps;
+        const [x, y] = evalCubic(p.path.curve, u);
+        if (s === 0) ctx.moveTo(x * sx, y * sy);
+        else ctx.lineTo(x * sx, y * sy);
+      }
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = p.width * Math.min(sx, sy);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // Luminous specular head
+      const radius = (p.width * 1.35) * Math.min(sx, sy);
+      const glow = ctx.createRadialGradient(hx * sx, hy * sy, 0, hx * sx, hy * sy, radius * 2.4);
+      glow.addColorStop(0, col.core);
+      glow.addColorStop(0.4, `rgba(${col.r},${col.g},${col.b},${(alpha * 0.72).toFixed(3)})`);
+      glow.addColorStop(1, `rgba(${col.r},${col.g},${col.b},0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(hx * sx, hy * sy, radius * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function step(now) {
+      rafId = 0;
+      if (disposed || !ctx || reduced.matches || document.hidden || !dialog.open) return;
+      const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
+      lastTs = now;
+
+      const wantActive = activeMode === "scanning" || activeMode === "active";
+      if (!wantActive && photons.length === 0) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+
+      if (!resize()) {
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+
+      const vbWidth = predictionReady ? 880 : 700;
+      const sx = canvas.width / vbWidth;
+      const sy = canvas.height / 380;
+      const targetBlend = activeMode === "active" ? 1 : 0;
+      liveBlend += (targetBlend - liveBlend) * Math.min(1, dt * 3.2);
+
+      // Spawn photons smoothly without clearing existing ones on phase transition.
+      if (wantActive) {
+        // 1. Scanning baseline pulses (fade down gently as liveBlend rises to 1)
+        const scanWeight = 1 - liveBlend * 0.88;
+        if (scanWeight > 0.08) {
+          scanCarry += dt * 4.2 * scanWeight;
+          while (scanCarry >= 1) {
+            scanCarry -= 1;
+            const ch = Math.floor(Math.random() * CHANNELS.length);
+            const target = inputPaths[ch][Math.floor(Math.random() * 2)];
+            spawn(target, { speed: 0.92, tail: 0.22, alpha: 0.72 * scanWeight, width: 1.9, stage: "input" });
+          }
+        }
+
+        // 2. Live feature-driven per-channel pulses (each channel's own activity score controls rate, speed, brightness)
+        if (liveBlend > 0.05) {
+          for (let i = 0; i < CHANNELS.length; i++) {
+            const mem = flowMemory[i];
+            if (!mem.valid) continue;
+            const act = Math.max(0.08, Math.min(1, mem.score));
+            // Quiet channel: ~0.45 pulses/s; Active/deviating channel: ~2.6 pulses/s
+            const rate = (0.42 + act * 2.15) * liveBlend;
+            spawnCarry[i] += dt * rate;
+            if (spawnCarry[i] >= 1) {
+              spawnCarry[i] -= 1;
+              // Higher activity reaches wider downstream fanout
+              const fan = act > 0.55 ? Math.min(4, inputPaths[i].length) : 2;
+              const pick = inputPaths[i][Math.floor(Math.random() * fan)];
+              spawn(pick, {
+                speed: 0.58 + act * 0.68,
+                tail: 0.16 + act * 0.16,
+                alpha: (0.42 + act * 0.54) * liveBlend,
+                width: 1.45 + act * 1.05,
+                stage: "input",
+              });
+            }
+          }
+        }
+
+        // 3. Steady inter-layer cascade so hidden layers always feel alive & connected
+        hiddenCarry += dt * (2.6 + liveBlend * 2.2);
+        while (hiddenCarry >= 1) {
+          hiddenCarry -= 1;
+          const layerIdx = Math.random() < 0.58 ? 0 : 1;
+          const list = layerPaths[layerIdx];
+          const chosen = list[Math.floor(Math.random() * list.length)];
+          const energy = Math.max(0.25, nodeGlow[layerIdx][chosen.fromIdx]);
+          spawn(chosen, {
+            speed: 0.72 + energy * 0.45,
+            tail: 0.19 + energy * 0.12,
+            alpha: 0.38 + energy * 0.52,
+            width: 1.45 + energy * 0.8,
+            stage: "hidden",
+          });
+        }
+
+        // 4. Converging output beams into the right-hand gauge when predictions are active
+        if (predictionReady && (outputEnabled || activeMode === "scanning")) {
+          outCarry += dt * (1.8 + liveBlend * 1.4);
+          while (outCarry >= 1) {
+            outCarry -= 1;
+            const chosen = outputPaths[Math.floor(Math.random() * outputPaths.length)];
+            const energy = Math.max(0.35, nodeGlow[2][chosen.fromIdx]);
+            spawn(chosen, {
+              speed: 0.85 + energy * 0.35,
+              tail: 0.24,
+              alpha: 0.5 + energy * 0.45,
+              width: 1.7 + energy * 0.7,
+              stage: "output",
+            });
+          }
+        }
+      }
+
+      // Advance photons & propagate arrival glow to neural nodes
+      for (let i = photons.length - 1; i >= 0; i--) {
+        const p = photons[i];
+        p.t += p.speed * dt;
+        if (p.t >= 1) {
+          if (p.path.toLayer != null) {
+            const g = nodeGlow[p.path.toLayer];
+            g[p.path.toIdx] = Math.min(1, g[p.path.toIdx] + 0.38 * p.alpha);
+            // Cascade probability on arrival for organic neural wave propagation
+            if (p.path.toLayer < 2 && photons.length < MAX_PHOTONS - 4 && Math.random() < 0.55) {
+              const nextOptions = layerPaths[p.path.toLayer].filter((c) => c.fromIdx === p.path.toIdx);
+              if (nextOptions.length) {
+                const next = nextOptions[Math.floor(Math.random() * nextOptions.length)];
+                spawn(next, {
+                  speed: p.speed * 0.96,
+                  tail: p.tail,
+                  alpha: p.alpha * 0.92,
+                  width: p.width * 0.94,
+                  stage: "hidden",
+                });
+              }
+            } else if (p.path.toLayer === 2 && predictionReady && outputEnabled && Math.random() < 0.65) {
+              spawn(outputPaths[p.path.toIdx], {
+                speed: 0.95,
+                tail: 0.24,
+                alpha: Math.min(0.95, p.alpha * 1.05),
+                width: Math.max(1.8, p.width),
+                stage: "output",
+              });
+            }
+          }
+          photons.splice(i, 1);
+        }
+      }
+
+      // Decay node glow smoothly
+      for (let l = 0; l < nodeGlow.length; l++) {
+        const arr = nodeGlow[l];
+        for (let k = 0; k < arr.length; k++) {
+          arr[k] = Math.max(0, arr[k] - dt * 1.65);
+        }
+      }
+
+      // Render frame
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const col = palette();
+      ctx.save();
+      ctx.globalCompositeOperation = root.dataset.theme === "light" ? "source-over" : "lighter";
+
+      for (const p of photons) drawPhoton(p, sx, sy, col);
+
+      // Soft radial pulse halos on energized neural nodes
+      const unitScale = Math.min(sx, sy);
+      for (let l = 0; l < nodes.length; l++) {
+        for (let k = 0; k < nodes[l].length; k++) {
+          const g = nodeGlow[l][k];
+          if (g < 0.04) continue;
+          const [nx, ny] = nodes[l][k];
+          const r = (10 + g * 11) * unitScale;
+          const rad = ctx.createRadialGradient(nx * sx, ny * sy, 2 * unitScale, nx * sx, ny * sy, r);
+          rad.addColorStop(0, `rgba(${col.r},${col.g},${col.b},${(g * 0.52).toFixed(3)})`);
+          rad.addColorStop(1, `rgba(${col.r},${col.g},${col.b},0)`);
+          ctx.fillStyle = rad;
+          ctx.beginPath();
+          ctx.arc(nx * sx, ny * sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      rafId = requestAnimationFrame(step);
+    }
+
+    function ensureRunning() {
+      if (!rafId && !disposed && !reduced.matches && !document.hidden && dialog.open) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(step);
+      }
+    }
+
+    return {
+      setMode(mode, opts = {}) {
+        activeMode = mode;
+        if (typeof opts.alert === "number") alertLevel = opts.alert;
+        if (typeof opts.outputEnabled === "boolean") outputEnabled = opts.outputEnabled;
+        if (mode === "scanning" || mode === "active") ensureRunning();
+      },
+      stop() {
+        activeMode = "idle";
+        photons.length = 0;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      },
+      getStats: () => ({ activeMode, liveBlend: +liveBlend.toFixed(2), photons: photons.length, running: Boolean(rafId) }),
+    };
+  })();
   function channelKey(rows, keys, inputs) {
     return P2HopperPreview.key(keys, inputs || rows.at(-1) || {});
   }
@@ -321,24 +662,24 @@
   // trained network topology, feature attribution, or a causal explanation.
   function clearFlow(state = "waiting") {
     pipeline.dataset.flow = state;
-    flowEdges.forEach(({group}) => { group.style.opacity = "0"; });
     pipeline.querySelectorAll(".lp-row").forEach(row => {
       row.style.setProperty("--input-activity", "0");
       delete row.dataset.flowKey; delete row.dataset.flowScore;
     });
-    flowMemory.forEach(m => { m.key = null; m.score = 0; m.path = null; m.active = false; });
+    flowMemory.forEach(m => { m.key = null; m.score = 0; m.valid = false; });
     flowStamp = null; flowSeenAt = null;
+    if (state === "waiting" || state === "stale" || state === "paused") {
+      flowEngine.setMode("idle");
+    }
   }
   function flowLabel() {
     const title = pipeline.querySelector(".lp-flow-description");
-    if (title) title.textContent = say("罐相关读数自动跟随当前送料罐；光流为流程示意。", "Hopper readings follow the active feeder; light pulses are a process schematic.");
+    if (title) title.textContent = say("光流由各路传感器实时特征活跃度独立驱动，电压与送粉速率越接近工艺边界光流越强。", "Optical flow is driven independently by each channel's live feature activity.");
   }
   function paintScanFlow(snapshot=null){
     if(reduced.matches || snapshot?.replay_paused)return clearFlow('paused');
-    // Startup scan is the existing loading schematic, distinct from live neural activation.
     pipeline.dataset.flow='scanning';
-    pipeline.querySelectorAll('.lp-scan-flows path').forEach(path=>delete path.dataset.scanFinished);
-    flowEdges.forEach(({group})=>{group.style.opacity='0';});
+    flowEngine.setMode('scanning', { outputEnabled: predictionReady, alert: 0 });
   }
   function paintFlow(snapshot) {
     flowLabel();
@@ -360,23 +701,32 @@
       const values = channel(rows, keys, snapshot.instrument?.inputs).slice(-12);
       if (flowMemory[i].key !== key) { flowMemory[i].key = key; flowMemory[i].score = 0; }
       const usable=Number.isFinite(current)&&values.length>=4;
+      flowMemory[i].valid = usable;
       const mean=usable?values.reduce((a,b)=>a+b,0)/values.length:0;
-      const activity=usable?Math.min(1,Math.abs(current-mean)/Math.max(Math.abs(mean)*.02,FLOW_NOISE[i])):0;
-      if(fresh)flowMemory[i].score+=(activity-flowMemory[i].score)*.42;
+      let activity=usable?Math.min(1,Math.abs(current-mean)/Math.max(Math.abs(mean)*.015,FLOW_NOISE[i])):0;
+      // Boost primary forecast signals when approaching process limits (< 51 V or outside 9.1-11.1 g/min)
+      if (usable && key === 'Voltage') {
+        const proximity = Math.max(0, Math.min(1, (54.8 - current) / 3.8));
+        activity = Math.max(activity, 0.28 + proximity * 0.72);
+      } else if (usable && (key === 'Feedrate_1' || key === 'Feedrate_2')) {
+        const proximity = Math.max(0, Math.min(1, Math.abs(current - 10.1) / 1.0));
+        activity = Math.max(activity, 0.25 + proximity * 0.75);
+      }
+      if(fresh)flowMemory[i].score+=(activity-flowMemory[i].score)*.45;
       const row=pipeline.querySelector(`.lp-row[data-row="${i}"]`);
       row.style.setProperty('--input-activity',usable?String(.25+.75*flowMemory[i].score):'0');
       if(usable){row.dataset.flowKey=key;row.dataset.flowScore=flowMemory[i].score.toFixed(3);}
       else {delete row.dataset.flowKey;delete row.dataset.flowScore;}
       return usable;
     });
-    // Period depends on measured association. Every eligible wire receives a
-    // complete travelling pulse, including the weakest association, with dark gaps.
-    const available=valid.some(Boolean);pipeline.dataset.flow=available?'active':'waiting';
-    const strength=.58+.3*Math.max(...flowMemory.map(m=>m.score));
-    flowEdges.forEach(({id,group})=>{
-      const input=id.startsWith('input:')?Number(id.split(':')[1]):null;
-      const eligible=available&&(input===null||valid[input])&&(!id.startsWith('output:')||snapshot.status!=='holding'&&Number.isFinite(timeHours(snapshot)));
-      group.style.opacity=eligible&&!reduced.matches?strength.toFixed(3):'0';
+    const available=valid.some(Boolean);
+    pipeline.dataset.flow=available?'active':'waiting';
+    const vAlert = Boolean(snapshot?.booth2?.voltage?.alarm_latched || snapshot?.booth2?.voltage?.alarm_triggered);
+    const fAlert = Boolean(snapshot?.booth2?.feed?.alarm_latched || snapshot?.booth2?.feed?.alarm_triggered);
+    const hasOut = snapshot.status !== 'holding' && (Number.isFinite(timeHours(snapshot)) || Number.isFinite(feedHours(snapshot)));
+    flowEngine.setMode(available && !reduced.matches ? 'active' : 'idle', {
+      outputEnabled: hasOut,
+      alert: vAlert || fAlert ? 1 : 0,
     });
   }
 
@@ -517,13 +867,18 @@
     $("launchGaugeSpan").setAttribute("d", range ? arc(range[0], Math.max(range[0], range[1]), GAUGE.r - 12) : "");
     pipeline.dataset.prediction = Number.isFinite(hours) ? "ready" : "none";
     countUp($("launchRul"), Number.isFinite(hours) ? hours : null, " h");
-    let label = say('剩余带电时间', 'Remaining electrode lifetime');
-    if (isRicky(snapshot)) {
-      label = snapshot.status === 'holding' ? say('上次预测 · 日历时间', 'Previous · calendar time') : say('距低压末期', 'Time to end');
-    } else if (auxiliary) {
-      label = snapshot.model_id === 'electrode' ? say('此模型不输出寿命', 'Life not provided') : say('剩余加工时间', 'Remaining processing time');
+    const fHours = feedHours(snapshot);
+    const feedNode = $("launchFeedValue"), feedDot = $("launchFeedDot");
+    if (feedNode) countUp(feedNode, Number.isFinite(fHours) ? fHours : null, " h");
+    if (feedDot) {
+      const fAlert = Boolean(snapshot?.booth2?.feed?.alarm_latched || snapshot?.booth2?.feed?.alarm_triggered);
+      feedDot.dataset.state = Number.isFinite(fHours) ? "ready" : "idle";
+      feedDot.dataset.alert = String(fAlert);
     }
+    let label = say('电极剩余带电时间', 'Electrode working life');
     pipeline.querySelector('[data-copy="rul"]').textContent = label;
+    const feedLabelNode = $("launchFeedLabel");
+    if (feedLabelNode) feedLabelNode.textContent = say('距送粉异常时间', 'Time to feed anomaly');
   }
   function countUp(node, target, suffix) {
     if (target != null && node._target === target && node._language === root.lang) return;
@@ -706,13 +1061,16 @@
     paintScanFlow();
     render();
     try {
-      const firstFrame = service.start().then((state) => { service.pause(); return state; });
+      // Keep the live SSE stream active during the 60s sweep so the handoff to
+      // live feature-driven optical flow is completely seamless (zero blackout / zero pause flash).
+      const firstFrame = service.start();
       const [result] = await Promise.all([firstFrame, wait(MIN_START_MS)]);
       if (disposed) return;
       if (!result?.snapshot || result.error) throw Error(result?.error || say("未收到有效采样。", "No valid sample was received."));
       if (predictionReady && !result.snapshot.outputs && !real28() && !fieldLive())
         throw Error(say("采样已返回，但预测未就绪。请检查模型后重试。", "Samples arrived, but predictions are unavailable. Check the model and retry."));
       first = result.snapshot;
+      live = result;
       launches++;
       busy = false;
       const cursor = new DOMMatrixReadOnly(getComputedStyle($("launchScan")).transform).m41;
@@ -730,6 +1088,7 @@
     if (!settled) settle(first);
     phase = "leaving";
     clearTimeout(flowWatch);
+    flowEngine.stop();
     render();
     const parts = [document.querySelector(".topbar"), ...document.querySelectorAll(".dashboard-grid > .panel")];
     if (!reduced.matches)
@@ -924,6 +1283,7 @@
       cancelAnimationFrame(qualityFrame);
       clearTimeout(flowWatch);
       cancelAnimationFrame(previewFrame);
+      flowEngine.stop();
       if (!settled && first) settle(first);
     } else { checkMotionBudget(); queuePreview(true); watchFlow(); }
   };
@@ -931,6 +1291,7 @@
   reduced.addEventListener("change", onMotionChange);
   addEventListener("pagehide", () => {
     disposed = true;
+    flowEngine.stop();
     cancelAnimationFrame(qualityFrame);
     clearTimeout(flowWatch);
     unsubscribeLive?.();
@@ -956,7 +1317,7 @@
     fail,
     replay,
     tour: (step = 0) => tour.open(step),
-    getState: () => ({ phase, busy, predictionReady, error, launches, settled, tour: tour.isOpen(), first: first && { seq: first.seq, rul_hours: first.outputs?.rul_hours ?? null } }),
+    getState: () => ({ phase, busy, predictionReady, error, launches, settled, tour: tour.isOpen(), flow: flowEngine.getStats(), first: first && { seq: first.seq, rul_hours: timeHours(first) ?? null, feed_hours: feedHours(first) ?? null } }),
   };
   buildPipeline();
   svg("title", { class: "lp-flow-description" }, pipeline);

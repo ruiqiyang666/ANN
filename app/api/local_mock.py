@@ -181,24 +181,19 @@ class LocalMockObserver:
             rul_h = round(v_min / 60.0, 2)
             inference["outputs"] = {
                 "rul_hours": rul_h,
-                "rul_p10": round(max(0.1, rul_h * 0.78), 2),
-                "rul_p90": round(rul_h * 1.22, 2),
-                "pressure_energized_hours": round(f_min / 60.0, 2),
-                "pressure_energized_status": "research",
+                "voltage_remaining_min": v_min,
+                "feed_remaining_min": f_min,
                 "risk_by_type": {
                     "voltage": round(max(0.02, min(0.95, 1.0 - v_min / 360.0)), 3),
                     "feedrate": round(max(0.02, min(0.95, 1.0 - f_min / 360.0)), 3),
-                    "hopper_pressure": 0.08,
                 },
                 "alarm_by_type": {
                     "voltage": dual.voltage.alarm_triggered,
                     "feedrate": dual.feed.alarm_triggered,
-                    "hopper_pressure": False,
                 },
                 "alarm_thresholds": {
                     "voltage": 0.58,
                     "feedrate": 0.58,
-                    "hopper_pressure": 0.75,
                 },
                 "latency_ms": 1.2,
             }

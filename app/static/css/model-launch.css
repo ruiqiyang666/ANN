@@ -72,7 +72,18 @@ html[data-field-live="true"] .model-launch[data-phase="checking"]:not([open]) { 
 .launch-hud { position:absolute; inset:0; overflow:hidden; border-radius:26px; pointer-events:none; }
 .launch-beam { position:absolute; inset:0 0 auto; height:28%; opacity:0; border-bottom:1px solid color-mix(in srgb, var(--launch-signal) 55%, transparent); background:linear-gradient(to bottom, transparent, color-mix(in srgb, var(--launch-signal) 4%, transparent) 65%, color-mix(in srgb, var(--launch-signal) 16%, transparent)); }
 .model-launch:is([data-phase="starting"],[data-phase="ready"]) .launch-visual { border-color:rgba(232,227,217,.26); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 32px 92px -28px rgba(8,3,18,.68); }
+.launch-stage-frame { position:relative; z-index:1; width:100%; }
 .launch-pipeline { position:relative; z-index:1; display:block; width:100%; height:auto; overflow:visible; font-family:var(--font-body); }
+.launch-flow-canvas { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; display:block; }
+.lp-feed-divider { stroke:rgba(232,227,217,.22); stroke-width:1; }
+.lp-feed-value { fill:#f7f4ee; font-family:var(--ds-font-display, var(--font-display, sans-serif)); font-size:21px; font-weight:300; font-variant-numeric:tabular-nums; }
+.lp-feed-label { fill:rgba(232,227,217,.64); font-size:11.5px; }
+.lp-feed-dot { fill:var(--green); transition:fill .35s; }
+.lp-feed-dot[data-alert="true"] { fill:var(--red); }
+.lp-feed-dot[data-state="idle"] { fill:var(--muted); opacity:.5; }
+[data-theme="light"] .model-launch .lp-feed-divider { stroke:rgba(103,82,123,.26); }
+[data-theme="light"] .model-launch .lp-feed-value { fill:#23113b; }
+[data-theme="light"] .model-launch .lp-feed-label { fill:#584269; }
 .model-launch:not([data-model-ready="true"]) .lp-prediction-output { display:none; }
 
 .lp-heads text { fill:rgba(240,236,228,.86); font-size:13.5px; font-weight:500; letter-spacing:.01em; }
@@ -118,7 +129,7 @@ html[data-field-live="true"] .model-launch[data-phase="checking"]:not([open]) { 
 .lp-gauge-trace { fill:none; stroke:var(--launch-signal); stroke-width:2.2; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; opacity:0; filter:var(--launch-glow); transition:stroke-dashoffset .9s cubic-bezier(.22,1,.36,1) .7s, opacity .3s .7s; }
 .lp-gauge-span { fill:none; stroke:var(--launch-signal); stroke-width:8; opacity:0; transition:opacity .6s .9s; }
 .lp-needle path { fill:#f7f4ee; }
-.lp-gauge > circle { fill:rgba(24,15,42,.85); stroke:#f7f4ee; stroke-width:2; }
+.lp-gauge > circle:not(.lp-feed-dot) { fill:rgba(24,15,42,.85); stroke:#f7f4ee; stroke-width:2; }
 .lp-gauge-value { fill:#f7f4ee; font-family:var(--ds-font-display, var(--font-display, sans-serif)); font-size:30px; font-weight:300; font-variant-numeric:tabular-nums; }
 .lp-gauge-label { fill:rgba(232,227,217,.66); font-size:12px; }
 .launch-pipeline:not([data-prediction="ready"]) .lp-gauge-value { opacity:.36; }
@@ -418,7 +429,7 @@ html[data-theme="light"] .model-launch[open] .launch-atmosphere > i[data-wash="l
 [data-theme="light"] .model-launch .launch-pipeline[data-model-kind="real28"] .lp-band { stroke: #69507f; opacity: .75; }
 [data-theme="light"] .model-launch .lp-tick { fill: #584269; }
 [data-theme="light"] .model-launch .lp-needle path { fill: #23113b; }
-[data-theme="light"] .model-launch .lp-gauge > circle { fill: #fcfaff; stroke: #23113b; }
+[data-theme="light"] .model-launch .lp-gauge > circle:not(.lp-feed-dot) { fill: #fcfaff; stroke: #23113b; }
 [data-theme="light"] .model-launch .lp-gauge-value { fill: #23113b; }
 [data-theme="light"] .model-launch .lp-gauge-label { fill: #584269; }
 [data-theme="light"] .model-launch .launch-preview-state { color: #584269; }
@@ -436,48 +447,25 @@ html[data-theme="light"] .model-launch[open] .launch-atmosphere > i[data-wash="l
   .launch-utilities button, .launch-start { transition: none; }
 }
 
-/* Manual handoff and a continuous, measured preview (2026-12-02). */
+/* Manual handoff and continuous Canvas 2D optical flow (Stage 2 upgrade). */
 .launch-preview-state { position:relative; z-index:1; min-height:18px; margin:6px 0 0; padding:0 16px; color:rgba(232,227,217,.62); font:12px/1.4 var(--font-body); font-variant-numeric:tabular-nums; }
-.model-launch[data-phase="ready"] .lp-flows path { animation-duration:2.6s; opacity:.55; }
 .model-launch[data-phase="ready"] .lp-sockets circle { animation-duration:28s; }
 .model-launch[data-phase="ready"] .lp-sockets circle[data-layer="2"] { animation-duration:36s; }
 .launch-pipeline[data-live] .lp-needle { transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .25s; }
 .launch-pipeline[data-live] .lp-gauge-trace { transition:stroke-dashoffset .42s cubic-bezier(.22,1,.36,1),opacity .25s; }
 .launch-pipeline[data-live] .lp-nodes circle { transition:fill .35s,fill-opacity .35s,stroke .35s; transition-delay:0s; }
-.launch-pipeline[data-live="error"] :is(.lp-flows,.lp-output-flows,.lp-tip,.lp-tip-ring) { visibility:hidden; }
+.launch-pipeline[data-live="error"] :is(.lp-tip,.lp-tip-ring) { visibility:hidden; }
 .launch-pipeline[data-live="error"] :is(.lp-pin,.lp-port) { fill:var(--muted); opacity:.45; filter:none; }
 .model-launch:has(.launch-pipeline[data-live="error"]) .launch-status-dot { color:var(--red); }
 html[data-launch-visible="false"] .model-launch *, html[data-launch-visible="false"] .model-launch *::before, html[data-launch-visible="false"] .model-launch *::after { animation-play-state:paused!important; }
-@media(prefers-reduced-motion:reduce) { .model-launch .lp-row,.model-launch .launch-visual { animation:none!important; transform:none; } }
+@media(prefers-reduced-motion:reduce) { .model-launch .lp-row,.model-launch .launch-visual { animation:none!important; transform:none; } .launch-flow-canvas { display:none; } }
 
-/* Input activity selects real connected edges in the existing schematic. Keep
-   every dash on its fixed wire and crossfade routes without restarting the clock. */
-.launch-pipeline .lp-flow-edge { transition:opacity 1.1s cubic-bezier(.22,1,.36,1); }
-.model-launch[data-phase="ready"] .launch-pipeline .lp-flow-edge path {
-  opacity:1; animation:lp-network-flow 2.8s linear var(--flow-phase,0s) infinite;
-  stroke-dasharray:.14 .86; stroke-width:1.85; transition:none;
-}
-.launch-pipeline:is([data-flow="waiting"],[data-flow="stale"],[data-flow="paused"]) .lp-flow-edge {
-  visibility:hidden; transition:none;
-}
-.launch-pipeline:is([data-flow="waiting"],[data-flow="stale"],[data-flow="paused"]) .lp-flow-edge path { animation-play-state:paused; }
+/* Legacy SVG animated stroke layers are superseded by the 60fps HiDPI Canvas optical engine. */
+.lp-flows, .lp-scan-flows, .lp-output-flows { display:none !important; }
 .model-launch[data-phase="ready"] .lp-row .lp-port {
-  opacity:calc(.3 + var(--input-activity,0) * .7); transition:opacity .8s;
+  opacity:calc(.35 + var(--input-activity,0) * .65); transition:opacity .45s;
 }
 .model-launch[data-phase="ready"] .lp-row .lp-pin { opacity:calc(.45 + var(--input-activity,0) * .55); }
-@media(prefers-reduced-motion:reduce) {
-  .model-launch .lp-flow-edge { transition:none; }
-}
-
-/* December 5: association-weighted pulses and geometrically aligned hour ticks. */
-.model-launch:is([data-phase="starting"],[data-phase="ready"]) .launch-pipeline .lp-flow-edge path {
-  animation:lp-associated-flow var(--flow-period,8s) linear var(--flow-delay,0s) infinite;
-  stroke-dasharray:.14 1.14;
-}
-@keyframes lp-associated-flow {
-  0%{stroke-dashoffset:.16;opacity:1} 22%{stroke-dashoffset:-1.02;opacity:1}
-  22.01%,100%{stroke-dashoffset:-1.02;opacity:0}
-}
 .model-launch .launch-pipeline .lp-gauge .lp-band-red{stroke:#f06469;opacity:.88}
 .model-launch .launch-pipeline .lp-gauge .lp-band-amber{stroke:#e7b847;opacity:.88}
 .model-launch .launch-pipeline .lp-gauge .lp-band-green{stroke:#57bd99;opacity:.88}
@@ -486,16 +474,3 @@ html[data-launch-visible="false"] .model-launch *, html[data-launch-visible="fal
 [data-theme="light"] .model-launch .launch-pipeline .lp-gauge .lp-band-green{stroke:#197a58}
 .model-launch .lp-gauge-span{stroke:var(--launch-signal);stroke-width:2;opacity:.3}
 .model-launch .lp-gauge .lp-tick{font-size:10px}
-.model-launch[data-phase="ready"] .launch-pipeline:is([data-flow="waiting"],[data-flow="stale"],[data-flow="paused"]) .lp-flow-edge path{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){.model-launch[data-phase="ready"] .launch-pipeline .lp-flow-edge path{animation:none}}
-
-/* Every startup pulse leaves the destination before its own clock is retired. */
-.lp-scan-flows { opacity:1; filter:var(--launch-glow); }
-.lp-scan-flows path { fill:none; stroke:var(--launch-signal); stroke-width:1.85; stroke-linecap:round; stroke-dasharray:.14 1.14; stroke-dashoffset:.16; opacity:0; }
-.model-launch:is([data-phase="starting"],[data-phase="ready"]) .lp-scan-flows path {
-  opacity:.9; animation:lp-network-flow 1.4s linear var(--scan-delay,0s) infinite;
-  transition:none;
-}
-.model-launch .lp-scan-flows path[data-scan-finished="true"] { visibility:hidden; animation-play-state:paused; }
-.launch-pipeline:is([data-flow="waiting"],[data-flow="stale"],[data-flow="paused"],[data-live="error"]) .lp-scan-flows { visibility:hidden;transition:none; }
-@media(prefers-reduced-motion:reduce){.model-launch .lp-scan-flows{display:none}.model-launch .lp-scan-flows path{animation:none}}

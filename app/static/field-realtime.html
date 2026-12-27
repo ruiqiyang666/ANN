@@ -145,13 +145,13 @@
               viewBox="0 -14 320 160"
             ></svg>
             <div class="rul-readout">
-              <span>电极剩余带电寿命</span>
+              <span>电极剩余带电时间</span>
               <strong id="rulValue" data-ds-tween>—</strong>
             </div>
             <div id="productionLifeRange" class="production-range">—</div>
           </section>
           <section class="pressure-time-card" aria-labelledby="pressureTimeTitle">
-            <div class="production-time-heading"><span id="pressureTimeTitle">距罐压异常的剩余带电时间</span><span id="pressureTimeState" class="production-time-state">等待预测</span></div>
+            <div class="production-time-heading"><span id="pressureTimeTitle">距送粉异常时间</span><span id="pressureTimeState" class="production-time-state">等待预测</span></div>
             <div class="pressure-time-readout"><strong id="pressureEtaValue">—</strong><span id="pressureEtaUnit"></span></div>
             <p id="pressureEtaNote" class="production-note">等待可用预测</p>
           </section>
@@ -250,8 +250,8 @@
           <div id="outputWarningReasons" class="output-warning-reasons"></div>
           <section class="phase2-output-extra">
             <div class="output-tabs">
-              <button class="active" data-output-tab="life">寿命</button
-              ><button data-output-tab="pressure">罐压异常</button>
+              <button class="active" data-output-tab="life">电极时间</button
+              ><button data-output-tab="pressure">送粉异常</button>
             </div>
             <div id="completeOutput"></div>
           </section>

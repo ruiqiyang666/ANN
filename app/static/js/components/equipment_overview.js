@@ -14,12 +14,12 @@
     return rows.slice(-60).map((row) => {
       const channel = replay
         ? P2EquipmentState.feedingChannel(row)
-        : row.active_channels?.["Press._Hopper"];
+        : row.active_channels?.["Feedrate"] ?? P2EquipmentState.feedingChannel(row);
       const value =
         kind === "voltage"
           ? row.Voltage
           : [1, 2].includes(channel)
-            ? row[`Press._Hopper_${channel}`]
+            ? row[`Feedrate_${channel}`]
             : null;
       return {
         seq: replay ? Date.parse(row.timestamp) / 1000 : row.seq,
@@ -127,11 +127,11 @@
       const valid = rows.filter((row) => row.value !== null && Number.isFinite(row.seq));
       const width = Math.max(260, plot.clientWidth),
         height = Math.max(130, plot.clientHeight);
-      const unit = trendKind === "voltage" ? "V" : "mbar";
+      const unit = trendKind === "voltage" ? "V" : "g/min";
       const name =
         trendKind === "voltage"
           ? say("电压", "Voltage")
-          : say("有效通道罐压", "Active hopper pressure");
+          : say("送粉速率", "Feed rate");
       root
         .querySelectorAll("[data-trend-key]")
         .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.trendKey === trendKind)));
@@ -319,10 +319,13 @@
       text("equipmentCode", current.code);
       $("equipmentCode").hidden = !current.code;
       text("equipmentVoltage", format(current.voltage));
-      text("equipmentPressure", format(current.pressure));
+      const liveInputs = current.snapshot?.instrument?.inputs;
+      const feedCh = current.device.source && !current.stale ? P2EquipmentState.feedingChannel(liveInputs) : null;
+      const feedVal = feedCh ? liveInputs?.[`Feedrate_${feedCh}`] : null;
+      text("equipmentPressure", format(Number.isFinite(feedVal) ? feedVal : null));
       text(
         "equipmentPressureChannel",
-        current.pressureChannel ? say("通道 ", "Ch. ") + current.pressureChannel : "—",
+        feedCh ? say("通道 ", "Ch. ") + feedCh : "—",
       );
       text("equipmentAnomaly", current.anomaly.text);
       $("equipmentAnomalyBlock").dataset.level = current.stale || current.anomaly.active === null
@@ -335,7 +338,8 @@
       text("equipmentEtaHint", life.etaHint);
       $("equipmentEtaBlock").dataset.level = current.stale ? "unknown" : life.etaLevel;
       text("equipmentLife", life.life);
-        document.querySelector('#equipmentLifeBlock h3').textContent=life.lifeLabel||say('电极剩余带电寿命','Remaining energized electrode life');
+      document.querySelector('#equipmentLifeBlock h3').textContent = life.lifeLabel || say('电极剩余带电时间', 'Electrode working life');
+      document.querySelector('#equipmentEtaBlock h3').textContent = say('距送粉异常时间', 'Time to feed anomaly');
       text("equipmentLifeUnit", life.lifeUnit);
       text("equipmentLifeState", life.lifeState);
       text("equipmentLifeRange", life.lifeHint);
