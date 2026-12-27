@@ -1,0 +1,26 @@
+{
+  "key": "usage_wear",
+  "train": [
+    "L000",
+    "L001",
+    "L002",
+    "L003",
+    "L004",
+    "L005",
+    "L006"
+  ],
+  "val": [
+    "L008",
+    "L009"
+  ],
+  "test": [
+    "L012",
+    "L014",
+    "L018"
+  ],
+  "model_sha": "e64b2b0bf2b3e5fda3cb728dac5a9cf9a7d2514f07403131c989a2e92be04496",
+  "source_sha": {
+    "select73.py": "1a083d6077bfd51f2027c0acb30b7055eca7e86875dc4eb724ef2f7b493f2ecf",
+    "booth73.py": "fdaba3501b0748f17269faebf8af6bf36129a0ee94a4eb872b08b35ca28a32a6"
+  }
+}
