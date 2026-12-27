@@ -54,9 +54,15 @@
     last = s; lastReason = reason;
     const v = values(s), alert = riskKeys.some(v.alarm);
     const rulCard = document.querySelector('.rul-card');
-    if (rulCard) rulCard.dataset.alert = String(v.alarm('voltage'));
-    const caption = document.querySelector('.rul-readout > span');
+    const voltageAlert = v.alarm('voltage');
+    if (rulCard) rulCard.dataset.alert = String(voltageAlert);
+    const caption = $('rulLabel') || document.querySelector('.rul-readout > span');
     if (caption) caption.textContent = say('电极剩余带电时间', 'Electrode working life');
+    const rulAlertState = $('rulAlertState');
+    if (rulAlertState) {
+      rulAlertState.hidden = !voltageAlert;
+      rulAlertState.textContent = voltageAlert ? say('预警已触发', 'Alert active') : '';
+    }
     P2Display.readout($('rulValue'), hoursStr(v.vHours));
     if (!finite(v.vHours)) {
       $('gaugeCanvas').innerHTML = '<path d="M40 119A120 120 0 0 1 280 119" fill="none" stroke="var(--ds-outline-variant)" stroke-width="7"/>';

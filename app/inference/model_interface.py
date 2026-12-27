@@ -264,7 +264,14 @@ def load_predictor(spec: str | None = None) -> DualForecastPredictor:
     if not chosen or chosen.lower() == "unconfigured":
         return UnconfiguredPredictor()
     if chosen.lower() == "mock":
-        return MockDualPredictor()
+        v_env = os.getenv("PHASE2_MOCK_VOLTAGE_MIN", "").strip()
+        f_env = os.getenv("PHASE2_MOCK_FEED_MIN", "").strip()
+        kwargs: dict[str, float] = {}
+        if v_env:
+            kwargs["base_voltage_min"] = float(v_env)
+        if f_env:
+            kwargs["base_feed_min"] = float(f_env)
+        return MockDualPredictor(**kwargs)
     if ":" not in chosen:
         raise ValueError(f"Invalid PHASE2_MODEL_ADAPTER '{chosen}'; expected 'mock', 'unconfigured', or 'module:Class'")
     mod_name, cls_name = chosen.split(":", 1)
