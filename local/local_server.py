@@ -258,6 +258,7 @@ def field_snapshot(model: str = "booth2_display"):
 def simulation_config():
     return {
         "model_kind": "real28",
+        "prediction_ready": True,
         "booth2_display": True,
         "real28": {
             "version": "dual_working_min_v1",
