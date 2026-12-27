@@ -326,7 +326,7 @@
     svg("text", { class: "lp-feed-label", id: "launchFeedLabel", x: GAUGE.cx, y: GAUGE.cy + 123, "text-anchor": "middle", "data-copy": "feed" }, gauge);
 
   }
-  /* ---------- 60fps HiDPI Canvas optical flow engine (feature-driven, zero blackout) ---------- */
+  /* ---------- 60fps HiDPI Canvas fiber-optic light stream engine (silky ribbon streams, zero dots) ---------- */
   const flowEngine = (() => {
     const canvas = $("launchFlowCanvas");
     const ctx = canvas?.getContext("2d");
@@ -372,35 +372,38 @@
       fromIdx: i,
     }));
 
-    const nodeGlow = nodes.map((list) => new Float32Array(list.length));
-    const photons = [];
-    const MAX_PHOTONS = 96;
+    const nodePulse = nodes.map((list) => new Float32Array(list.length));
+    const streams = [];
+    const MAX_STREAMS = 72;
     let rafId = 0, lastTs = 0, liveBlend = 0, activeMode = "idle", alertLevel = 0, outputEnabled = false;
     let spawnCarry = new Float32Array(CHANNELS.length);
     let scanCarry = 0, hiddenCarry = 0, outCarry = 0;
 
     function palette() {
       const isLight = root.dataset.theme === "light";
-      if (alertLevel > 0.5) {
-        return isLight
-          ? { r: 204, g: 36, b: 64, core: "rgba(255,244,246,0.95)" }
-          : { r: 255, g: 72, b: 92, core: "rgba(255,248,244,0.98)" };
+      if (isLight) {
+        // Cohesive royal-violet -> indigo-cyan fiber-optic sheen matching the pearl-lavender stage
+        return alertLevel > 0.5
+          ? { main: [122, 46, 218], tip: [214, 56, 114], bloom: [138, 66, 232] }
+          : { main: [104, 48, 224], tip: [56, 130, 246], bloom: [126, 78, 238] };
       }
-      return isLight
-        ? { r: 162, g: 28, b: 92, core: "rgba(255,250,253,0.95)" }
-        : { r: 255, g: 58, b: 92, core: "rgba(255,246,248,0.98)" };
+      // Dark obsidian-violet stage: crisp electric orchid-violet -> luminous rose-white optical filament
+      return alertLevel > 0.5
+        ? { main: [255, 76, 108], tip: [255, 226, 232], bloom: [255, 68, 104] }
+        : { main: [216, 116, 255], tip: [255, 238, 255], bloom: [180, 96, 255] };
     }
 
     function spawn(path, opts) {
-      if (photons.length >= MAX_PHOTONS) return;
-      photons.push({
+      if (streams.length >= MAX_STREAMS) return;
+      streams.push({
         path,
+        // Progress goes from 0 to 1 + length so the stream smoothly enters AND exits the wire completely
         t: 0,
+        length: opts.length,
         speed: opts.speed,
-        tail: opts.tail,
         alpha: opts.alpha,
         width: opts.width,
-        stage: opts.stage,
+        delivered: false,
       });
     }
 
@@ -418,45 +421,59 @@
       return true;
     }
 
-    function drawPhoton(p, sx, sy, col) {
-      const steps = 10;
-      const headT = p.t;
-      const tailT = Math.max(0, headT - p.tail);
-      const [hx, hy] = evalCubic(p.path.curve, headT);
-      const [tx, ty] = evalCubic(p.path.curve, tailT);
-      const fade = Math.sin(Math.min(1, headT) * Math.PI);
-      const edgeFade = Math.min(1, headT * 5.5) * Math.min(1, (1 - headT) * 5.5 + 0.15);
-      const alpha = Math.max(0, Math.min(1, p.alpha * (0.45 + 0.55 * fade) * edgeFade));
+    function drawStream(s, sx, sy, col, isLight) {
+      const headT = Math.min(1, s.t);
+      const tailT = Math.max(0, s.t - s.length);
+      if (headT - tailT < 0.015) return;
+
+      const [hx, hy] = evalCubic(s.path.curve, headT);
+      const [tx, ty] = evalCubic(s.path.curve, tailT);
+      // Smooth envelope at both wire ends — zero abrupt pop-in or pop-out
+      const entryFade = Math.min(1, s.t / 0.18);
+      const exitFade = Math.min(1, (1 + s.length - s.t) / 0.22);
+      const alpha = Math.max(0, Math.min(1, s.alpha * entryFade * exitFade));
       if (alpha < 0.02) return;
 
-      const grad = ctx.createLinearGradient(tx * sx, ty * sy, hx * sx, hy * sy);
-      grad.addColorStop(0, `rgba(${col.r},${col.g},${col.b},0)`);
-      grad.addColorStop(0.55, `rgba(${col.r},${col.g},${col.b},${(alpha * 0.58).toFixed(3)})`);
-      grad.addColorStop(0.9, `rgba(${col.r},${col.g},${col.b},${alpha.toFixed(3)})`);
-      grad.addColorStop(1, col.core);
+      const steps = 14;
+      const trace = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const u = tailT + ((headT - tailT) * i) / steps;
+          const [x, y] = evalCubic(s.path.curve, u);
+          if (i === 0) ctx.moveTo(x * sx, y * sy);
+          else ctx.lineTo(x * sx, y * sy);
+        }
+      };
 
-      ctx.beginPath();
-      for (let s = 0; s <= steps; s++) {
-        const u = tailT + ((headT - tailT) * s) / steps;
-        const [x, y] = evalCubic(p.path.curve, u);
-        if (s === 0) ctx.moveTo(x * sx, y * sy);
-        else ctx.lineTo(x * sx, y * sy);
-      }
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = p.width * Math.min(sx, sy);
+      const scale = Math.min(sx, sy);
+      const [mr, mg, mb] = col.main;
+      const [tr, tg, tb] = col.tip;
+      const [br, bg, bb] = col.bloom;
+
+      // Pass 1: Whisper-soft optical aura hugging the curve (NO circular blobs)
+      const bloomGrad = ctx.createLinearGradient(tx * sx, ty * sy, hx * sx, hy * sy);
+      bloomGrad.addColorStop(0, `rgba(${br},${bg},${bb},0)`);
+      bloomGrad.addColorStop(0.55, `rgba(${br},${bg},${bb},${(alpha * (isLight ? 0.16 : 0.22)).toFixed(3)})`);
+      bloomGrad.addColorStop(0.86, `rgba(${tr},${tg},${tb},${(alpha * (isLight ? 0.22 : 0.30)).toFixed(3)})`);
+      bloomGrad.addColorStop(1, `rgba(${tr},${tg},${tb},0)`);
+      trace();
+      ctx.strokeStyle = bloomGrad;
+      ctx.lineWidth = (s.width * 3.1) * scale;
       ctx.lineCap = "round";
       ctx.stroke();
 
-      // Luminous specular head
-      const radius = (p.width * 1.35) * Math.min(sx, sy);
-      const glow = ctx.createRadialGradient(hx * sx, hy * sy, 0, hx * sx, hy * sy, radius * 2.4);
-      glow.addColorStop(0, col.core);
-      glow.addColorStop(0.4, `rgba(${col.r},${col.g},${col.b},${(alpha * 0.72).toFixed(3)})`);
-      glow.addColorStop(1, `rgba(${col.r},${col.g},${col.b},0)`);
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(hx * sx, hy * sy, radius * 2.4, 0, Math.PI * 2);
-      ctx.fill();
+      // Pass 2: Razor-sharp fiber-optic core filament tapering cleanly to 0 at both ends
+      const coreGrad = ctx.createLinearGradient(tx * sx, ty * sy, hx * sx, hy * sy);
+      coreGrad.addColorStop(0, `rgba(${mr},${mg},${mb},0)`);
+      coreGrad.addColorStop(0.32, `rgba(${mr},${mg},${mb},${(alpha * 0.55).toFixed(3)})`);
+      coreGrad.addColorStop(0.76, `rgba(${mr},${mg},${mb},${(alpha * 0.94).toFixed(3)})`);
+      coreGrad.addColorStop(0.92, `rgba(${tr},${tg},${tb},${alpha.toFixed(3)})`);
+      coreGrad.addColorStop(1, `rgba(${tr},${tg},${tb},0)`);
+      trace();
+      ctx.strokeStyle = coreGrad;
+      ctx.lineWidth = s.width * scale;
+      ctx.lineCap = "round";
+      ctx.stroke();
     }
 
     function step(now) {
@@ -466,11 +483,10 @@
       lastTs = now;
 
       const wantActive = activeMode === "scanning" || activeMode === "active";
-      if (!wantActive && photons.length === 0) {
+      if (!wantActive && streams.length === 0) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         return;
       }
-
       if (!resize()) {
         rafId = requestAnimationFrame(step);
         return;
@@ -480,148 +496,140 @@
       const sx = canvas.width / vbWidth;
       const sy = canvas.height / 380;
       const targetBlend = activeMode === "active" ? 1 : 0;
-      liveBlend += (targetBlend - liveBlend) * Math.min(1, dt * 3.2);
+      liveBlend += (targetBlend - liveBlend) * Math.min(1, dt * 2.8);
 
-      // Spawn photons smoothly without clearing existing ones on phase transition.
       if (wantActive) {
-        // 1. Scanning baseline pulses (fade down gently as liveBlend rises to 1)
-        const scanWeight = 1 - liveBlend * 0.88;
+        // 1. Continuous scanning fiber streams (gently yield to feature-driven streams)
+        const scanWeight = 1 - liveBlend * 0.9;
         if (scanWeight > 0.08) {
-          scanCarry += dt * 4.2 * scanWeight;
+          scanCarry += dt * 3.6 * scanWeight;
           while (scanCarry >= 1) {
             scanCarry -= 1;
             const ch = Math.floor(Math.random() * CHANNELS.length);
             const target = inputPaths[ch][Math.floor(Math.random() * 2)];
-            spawn(target, { speed: 0.92, tail: 0.22, alpha: 0.72 * scanWeight, width: 1.9, stage: "input" });
+            spawn(target, { length: 0.36, speed: 0.82, alpha: 0.72 * scanWeight, width: 1.55 });
           }
         }
 
-        // 2. Live feature-driven per-channel pulses (each channel's own activity score controls rate, speed, brightness)
+        // 2. Per-channel live feature-driven optical streams
         if (liveBlend > 0.05) {
           for (let i = 0; i < CHANNELS.length; i++) {
             const mem = flowMemory[i];
             if (!mem.valid) continue;
-            const act = Math.max(0.08, Math.min(1, mem.score));
-            // Quiet channel: ~0.45 pulses/s; Active/deviating channel: ~2.6 pulses/s
-            const rate = (0.42 + act * 2.15) * liveBlend;
+            const act = Math.max(0.06, Math.min(1, mem.score));
+            const rate = (0.34 + act * 1.75) * liveBlend;
             spawnCarry[i] += dt * rate;
             if (spawnCarry[i] >= 1) {
               spawnCarry[i] -= 1;
-              // Higher activity reaches wider downstream fanout
-              const fan = act > 0.55 ? Math.min(4, inputPaths[i].length) : 2;
+              const fan = act > 0.45 ? Math.min(3, inputPaths[i].length) : 2;
               const pick = inputPaths[i][Math.floor(Math.random() * fan)];
               spawn(pick, {
-                speed: 0.58 + act * 0.68,
-                tail: 0.16 + act * 0.16,
-                alpha: (0.42 + act * 0.54) * liveBlend,
-                width: 1.45 + act * 1.05,
-                stage: "input",
+                length: 0.28 + act * 0.18,
+                speed: 0.56 + act * 0.52,
+                alpha: (0.38 + act * 0.56) * liveBlend,
+                width: 1.2 + act * 0.7,
               });
             }
           }
         }
 
-        // 3. Steady inter-layer cascade so hidden layers always feel alive & connected
-        hiddenCarry += dt * (2.6 + liveBlend * 2.2);
+        // 3. Harmonic hidden-layer flow continuity
+        hiddenCarry += dt * (2.2 + liveBlend * 1.8);
         while (hiddenCarry >= 1) {
           hiddenCarry -= 1;
-          const layerIdx = Math.random() < 0.58 ? 0 : 1;
+          const layerIdx = Math.random() < 0.56 ? 0 : 1;
           const list = layerPaths[layerIdx];
           const chosen = list[Math.floor(Math.random() * list.length)];
-          const energy = Math.max(0.25, nodeGlow[layerIdx][chosen.fromIdx]);
+          const energy = Math.max(0.22, nodePulse[layerIdx][chosen.fromIdx]);
           spawn(chosen, {
-            speed: 0.72 + energy * 0.45,
-            tail: 0.19 + energy * 0.12,
-            alpha: 0.38 + energy * 0.52,
-            width: 1.45 + energy * 0.8,
-            stage: "hidden",
+            length: 0.34 + energy * 0.14,
+            speed: 0.66 + energy * 0.36,
+            alpha: 0.34 + energy * 0.52,
+            width: 1.2 + energy * 0.55,
           });
         }
 
-        // 4. Converging output beams into the right-hand gauge when predictions are active
+        // 4. Sleek converging streams into the right-hand model gauge
         if (predictionReady && (outputEnabled || activeMode === "scanning")) {
-          outCarry += dt * (1.8 + liveBlend * 1.4);
+          outCarry += dt * (1.6 + liveBlend * 1.2);
           while (outCarry >= 1) {
             outCarry -= 1;
             const chosen = outputPaths[Math.floor(Math.random() * outputPaths.length)];
-            const energy = Math.max(0.35, nodeGlow[2][chosen.fromIdx]);
+            const energy = Math.max(0.32, nodePulse[2][chosen.fromIdx]);
             spawn(chosen, {
-              speed: 0.85 + energy * 0.35,
-              tail: 0.24,
-              alpha: 0.5 + energy * 0.45,
-              width: 1.7 + energy * 0.7,
-              stage: "output",
+              length: 0.40,
+              speed: 0.78 + energy * 0.28,
+              alpha: 0.48 + energy * 0.42,
+              width: 1.45 + energy * 0.45,
             });
           }
         }
       }
 
-      // Advance photons & propagate arrival glow to neural nodes
-      for (let i = photons.length - 1; i >= 0; i--) {
-        const p = photons[i];
-        p.t += p.speed * dt;
-        if (p.t >= 1) {
-          if (p.path.toLayer != null) {
-            const g = nodeGlow[p.path.toLayer];
-            g[p.path.toIdx] = Math.min(1, g[p.path.toIdx] + 0.38 * p.alpha);
-            // Cascade probability on arrival for organic neural wave propagation
-            if (p.path.toLayer < 2 && photons.length < MAX_PHOTONS - 4 && Math.random() < 0.55) {
-              const nextOptions = layerPaths[p.path.toLayer].filter((c) => c.fromIdx === p.path.toIdx);
+      // Advance streams & cascade cleanly on node arrival
+      for (let i = streams.length - 1; i >= 0; i--) {
+        const s = streams[i];
+        s.t += s.speed * dt;
+        if (!s.delivered && s.t >= 0.96) {
+          s.delivered = true;
+          if (s.path.toLayer != null) {
+            const arr = nodePulse[s.path.toLayer];
+            arr[s.path.toIdx] = Math.min(1, arr[s.path.toIdx] + 0.55 * s.alpha);
+            if (s.path.toLayer < 2 && streams.length < MAX_STREAMS - 3 && Math.random() < 0.52) {
+              const nextOptions = layerPaths[s.path.toLayer].filter((c) => c.fromIdx === s.path.toIdx);
               if (nextOptions.length) {
                 const next = nextOptions[Math.floor(Math.random() * nextOptions.length)];
                 spawn(next, {
-                  speed: p.speed * 0.96,
-                  tail: p.tail,
-                  alpha: p.alpha * 0.92,
-                  width: p.width * 0.94,
-                  stage: "hidden",
+                  length: s.length,
+                  speed: s.speed * 0.96,
+                  alpha: s.alpha * 0.92,
+                  width: s.width * 0.95,
                 });
               }
-            } else if (p.path.toLayer === 2 && predictionReady && outputEnabled && Math.random() < 0.65) {
-              spawn(outputPaths[p.path.toIdx], {
-                speed: 0.95,
-                tail: 0.24,
-                alpha: Math.min(0.95, p.alpha * 1.05),
-                width: Math.max(1.8, p.width),
-                stage: "output",
+            } else if (s.path.toLayer === 2 && predictionReady && outputEnabled && Math.random() < 0.62) {
+              spawn(outputPaths[s.path.toIdx], {
+                length: 0.42,
+                speed: 0.86,
+                alpha: Math.min(0.92, s.alpha * 1.04),
+                width: Math.max(1.5, s.width),
               });
             }
           }
-          photons.splice(i, 1);
+        }
+        if (s.t >= 1 + s.length) {
+          streams.splice(i, 1);
         }
       }
 
-      // Decay node glow smoothly
-      for (let l = 0; l < nodeGlow.length; l++) {
-        const arr = nodeGlow[l];
+      for (let l = 0; l < nodePulse.length; l++) {
+        const arr = nodePulse[l];
         for (let k = 0; k < arr.length; k++) {
-          arr[k] = Math.max(0, arr[k] - dt * 1.65);
+          arr[k] = Math.max(0, arr[k] - dt * 1.45);
         }
       }
 
-      // Render frame
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const isLight = root.dataset.theme === "light";
       const col = palette();
       ctx.save();
-      ctx.globalCompositeOperation = root.dataset.theme === "light" ? "source-over" : "lighter";
+      ctx.globalCompositeOperation = isLight ? "source-over" : "lighter";
 
-      for (const p of photons) drawPhoton(p, sx, sy, col);
+      for (const s of streams) drawStream(s, sx, sy, col, isLight);
 
-      // Soft radial pulse halos on energized neural nodes
+      // Hairline precision node rings (crisp architectural ring instead of foggy dot)
       const unitScale = Math.min(sx, sy);
+      const [mr, mg, mb] = col.main;
       for (let l = 0; l < nodes.length; l++) {
         for (let k = 0; k < nodes[l].length; k++) {
-          const g = nodeGlow[l][k];
-          if (g < 0.04) continue;
+          const g = nodePulse[l][k];
+          if (g < 0.05) continue;
           const [nx, ny] = nodes[l][k];
-          const r = (10 + g * 11) * unitScale;
-          const rad = ctx.createRadialGradient(nx * sx, ny * sy, 2 * unitScale, nx * sx, ny * sy, r);
-          rad.addColorStop(0, `rgba(${col.r},${col.g},${col.b},${(g * 0.52).toFixed(3)})`);
-          rad.addColorStop(1, `rgba(${col.r},${col.g},${col.b},0)`);
-          ctx.fillStyle = rad;
+          const ringR = (9.8 + (1 - g) * 5.2) * unitScale;
           ctx.beginPath();
-          ctx.arc(nx * sx, ny * sy, r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.arc(nx * sx, ny * sy, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${mr},${mg},${mb},${(g * (isLight ? 0.55 : 0.72)).toFixed(3)})`;
+          ctx.lineWidth = 1.25 * unitScale;
+          ctx.stroke();
         }
       }
       ctx.restore();
@@ -645,11 +653,11 @@
       },
       stop() {
         activeMode = "idle";
-        photons.length = 0;
+        streams.length = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
       },
-      getStats: () => ({ activeMode, liveBlend: +liveBlend.toFixed(2), photons: photons.length, running: Boolean(rafId) }),
+      getStats: () => ({ activeMode, liveBlend: +liveBlend.toFixed(2), streams: streams.length, running: Boolean(rafId) }),
     };
   })();
   function channelKey(rows, keys, inputs) {
