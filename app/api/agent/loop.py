@@ -1,0 +1,465 @@
+"""Streaming tool-calling loop against the operator's Ollama service.
+
+Speed choices: thinking is off by default (reasoning models otherwise spend most
+of the time on hidden text), tokens stream as they are generated, and the model
+stays loaded between questions.
+"""
+
+import json
+import http.client
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from contextlib import contextmanager
+from urllib.parse import urlsplit
+
+import pandas as pd
+
+from api.agent.evidence import FIELDS, HEDGE, Ledger, compact
+from api.chat import NoRedirect, ollama_endpoint
+
+MAX_ROUNDS = 8
+MAX_CALLS = 12
+RESULT_CHARS = 7000
+NUM_CTX = int(os.environ.get("PHASE2_AGENT_NUM_CTX", "16384"))
+KEEP_ALIVE = os.environ.get("PHASE2_AGENT_KEEP_ALIVE", "30m")
+# Answers quote tool figures. Model defaults tuned for free writing (qwen3.5 ships
+# presence_penalty 1.5) penalise repeating tokens already in the context, and measured
+# answers then dropped figures from the tool result.
+SAMPLING = {
+    "temperature": float(os.environ.get("PHASE2_AGENT_TEMPERATURE", "0.1")),
+    "presence_penalty": float(os.environ.get("PHASE2_AGENT_PRESENCE_PENALTY", "0")),
+}
+# A "why" answer that lists facts without a word on causes reads as if they explained it.
+WHY = re.compile(r"为什么|为何|什么原因|怎么回事|\bwhy\b|what caused|\bcause[sd]?\b", re.I)
+CAUSE_LIMIT = (
+    "现有数据只显示上述数值与变化，不能确定原因，需结合现场记录核实。",
+    "The data show the values and changes above; they cannot establish the cause, which needs checking on site.",
+)
+
+
+def _open(path, payload, timeout):
+    request = urllib.request.Request(
+        ollama_endpoint() + path,
+        data=json.dumps(payload, ensure_ascii=False).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    return opener.open(request, timeout=timeout)
+
+
+_capabilities = {}
+
+
+def capabilities(model):
+    if model not in _capabilities:
+        try:
+            with _open("/api/show", {"model": model}, 5) as response:
+                _capabilities[model] = json.load(response).get("capabilities") or []
+        except (OSError, ValueError, urllib.error.URLError):
+            return []
+    return _capabilities[model]
+
+
+def _compact(result):
+    return compact(result, RESULT_CHARS)
+
+
+@contextmanager
+def _chat_open(payload, job):
+    if job is None:
+        with _open("/api/chat", payload, 120) as response:
+            yield response
+        return
+    job.check()
+    endpoint = urlsplit(ollama_endpoint())
+    cls = http.client.HTTPSConnection if endpoint.scheme == "https" else http.client.HTTPConnection
+    connection = cls(endpoint.hostname, endpoint.port, timeout=5)
+    try:
+        connection.connect()
+        job.bind(connection.sock)
+        connection.sock.settimeout(max(1, job.deadline - time.monotonic()))
+        connection.request(
+            "POST",
+            endpoint.path.rstrip("/") + "/api/chat",
+            json.dumps(payload, ensure_ascii=False).encode(),
+            {"Content-Type": "application/json"},
+        )
+        response = connection.getresponse()
+        if response.status != 200:
+            raise OSError("upstream status")
+        with response:
+            yield response
+    finally:
+        connection.close()
+        with job.lock:
+            job.socket = None
+
+
+def _revision_note(unverified, causal=()):
+    # Existing John briefing still uses its original verification contract.
+    parts = []
+    if unverified:
+        parts.append(
+            "你的回答中这些数字或时间在工具结果里找不到："
+            + "、".join(unverified)
+            + "。不要使用没有查询到的数字：需要数据就先调用工具；无法查询就删掉这些数字并说明不知道。"
+        )
+    if causal:
+        parts.append(
+            "这些内容把原因或故障判断写成了事实："
+            + "；".join(f"「{c}」" for c in causal)
+            + "。数据不能证明原因，只陈述数字、日期和变化。"
+        )
+    return "（系统核对）" + "".join(parts) + "请直接给出修改后的完整回答，不要提及这次核对。"
+
+
+def _chat_revision_note(unverified, causal=()):
+    parts = []
+    if unverified:
+        parts.append(
+            "以下内容没有通过本轮引用核对（也可能缺少同句 [E编号]、参数/单位/统计量不符）："
+            + "、".join(unverified)
+            + "。不要使用没有查询到的数字，也不要写'约 X'这类估计：需要数据就先调用工具"
+            "（几周到几个月的走势用 get_parameter_trend，按天比较用 rank_parameter_days，两者都可跨越全部数据）；"
+            "无法查询就删掉这些数字并说明不知道。"
+            "每一行末尾都写本轮 [E编号] 引用；不要另写含日期的标题。差值保留工具给出的正负号。"
+        )
+    if causal:
+        parts.append(
+            "以下内容把原因或故障判断写成了确定事实："
+            + "；".join(f"「{c}」" for c in causal)
+            + "。实测数据只显示同一时段的数值和变化，不能证明原因。先陈述数据显示的事实并写 [E编号]；"
+            "需要看同时段其他参数时先调用工具（如 get_parameter_trend 一次查电流、功率、气体、冷却水）。"
+            + CAUSAL_RULE
+        )
+    return "（系统核对）" + "".join(parts) + "请直接给出修改后的完整回答，不要提及这次核对。"
+
+
+# Data show values and co-occurring changes; why they happened is for people on site.
+CAUSAL_RULE = (
+    "原因只能写成'可能与…有关（推测，需现场核实）'，并且只依据本轮工具结果中同一时段出现的变化；"
+    "没有这样的结果就写'现有数据无法确定原因'。不要写'正常''非故障'之类的结论"
+    "（未带电时读数接近 0 属于正常停机、是否超出标注阈值除外）。"
+)
+
+
+def _gap(question, answer, unverified, evidence):
+    """Parameters the question or the flagged lines name, with no figures this turn."""
+    from api.agent.conversation import mentioned_fields
+
+    flagged = [
+        line for line in answer.split("\n") if any(u in line.replace(" ", "") for u in unverified)
+    ]
+    named = mentioned_fields(question) or mentioned_fields("\n".join(flagged))
+    have = evidence.fields()
+    return [k for k in named if k not in have][:6]
+
+
+def _planned_queries(question, tools):
+    """What the question names, for when the model cannot produce a valid tool call."""
+    from api.agent.conversation import mentioned_fields
+
+    fields = mentioned_fields(question)[:6]
+    try:
+        trend = tools.gap_query(question, fields) if fields else None
+    except Exception:
+        trend = None
+    if trend is None:
+        return [dict(name="get_data_coverage", arguments={})]
+    queries = [trend]
+    span = trend["arguments"]
+    if (
+        trend["name"] == "get_parameter_trend"
+        and re.search(r"越界|阈值|超限|正常|异常|threshold|normal", question, re.I)
+        and pd.Timestamp(span["end"]) - pd.Timestamp(span["start"]) <= pd.Timedelta(days=31)
+    ):
+        threshold = {k: span[k] for k in ("start", "end")}
+        if len(fields) == 1:
+            threshold["field"] = fields[0]
+        queries.append(dict(name="find_threshold_events", arguments=threshold))
+    return queries
+
+
+def run(
+    model,
+    system_prompt,
+    history,
+    tools,
+    context,
+    think=False,
+    facts=(),
+    job=None,
+    initial_query=None,
+):
+    """Yield UI events: tool, token, retract, revise, thinking, link, done or error."""
+    # Keep conversational meaning. The ledger still accepts only tool results
+    # produced in this request, never figures from prior assistant prose.
+    messages = [{"role": "system", "content": system_prompt}] + [dict(m) for m in history]
+    question = history[-1]["content"]
+    evidence = Ledger(facts)
+    started = time.time()
+    generated = 0
+    generation_seconds = 0.0
+    first_token = None
+    calls = 0
+    seen = set()
+    revised = False
+
+    def execute(query):
+        """Run a server-planned query and show it to the model as its own tool call."""
+        nonlocal calls
+        if job:
+            job.check()
+        name, arguments = query["name"], query["arguments"]
+        began = time.time()
+        result = tools.call(name, arguments, context)
+        calls += 1
+        seen.add(json.dumps([name, arguments], sort_keys=True, ensure_ascii=False))
+        yield dict(
+            type="tool",
+            name=name,
+            arguments=arguments,
+            ok="error" not in result,
+            error=result.get("error"),
+            seconds=round(time.time() - began, 2),
+        )
+        for link in result.get("links", []):
+            yield dict(type="link", **link)
+        text, card = evidence.add(name, result)
+        if card:
+            yield card
+        messages.extend(
+            [
+                dict(role="assistant", content="", tool_calls=[{"function": query}]),
+                dict(role="tool", tool_name=name, content=text),
+            ]
+        )
+
+    if initial_query:
+        yield from execute(initial_query)
+    resample = resampled = planned = answer_only = False
+    for round_index in range(MAX_ROUNDS):
+        if job:
+            job.check()
+        from api.agent.site_answers import site_answer, site_greeting
+        direct=site_answer(question,evidence,'Respond in English.' in system_prompt)
+        if direct is None and not evidence.records and '公司现场模式' in system_prompt:
+            direct=site_greeting(question,'Respond in English.' in system_prompt)
+        if direct is not None:
+            yield dict(type='token',text=direct)
+            yield dict(type='done',model=model,tool_calls=calls,revised=revised,
+                       seconds=round(time.time()-started,1),first_token_seconds=round(time.time()-started,1),
+                       tokens=generated,tokens_per_second=None,response_mode='verified_site_facts',verification=evidence.verify(direct,question))
+            return
+        final = round_index == MAX_ROUNDS - 1 or calls >= MAX_CALLS
+        options = {"num_ctx": NUM_CTX, "num_predict": 1500, **SAMPLING}
+        if resample:
+            options["temperature"] = max(0.7, options["temperature"])
+        payload = {
+            "model": model,
+            "messages": messages,
+            "tools": tools.specs(context),
+            "stream": True,
+            "think": bool(think),
+            "keep_alive": KEEP_ALIVE,
+            "options": options,
+        }
+        if final or answer_only:
+            payload.pop("tools")
+        if final:
+            payload["messages"] = messages + [
+                {
+                    "role": "user",
+                    "content": "（系统）查询次数已用完，请只根据已有工具结果直接回答。",
+                }
+            ]
+        content, tool_calls = [], []
+        completed = False
+        try:
+            with _chat_open(payload, job) as response:
+                for raw in response:
+                    if job:
+                        job.check()
+                    if not raw.strip():
+                        continue
+                    chunk = json.loads(raw)
+                    if chunk.get("error"):
+                        raise OSError("upstream stream error")
+                    message = chunk.get("message") or {}
+                    if message.get("thinking"):
+                        yield dict(type="thinking", text=message["thinking"])
+                    if message.get("content"):
+                        if first_token is None:
+                            first_token = time.time() - started
+                        content.append(message["content"])
+                        yield dict(type="token", text=message["content"])
+                    tool_calls.extend((message.get("tool_calls") or [])[:MAX_CALLS])
+                    tool_calls = tool_calls[:MAX_CALLS]
+                    if chunk.get("done"):
+                        completed = True
+                        generated += chunk.get("eval_count", 0)
+                        generation_seconds += chunk.get("eval_duration", 0) / 1e9
+                        break
+                if not completed:
+                    raise OSError("upstream stream ended before completion")
+        except (OSError, ValueError, http.client.HTTPException, urllib.error.URLError):
+            if job:
+                job.check()
+            if not content and not resampled and not final:
+                # Ollama 0.40 answers a malformed qwen3.5 tool call with HTTP 500 ("expected
+                # element type <function>"); a low temperature repeats it, so the round is
+                # sampled once more at a higher one.
+                resample = resampled = True
+                continue
+            if not content and not planned and not final and hasattr(tools, "gap_query"):
+                # Still no valid call: query what the question names on the server and
+                # let the model answer from those results without tools.
+                planned = answer_only = True
+                for query in _planned_queries(question, tools):
+                    yield from execute(query)
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "（系统）上一步没有生成有效的工具调用，系统已按问题查询了上面的数据。"
+                        "请只根据本轮工具结果回答当前问题，每行写 [E编号] 引用：" + question,
+                    }
+                )
+                continue
+            if content:
+                yield dict(type="retract")
+            yield dict(type="error", message="本地模型未完整返回结果，请检查连接后重试。")
+            return
+        resample = False
+        answer = "".join(content)
+        if final and tool_calls and not answer.strip():
+            yield dict(type="error", message="查询步骤过多，已停止。请把问题拆小后重试。")
+            return
+        if not tool_calls or final:
+            verification = evidence.verify(answer, question)
+            unverified = list(dict.fromkeys(verification["unverified"] + verification["uncited"]))
+            causal = verification["causal"]
+            # One self-correction round when figures cannot be traced to any evidence
+            # or a cause is stated as fact.
+            if (unverified or causal) and not revised and not final:
+                revised = True
+                yield dict(type="revise", unverified=unverified, causal=causal)
+                rule = CAUSAL_RULE if causal else ""
+                gap = _gap(question, answer, unverified, evidence) if unverified else []
+                query = None
+                if gap and hasattr(tools, "gap_query"):
+                    try:
+                        query = tools.gap_query(question, gap)
+                    except Exception:
+                        query = None
+                if query:
+                    # The draft quoted parameters nobody queried (small models estimate
+                    # trends from the coverage). Query them and re-plan; the draft itself
+                    # is not repeated, so its invented figures are not primed.
+                    yield from execute(query)
+                    names = "、".join(FIELDS[k]["name"] for k in gap)
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": f"（系统）你的草稿写了本轮没有查询过的 {names} 数字。"
+                            "上面是系统按问题补查的结果；"
+                            + rule
+                            + "请只根据本轮工具结果重新回答当前问题，"
+                            "每行写 [E编号] 引用：" + question,
+                        }
+                    )
+                elif unverified and not evidence.results:
+                    # Repeating an invented draft primes small models to repeat its
+                    # figures, and asking again rarely makes them query. Start from the
+                    # dataset's coverage and re-plan from the current question.
+                    yield from execute(dict(name="get_data_coverage", arguments={}))
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": "（系统）本轮尚未查询数据，不能凭印象回答实测数字；上面是系统先查询的数据覆盖范围。"
+                            + rule
+                            + "需要更具体的数据就继续调用工具，再根据结果回答当前问题："
+                            + question,
+                        }
+                    )
+                else:
+                    # Traceable figures (or none): the draft is safe to show again, and the
+                    # note quotes what to rewrite.
+                    messages += [
+                        {"role": "assistant", "content": answer},
+                        {"role": "user", "content": _chat_revision_note(unverified, causal)},
+                    ]
+                continue
+            if unverified and not evidence.results:
+                yield dict(type="error", message="本轮未取得可核对的数据，请明确参数和时段后重试。")
+                return
+            if (
+                evidence.results
+                and WHY.search(question)
+                and not re.search(r"原因|\bcause", answer, re.I)
+                and not HEDGE.search(answer)
+            ):
+                # Program text, not model output: it states the limit the answer left out.
+                yield dict(type="token", text="\n\n" + CAUSE_LIMIT[question.isascii()])
+            yield dict(
+                type="done",
+                model=model,
+                tool_calls=calls,
+                revised=revised,
+                seconds=round(time.time() - started, 1),
+                first_token_seconds=None if first_token is None else round(first_token, 1),
+                tokens=generated,
+                tokens_per_second=round(generated / generation_seconds, 1)
+                if generation_seconds
+                else None,
+                verification=verification,
+            )
+            return
+        if content:
+            # Text before a tool call is narration ("let me check…"), not the answer.
+            yield dict(type="retract")
+        messages.append({"role": "assistant", "content": answer, "tool_calls": tool_calls})
+        for call in tool_calls:
+            if job:
+                job.check()
+            if calls >= MAX_CALLS:
+                break
+            function = call.get("function") or {}
+            name = function.get("name", "")
+            arguments = function.get("arguments") or {}
+            if isinstance(arguments, str):
+                try:
+                    arguments = json.loads(arguments)
+                except ValueError:
+                    arguments = None
+            signature = json.dumps([name, arguments], sort_keys=True, ensure_ascii=False)
+            if signature in seen:
+                # Small models sometimes repeat an identical call instead of answering.
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_name": name,
+                        "content": "这个查询刚才已执行过，结果见上文。请直接根据已有结果回答，或换一个查询。",
+                    }
+                )
+                continue
+            seen.add(signature)
+            calls += 1
+            began = time.time()
+            result = tools.call(name, arguments, context)
+            yield dict(
+                type="tool",
+                name=name,
+                arguments=arguments if isinstance(arguments, dict) else {},
+                ok="error" not in result,
+                error=result.get("error"),
+                seconds=round(time.time() - began, 2),
+            )
+            for link in result.get("links", []):
+                yield dict(type="link", **link)
+            text, card = evidence.add(name, result)
+            if card:
+                yield card
+            messages.append({"role": "tool", "tool_name": name, "content": text})

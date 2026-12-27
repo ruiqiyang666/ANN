@@ -1,0 +1,2 @@
+# Optional dependency for PHASE2_AUTH_ENABLED=1. Install after requirements.txt.
+argon2-cffi==25.1.0

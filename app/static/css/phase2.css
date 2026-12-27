@@ -1,0 +1,778 @@
+/* Adaptations over the original ANN-Zhang page styles; original layouts remain. */
+[hidden] {
+  display: none !important;
+}
+#phase2Error {
+  position: fixed;
+  z-index: 10000;
+  top: 6px;
+  left: 15%;
+  right: 15%;
+  padding: 12px;
+  background: var(--panel);
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 6px;
+}
+button,
+input,
+select {
+  font-family: var(--font-body);
+}
+button {
+  cursor: pointer;
+}
+a.phase2-download {
+  text-decoration: none;
+  color: var(--text);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.p2-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.p2-kv span {
+  color: var(--muted);
+}
+.p2-kv strong {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text);
+}
+.p2-good {
+  color: var(--green) !important;
+}
+.p2-warn {
+  color: var(--amber) !important;
+}
+.p2-bad {
+  color: var(--red) !important;
+}
+.p2-note {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.p2-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 11px;
+}
+.p2-table th,
+.p2-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.p2-table th {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.p2-metric {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.p2-metric span,
+.p2-metric small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.p2-metric strong {
+  display: block;
+  font: 600 23px var(--font-display);
+  margin: 8px 0;
+  color: var(--text);
+}
+.p2-bars {
+  display: grid;
+  gap: 8px;
+}
+.p2-health {
+  margin: 9px 0;
+}
+.p2-health span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.p2-health i {
+  height: 5px;
+  border-radius: 5px;
+  background: var(--green);
+  display: block;
+  margin-top: 5px;
+}
+.phase2-gun-control {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.phase2-gun-control select {
+  max-width: 250px;
+  padding: 6px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+/* Original three-column realtime screen, now with scrollable 21-input rail. */
+html[data-page="realtime"] .model-diagram {
+  justify-content: safe center;
+}
+@media (min-width: 980px) and (max-width: 1200px) {
+  html[data-page="realtime"] .model-diagram {
+    padding: 8px;
+    gap: 5px;
+  }
+  html[data-page="realtime"] .model-input {
+    padding: 6px;
+    font-size: 9px;
+  }
+  html[data-page="realtime"] .model-learners {
+    gap: 5px;
+  }
+  html[data-page="realtime"] .model-block {
+    padding: 5px;
+    font-size: 9px;
+  }
+  html[data-page="realtime"] .model-block b {
+    font-size: 12px;
+    margin: 3px 0;
+  }
+}
+@media (min-width: 980px) {
+  html[data-page="realtime"],
+  html[data-page="realtime"] body {
+    height: 100%;
+    overflow: hidden;
+  }
+  html[data-page="realtime"] .app-shell {
+    height: 100vh;
+    min-height: 720px;
+    overflow: hidden;
+  }
+  html[data-page="realtime"] .dashboard-grid {
+    overflow: hidden;
+  }
+  html[data-page="realtime"] .parameter-panel,
+  html[data-page="realtime"] .output-panel {
+    min-height: 0;
+  }
+  html[data-page="realtime"] .center-stage {
+    grid-template-rows: auto 60px minmax(180px, 0.6fr) minmax(240px, 1fr) 44px;
+  }
+  html[data-page="realtime"] .pipeline-card {
+    min-height: 0;
+  }
+  html[data-page="realtime"] .model-diagram {
+    min-height: 0;
+  }
+  html[data-page="realtime"] #featureList {
+    min-height: 0;
+  }
+}
+html[data-page="training"] #pageOverview {
+  overflow: auto;
+}
+html[data-page="training"] .decision-board {
+  height: auto;
+  grid-template-rows: auto auto;
+}
+html[data-page="training"] .decision-hero {
+  min-height: 0;
+}
+html[data-page="training"] .decision-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-page="training"] .hero-trend {
+  display: block;
+  margin: 8px 0;
+  min-height: 205px;
+}
+html[data-page="training"] .hero-trend-wrap {
+  height: 180px;
+}
+html[data-page="training"] .decision-metrics {
+  align-self: stretch;
+  margin-top: 0;
+}
+html[data-page="training"] .overview-lower {
+  min-height: 320px;
+}
+html[data-page="training"] #progressNearImprovement {
+  color: var(--red);
+}
+html[data-page="training"] #progressReferenceModelMirror {
+  color: var(--amber);
+}
+html[data-page="realtime"] .app-shell {
+  grid-template-rows: minmax(44px, auto) auto minmax(0, 1fr);
+}
+.phase2-replay {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 7px;
+  font-size: 11px;
+  min-width: 0;
+}
+.phase2-replay label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.phase2-replay input,
+.phase2-replay select,
+.phase2-replay button {
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 4px 7px;
+  min-width: 0;
+}
+.phase2-replay #seek {
+  flex: 1;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.phase2-replay #seekNumber {
+  width: 75px;
+}
+.phase2-replay #replayStatus {
+  color: var(--muted);
+  font-size: 10px;
+  max-width: 200px;
+  overflow-wrap: anywhere;
+}
+html[data-page="realtime"] .parameter-panel {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+#parameterSearch {
+  margin: 6px 8px 0;
+  padding: 6px 8px;
+  background: var(--panel-deep);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 11px;
+  min-width: 0;
+}
+html[data-page="realtime"] .parameter-list {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  gap: 5px;
+  padding: 6px;
+}
+html[data-page="realtime"] .param-card {
+  flex: 0 0 auto;
+  min-height: 74px;
+  padding: 8px;
+  gap: 7px;
+}
+html[data-page="realtime"] .param-title strong {
+  white-space: normal;
+  line-height: 1.3;
+}
+html[data-page="realtime"] .param-baseline {
+  font-size: 9px;
+}
+html[data-page="realtime"] .param-card.text-card .param-value {
+  font: 11px var(--font-body);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+html[data-page="realtime"] .param-card.text-card {
+  min-height: 65px;
+}
+html[data-page="realtime"] .param-title {
+  font-size: 11px;
+}
+.phase2-window-chart {
+  height: 100%;
+  min-height: 130px;
+  width: 100%;
+  min-width: 0;
+}
+html[data-page="realtime"] .stage-title {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+html[data-page="realtime"] .window-legend {
+  justify-content: flex-start;
+}
+html[data-page="realtime"] .pipeline-head {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+}
+html[data-page="realtime"] .pipeline-head small {
+  white-space: normal;
+  font-size: 9px;
+}
+.model-diagram {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px;
+  overflow: auto;
+  min-height: 220px;
+}
+.model-diagram .model-input {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-align: center;
+  padding: 10px;
+  font-size: 11px;
+  color: var(--soft);
+}
+.model-learners {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+.model-block {
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  padding: 10px 7px;
+  text-align: center;
+  background: color-mix(in srgb, var(--blue) 10%, var(--panel));
+  font-size: 10px;
+  color: var(--soft);
+}
+.model-block b {
+  display: block;
+  font-size: 15px;
+  color: var(--blue);
+  margin: 5px 0;
+}
+.model-arrow {
+  text-align: center;
+  color: var(--blue);
+  font-size: 17px;
+  line-height: 1;
+}
+.model-diagram.updated .model-block {
+  animation: phase2Pulse 0.6s ease-out;
+}
+@keyframes phase2Pulse {
+  0% {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+  }
+  100% {
+    border-color: var(--line-strong);
+  }
+}
+html[data-page="realtime"] #featureList {
+  overflow: auto;
+  display: block;
+  padding: 8px;
+}
+.p2-feature {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+}
+.p2-feature-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--soft);
+}
+.p2-feature small {
+  font-size: 9px;
+  color: var(--muted);
+}
+.p2-feature i {
+  display: block;
+  height: 4px;
+  background: var(--blue);
+  border-radius: 3px;
+  margin: 6px 0;
+  max-width: 100%;
+}
+html[data-page="realtime"] .output-panel {
+  display: block;
+  overflow-y: auto;
+}
+.phase2-output-extra {
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+.output-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.output-tabs button {
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 10px;
+}
+.output-tabs button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#completeOutput {
+  margin: 8px 0;
+}
+.output-panel .alert-feed {
+  min-height: 150px;
+}
+.output-panel .feed-list {
+  max-height: 160px;
+  overflow: auto;
+}
+.output-panel .rul-card {
+  height: 180px;
+  min-height: 180px;
+}
+.output-panel #gaugeCanvas {
+  height: 160px;
+}
+.output-panel .rul-readout {
+  bottom: 16px;
+}
+.output-panel .output-metrics {
+  margin: 6px;
+}
+.output-panel .metric-tile {
+  padding: 8px;
+}
+.output-panel .metric-tile strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.model-detail {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.path-node {
+  position: relative;
+  width: min(540px, 95%);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px 16px;
+  flex-shrink: 0;
+  background: var(--panel);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.path-node small {
+  color: var(--muted);
+}
+.path-node b {
+  color: var(--blue);
+}
+.path-node.leaf {
+  border-color: var(--green);
+}
+.path-edge {
+  font-size: 11px;
+  color: var(--accent);
+}
+.network-canvas-wrap {
+  overflow: auto;
+}
+.network-modal-tools input,
+.network-modal-tools select {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 6px;
+  font-size: 12px;
+}
+.network-modal-tools input {
+  width: 65px;
+}
+.network-modal-tools label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.network-modal-foot {
+  min-height: 45px;
+}
+.p2-pressure-chart {
+  height: 180px;
+}
+html[data-page="realtime"] .risk-scale {
+  overflow: auto;
+  display: block;
+  padding: 12px;
+}
+.p2-risk-track {
+  display: flex;
+  height: 9px;
+  border-radius: 9px;
+  overflow: hidden;
+  margin: 18px 0 8px;
+}
+.p2-risk-track i {
+  display: block;
+}
+.p2-risk-scale {
+  position: relative;
+  height: 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.p2-risk-scale > span { position: absolute; transform: translateX(-50%); }
+.p2-risk-scale > span:first-child { transform: none; }
+.p2-risk-scale > span:last-child { transform: translateX(-100%); }
+.p2-risk-current {
+  font: 600 26px var(--font-display);
+  color: var(--accent);
+  margin: 8px 0;
+}
+.p2-risk-rules {
+  font-size: 11px;
+  line-height: 1.9;
+  color: var(--soft);
+  padding-left: 15px;
+}
+.risk-scale .p2-note {
+  margin-top: 15px;
+}
+#trainProgress {
+  font-size: 11px;
+  color: var(--accent);
+}
+html[data-page="training"] .hero-trend-wrap {
+  min-height: 170px;
+}
+html[data-page="training"] #heroTrendChart {
+  height: 180px;
+}
+html[data-page="training"] .decision-metrics strong {
+  overflow-wrap: anywhere;
+}
+html[data-page="training"] .leader-row strong {
+  font-size: 13px;
+}
+html[data-page="training"] .model-table-wrap {
+  overflow: auto;
+}
+.p2-selected-row {
+  background: var(--panel-2);
+}
+.p2-selected-row td:first-child {
+  border-left: 3px solid var(--accent);
+}
+.model-table tr {
+  cursor: pointer;
+}
+html[data-page="training"] .sampling-card {
+  padding: 14px;
+}
+#acceptanceList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 20px;
+}
+#confusionChart {
+  height: 330px;
+}
+.report-focus strong {
+  overflow-wrap: anywhere;
+}
+html[data-page="dashboard"] #rawPreview,
+html[data-page="dashboard"] #cleanedPreview {
+  max-height: 320px;
+  overflow: auto;
+}
+html[data-page="dashboard"] #qualityHeatmap {
+  height: 540px;
+}
+html[data-page="dashboard"] .trends-controls {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+html[data-page="dashboard"] .trends-controls input[type="number"] {
+  width: 85px;
+}
+html[data-page="dashboard"] .trends-controls select {
+  max-width: 180px;
+}
+html[data-page="warehouse"] .lifecycle-chart-surface {
+  display: block !important;
+}
+html[data-page="warehouse"] #lifecycleTrendChart {
+  height: 430px;
+}
+html[data-page="warehouse"] .lifecycle-event-list {
+  max-height: 450px;
+  overflow: auto;
+}
+html[data-page="warehouse"] #correlationChart {
+  height: 570px;
+}
+html[data-page="warehouse"] .topbar-controls {
+  flex-wrap: wrap;
+}
+html[data-page="warehouse"] .lifecycle-event-item {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lifecycle-event-item button {
+  margin-left: auto;
+}
+@media (min-width: 980px) {
+  html[data-page="realtime"] .dashboard-grid {
+    grid-template-columns: minmax(200px, 17%) minmax(0, 1fr) minmax(250px, 21%);
+  }
+  html[data-page="realtime"] .pipeline-grid {
+    grid-template-columns: minmax(135px, 1fr) minmax(200px, 1.25fr) minmax(135px, 1fr);
+  }
+}
+@media (max-width: 979px) {
+  html[data-page="realtime"] .app-shell {
+    height: auto;
+    grid-template-rows: auto auto auto;
+  }
+  .phase2-replay {
+    flex-wrap: wrap;
+  }
+  .phase2-replay #seek {
+    min-width: 160px;
+  }
+  .parameter-list {
+    max-height: 450px;
+  }
+  html[data-page="realtime"] .parameter-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .model-diagram {
+    min-height: 330px;
+  }
+  html[data-page="realtime"] .pipeline-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .output-panel {
+    max-height: none;
+  }
+  html[data-page="realtime"] .center-stage {
+    min-height: 750px;
+    grid-template-rows: auto auto 230px minmax(320px, auto) auto;
+  }
+  html[data-page="realtime"] .pipeline-card {
+    min-height: 330px;
+  }
+  .network-modal-tools {
+    flex-wrap: wrap;
+  }
+  .stage-title {
+    max-width: 100%;
+  }
+}
+@media (max-width: 720px) {
+  html[data-page="realtime"] .parameter-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-page="realtime"] .pipeline-grid {
+    grid-template-columns: 1fr;
+  }
+  html[data-page="realtime"] .process-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-page="realtime"] .center-stage {
+    grid-template-rows: auto auto 230px auto auto;
+  }
+  .phase2-replay #seek {
+    flex-basis: 100%;
+  }
+  #acceptanceList {
+    grid-template-columns: 1fr;
+  }
+  .network-modal-head {
+    flex-wrap: wrap;
+  }
+  .network-modal-shell {
+    width: 98vw;
+  }
+  .network-modal-tools {
+    gap: 5px;
+  }
+  html[data-page="training"] .workspace-header {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 979px) {
+  html[data-page="realtime"] .parameter-list {
+    grid-template-rows: none;
+    grid-auto-rows: minmax(95px, auto);
+    align-content: start;
+    max-height: 400px;
+  }
+  html[data-page="realtime"] .param-card {
+    height: auto;
+    min-height: 95px;
+  }
+  html[data-page="realtime"] .run-state {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  html[data-page="realtime"] .param-baseline {
+    white-space: normal;
+  }
+}
+@media (max-width: 480px) {
+  html[data-page="realtime"] .run-state > * {
+    max-width: 100%;
+  }
+  html[data-page="realtime"] .model-select {
+    max-width: 100%;
+  }
+  html[data-page="realtime"] .param-value-row {
+    flex-wrap: wrap;
+  }
+  html[data-page="realtime"] .topbar {
+    align-items: flex-start;
+  }
+  html[data-page="realtime"] .phase2-replay > label {
+    max-width: 100%;
+  }
+  html[data-page="realtime"] .phase2-replay select {
+    max-width: 240px;
+  }
+}

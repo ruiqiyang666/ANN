@@ -1,0 +1,113 @@
+/**
+ * Shared design tokens for the training workbench — the single source of truth.
+ *
+ * All three pages link this file first and then declare only their documented
+ * deviations. Before that, each page carried its own :root copy and they had
+ * silently drifted: in light mode --bg (#f5f7fb vs #eef1f5), --green, --red,
+ * --blue and the whole text ramp all differed between the training and
+ * realtime pages, and the same "watch" semantic went by two names with two
+ * values (--amber #d0ad68 vs --yellow #d8b15f). Add new tokens here, not in a
+ * page file.
+ *
+ * Canonical industrial palette in dark (default) and light. Semantic status
+ * colours (green/amber/red) are re-tuned per theme so contrast holds on both
+ * the dark and light surface.
+ *
+ * Runtime consumers: training.js, dashboard.js and realtime_ann.js read tokens
+ * back through getComputedStyle() to colour Plotly traces and canvases, so a
+ * rename here is a JS-visible change, not just a CSS one. --yellow and
+ * --panel-deep exist only to keep those older call sites working.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, shallow → deep. */
+  --bg: #1f2c3a;
+  --panel: #263749;
+  --panel-2: #2f4356;
+  --panel-3: #223140;
+  --surface-0: #1a2532;
+  --surface-1: #263749;
+
+  /* Hairlines. The realtime page overrides these with translucent values —
+     see the note in realtime_ann.css. */
+  --line: #3c5368;
+  --line-strong: #5a7288;
+
+  /* Text ramp, brightest → quietest. */
+  --text: #f4f6f8;
+  --soft: #dbe4ec;
+  --muted: #a7bac9;
+
+  /* Semantic status. --amber is the canonical "watch" colour. */
+  --green: #7fbf8c;
+  --amber: #d0ad68;
+  --red: #d5848e;
+  --blue: #8fb7ff;
+  --blue-strong: #6e9eed;
+  --violet: #b2a6d9;
+
+  /* Chart series, in assignment order. NOTE: --chart-3 is PURPLE, not a
+     semantic green — training.css keeps a --chart-green alias pointing at it
+     for historical reasons. */
+  --chart-1: #5590ec;
+  --chart-2: #bd8838;
+  --chart-3: #907ef2;
+  --chart-4: #33a891;
+
+  /* Brass accent: one warm voice per page (brand mark, eyebrow, primary CTA). */
+  --accent: #e0a24a;
+  --accent-strong: #cf8f34;
+
+  /* Layered depth: tight contact line + soft ambient falloff. Part of the
+     "instrument finish" language shared by all three pages. */
+  --shadow: 0 1px 2px rgba(6, 12, 19, 0.34), 0 14px 34px rgba(6, 12, 19, 0.26);
+
+  --font-body: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "Bahnschrift", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --radius-card: 12px;
+  --radius-control: 8px;
+
+  /* Compatibility aliases — resolved lazily, so they follow the active theme.
+     --yellow: read by realtime_ann.js:946 and embedded in two i18n strings.
+     --panel-deep: the realtime page's name for --panel-3. */
+  --yellow: var(--amber);
+  --panel-deep: var(--panel-3);
+
+  font-family: var(--font-body);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f5f7fb;
+  --panel: #ffffff;
+  --panel-2: #f0f4fa;
+  --panel-3: #e8eef7;
+  --surface-0: #f5f7fb;
+  --surface-1: #ffffff;
+
+  --line: #d8e0ec;
+  --line-strong: #b8c7dc;
+
+  --text: #172033;
+  --soft: #334155;
+  --muted: #607087;
+
+  --green: #3f9d63;
+  --amber: #946615;
+  --red: #c74343;
+  --blue: #326fd1;
+  --blue-strong: #2459ad;
+  --violet: #6d5bd1;
+
+  --chart-1: #2f6fd1;
+  --chart-2: #96660f;
+  --chart-3: #6d5bd1;
+  --chart-4: #0a8f78;
+
+  --accent: #9a660f;
+  --accent-strong: #7f540c;
+
+  --shadow: 0 1px 2px rgba(33, 55, 87, 0.1), 0 8px 22px rgba(33, 55, 87, 0.1);
+}

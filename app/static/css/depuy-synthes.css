@@ -1,0 +1,291 @@
+/* DePuy Synthes application layer for the unified dashboard. Loaded last in every document.
+ *
+ * The design system lives in ds-system.css (role tokens, components, motion; see its header
+ * for the brand sources). This file applies it to the suite's pages and keeps the layout
+ * rules that fit each page into its window. Page shells have their own files:
+ *   portal.css (navigation + stage)  equipment-overview.css  maintenance.css  john.css
+ *   workbench.css  chat.css  model-launch.css
+ */
+@import url("/static/css/ds-system.css?v=20261127-interaction");
+
+/* ---------- Type ---------- */
+/* Page titles: DS Body Headline, sentence case, set tight. */
+html[data-page="realtime"] .topbar h1,
+html[data-page] .studio-header .studio-title,
+html[data-page="chat"] .chat-welcome h2,
+html[data-demo] .model-launch .launch-intro h1 {
+  font-family: var(--ds-font-display) !important;
+  font-weight: 300 !important;
+  letter-spacing: -0.02em !important;
+  font-synthesis: none;
+}
+/* Key read-outs. The guideline keeps large figures out of DS Body Copy. */
+html[data-page="realtime"] #rulValue,
+html[data-page="realtime"] #featureSummary .summary-count b,
+html[data-demo] .model-launch .launch-facts b {
+  font-family: var(--ds-font-display);
+  font-weight: 300 !important;
+  font-synthesis: none;
+}
+
+/* ---------- Brand ---------- */
+/* The wordmark is one shape, coloured by the text colour of where it sits. */
+.ds-wordmark {
+  display: block;
+  flex: none;
+  width: 148px;
+  aspect-ratio: 160 / 24;
+  background: currentColor;
+  -webkit-mask: url("/static/img/depuy-synthes-wordmark.svg") left center / contain no-repeat;
+  mask: url("/static/img/depuy-synthes-wordmark.svg") left center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .ds-wordmark { background: CanvasText; }
+}
+
+/* ---------- Realtime ---------- */
+/* The neuron renderer reads --accent from the document root. Its contribution route
+   is red in both themes, as its caption says; controls take the brand accent from body.
+   The doubled root selector outranks the theme blocks above. */
+html[data-page="realtime"]:root {
+  --accent: var(--red);
+}
+html[data-page="realtime"] body {
+  --accent: var(--control);
+}
+html[data-page="realtime"] .nn-head[data-alarm="true"] :is(strong, small) {
+  color: var(--red);
+}
+/* Raw-input mini-curves stay neutral, so red marks only routes and risk states. */
+html[data-page="realtime"]:not([data-theme="light"]) .network-feature-spark {
+  filter: grayscale(1) brightness(1.6);
+}
+
+/* ---------- Data center ---------- */
+/* On the dark timeline, recording time takes the data colour. Idle time is bone too,
+   so the two would otherwise differ by opacity alone. */
+html[data-page="real-data"]:not([data-theme="light"]) .key-active {
+  background: var(--chart-1);
+}
+html[data-page="real-data"]:not([data-theme="light"]) .timeline-active {
+  fill: var(--chart-1);
+}
+
+/* ---------- Launch stage ---------- */
+.launch-brand .ds-wordmark {
+  width: 152px;
+  color: var(--ds-purple);
+}
+html[data-demo]:not([data-theme="light"]) .launch-brand .ds-wordmark {
+  color: var(--ds-bone);
+}
+/* Compact brand sign-off replaces the launch footer's replay caption. */
+.launch-brand-signoff { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--soft); }
+.launch-brand-signoff .ds-wordmark { width: 112px; color: var(--text); }
+/* The launch's soft template imagery is layered above this quiet base. */
+html[data-demo]:not([data-theme="light"]) .model-launch {
+  background: var(--ds-surface);
+}
+/* The line above the title is red, as the tagline in the lockup is. */
+html[data-demo] .model-launch .launch-eyebrow {
+  color: var(--ds-red-ink);
+}
+/* Small red lettering on purple takes the lighter red the template uses for it. */
+html[data-demo]:not([data-theme="light"]) .model-launch .launch-pipeline:is([data-sweep="writing"], [data-sweep="done"]) .lp-window-tag {
+  fill: var(--ds-red-ink);
+}
+
+/* ---------- Pages without simulation artifacts ---------- */
+#artifactNotice {
+  color: var(--text) !important;
+  background: var(--panel) !important;
+  border-color: var(--line-strong) !important;
+}
+html[data-page="training"][data-artifacts="missing"] :is(#phase2Error, .workspace-shell, .studio-nav, .studio-actions) {
+  display: none !important;
+}
+#artifactEmpty {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  align-self: start;
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  width: 100%;
+  height: max-content;
+  gap: 12px;
+  max-width: 560px;
+  margin: clamp(48px, 16vh, 160px) auto 0;
+  padding: 32px;
+  color: var(--soft);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#artifactEmpty h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-headline);
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+#artifactEmpty p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+#artifactEmpty div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+#artifactEmpty button {
+  min-height: 36px;
+  padding: 6px 14px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+#artifactEmpty button:first-child {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#artifactEmpty button:hover {
+  border-color: var(--accent);
+}
+#artifactEmpty button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+
+/* Fit the realtime workspace at common laptop sizes, including the 216px suite sidebar.
+   At 1366px: 1150px frame - 24px margins - 20px gaps - 306px inputs - 320px outputs = 480px center. */
+@media (min-width: 1000px) {
+  html[data-page="realtime"] :is(body, .app-shell) { height: 100dvh; min-height: 0; overflow: hidden; }
+  html[data-page="realtime"] .app-shell { display: grid; grid-template-rows: minmax(46px,auto) minmax(0,1fr); }
+  html[data-page="realtime"] .dashboard-grid {
+    display: grid; grid-template-columns: 306px minmax(0,1fr) 320px; gap: 10px; overflow: hidden;
+  }
+  html[data-page="realtime"] .parameter-panel { order: 0; display: grid; height: auto; min-height: 0; }
+  html[data-page="realtime"] .parameter-list { max-height: none; grid-template-columns: 1fr; grid-template-rows: 22px repeat(12,minmax(22px,1fr)) 24px repeat(8,minmax(22px,1fr)); }
+  html[data-page="realtime"] :is(.real-input-row,.real-input-head) { grid-template-columns: minmax(0,1fr) 47px 47px 36px; gap: 3px; }
+  html[data-page="realtime"] .real-input-name { grid-template-columns: minmax(0,1fr) 48px; font-size: 12px; }
+  html[data-page="realtime"] .real-input-spark { display: block; }
+  html[data-page="realtime"] .real-reading { font-size: 13px; }
+  html[data-page="realtime"] .center-stage { order: 1; height: auto; min-height: 0; grid-template-rows: 40px minmax(150px,1fr) auto; }
+  html[data-page="realtime"] .pipeline-grid { height: 264px; min-height: 264px; grid-template-columns: minmax(0,.85fr) minmax(0,1.5fr) minmax(0,.85fr); gap: 8px; padding: 4px 10px 10px; }
+  html[data-page="realtime"] .pipeline-grid .pipeline-head { padding: 7px 8px; gap: 4px; }
+  html[data-page="realtime"] .pipeline-head strong { font-size: 12px; }
+  html[data-page="realtime"] .pipeline-grid .pipeline-summary { padding: 10px 8px; }
+  html[data-page="realtime"] :is(#featureSummary .summary-count,#riskSummary .summary-count) { margin-bottom: 8px; min-height: 30px; }
+  html[data-page="realtime"] :is(#featureSummary .summary-label,#featureSummary .summary-count span,#riskSummary .summary-label) { font-size: 11px; line-height: 1.4; }
+  html[data-page="realtime"] #featureSummary .summary-row { font-size: 12px; padding: 5px 0; gap: 4px; }
+  html[data-page="realtime"] #riskSummary .threshold-row { font-size: 12px; margin-bottom: 8px; gap: 4px; }
+  html[data-page="realtime"] #riskSummary .risk-word { font-size: 18px !important; }
+  html[data-page="realtime"] .output-panel { order: 2; display: flex; overflow-y: auto; }
+  html[data-page="realtime"] .rul-card { align-self: stretch; border-bottom: 1px solid var(--line); padding: 4px 10px 6px; }
+  html[data-page="realtime"] #gaugeCanvas { width: 220px; height: 110px; }
+  html[data-page="realtime"] #rulValue { font-size: 30px; }
+  html[data-page="realtime"] .alert-feed { padding: 6px 10px; }
+  html[data-page="realtime"] .alert-summary { min-height: 28px; }
+  html[data-page="realtime"] .alert-summary strong { font-size: 13px; line-height: 1.4; }
+  html[data-page="realtime"] .output-panel > .panel-head { gap: 5px; padding-inline: 10px; }
+  html[data-page="realtime"] .output-panel > .panel-head h2 { font-size: 12px; white-space: nowrap; }
+  html[data-page="realtime"] .output-panel > .panel-head .panel-actions { gap: 5px; }
+  html[data-page="realtime"] .output-panel .status-pill { font-size: 11px; }
+  html[data-page="realtime"] .output-metrics { padding: 6px 10px; gap: 6px; }
+  html[data-page="realtime"] .metric-tile { padding: 7px; min-height: 56px; }
+  html[data-page="realtime"] .metric-tile > span { font-size: 11px; line-height: 1.4; }
+  html[data-page="realtime"] .metric-tile strong { font-size: 14px; line-height: 1.3; }
+  html[data-page="realtime"] .prediction-quick { padding: 0 10px; }
+  html[data-page="realtime"] .prediction-quick .p2-kv { min-height: 28px; }
+  html[data-page="realtime"] .prediction-quick :is(span,strong) { font-size: 12px; }
+  html[data-page="realtime"] .output-detail-button { margin: 6px 10px; min-height: 32px; font-size: 12px; }
+}
+@media (min-width: 1000px) and (max-height: 760px) {
+  html[data-page="realtime"] .pipeline-grid { height: 264px; min-height: 264px; }
+  html[data-page="realtime"] #gaugeCanvas { height: 78px; width: 190px; }
+  html[data-page="realtime"] .metric-tile { min-height: 40px; padding: 3px 7px; }
+  html[data-page="realtime"] .output-heading { padding-block: 7px; }
+  html[data-page="realtime"] .output-metrics { gap: 4px; }
+  html[data-page="realtime"] .output-detail-button { margin-block: 2px; }
+}
+
+/* Historical process trends share the suite's type and data palette. */
+.trend-summary-note { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.trend-summary-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.trend-summary-row > span { display: block; font-size: 12px; color: var(--soft); margin-bottom: 3px; }
+.trend-summary-row strong { display: block; font-size: 16px; line-height: 1.3; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.trend-summary-row small { font-size: 11px; color: var(--muted); font-weight: 400; }
+.risk-score-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.risk-score-row strong { font-variant-numeric: tabular-nums; }
+.risk-score-row small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+html[data-page="realtime"][data-model-kind="real28"] [data-detail="features"]:not([hidden]) { display: flex; flex-direction: column; gap: 16px; overflow: auto; }
+.risk-detail-note { color: var(--soft); font-size: 12px; line-height: 1.5; margin: 0 0 16px; }
+.trend-detail-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.trend-detail-card { min-width: 0; padding: 18px 14px; background: var(--panel-deep); border-radius: 8px; }
+.trend-detail-card > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.trend-detail-card h3 { margin: 0; font-size: 16px; font-weight: 500; }
+.trend-detail-card header > span, .trend-channel { color: var(--muted); font-size: 12px; }
+.trend-channel { margin: 12px 0; }
+.trend-detail-card table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.trend-detail-card th, .trend-detail-card td { padding: 10px 4px; text-align: right; border-bottom: 1px solid var(--line); font-weight: 400; }
+.trend-detail-card th:first-child { text-align: left; }
+.trend-detail-card thead { color: var(--soft); font-size: 11px; }
+.trend-detail-card th small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+html[data-page="realtime"] #riskScale:has(.risk-decision-table) { display: block; width: 100%; max-width: none; margin: 0; }
+.risk-decision-head, .risk-decision-row { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; padding: 12px 0; font-size: 13px; line-height: 1.5; }
+.risk-decision-head { color: var(--muted); font-size: 12px; }
+.risk-decision-row { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+@media (max-width: 850px) { .trend-detail-grid { grid-template-columns: 1fr; } }
+
+.trend-summary-row.is-dual { padding-block: 3px; }
+.trend-summary-row.is-dual strong { font-size: 13px; }
+.trend-summary-row.is-dual small { display: block; }
+html[data-page="realtime"][data-model-kind="real28"] #inspectionModal:has([data-detail="features"]:not([hidden])) { height: fit-content; max-height: 90dvh; }
+html[data-page="realtime"][data-model-kind="real28"] [data-detail="features"]:not([hidden]) { height: auto; }
+
+.trend-summary-row.is-empty strong { font-size: 12px; line-height: 1.4; }
+html[data-page="realtime"] #featureSummary { padding-block: 5px; }
+
+html[data-page="realtime"][data-model-kind="real28"] #inspectionModal:has([data-detail="features"]:not([hidden])) .inspection-body { flex: 0 1 auto; max-height: calc(90dvh - 72px); overflow: auto; }
+
+/* All three trend tables fit on a single inspection page. */
+.trend-channel-switch { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
+.trend-channel-switch button { min-height: 32px; padding: 5px 12px; font: inherit; font-size: 12px; }
+.trend-channel-switch button[aria-pressed="true"] { color: var(--accent-contrast); background: var(--control); }
+.trend-detail-card { padding: 14px 12px; }
+.trend-detail-card th, .trend-detail-card td { padding: 8px 3px; }
+@media (max-width: 850px) {
+  .trend-detail-grid { gap: 10px; }
+  .trend-detail-card { padding: 10px 12px; }
+  .trend-detail-card h3 { font-size: 15px; }
+  .trend-channel { margin: 6px 0; }
+  .trend-detail-card th, .trend-detail-card td { padding: 5px 2px; line-height: 1.3; }
+}
+@media (max-width: 600px) {
+  html[data-page="realtime"] #inspectionModal:has([data-detail="features"]:not([hidden])) .inspection-head { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 10px 12px; }
+  html[data-page="realtime"] #inspectionModal:has([data-detail="features"]:not([hidden])) .inspection-head h2 { font-size: 16px; }
+  html[data-page="realtime"][data-model-kind="real28"] #inspectionModal:has([data-detail="features"]:not([hidden])) .inspection-body { padding: 10px; max-height: calc(90dvh - 58px); }
+  .trend-detail-grid { gap: 8px; }
+  .trend-detail-card { padding: 8px 10px; }
+  .trend-detail-card header > span, .trend-channel { font-size: 11px; }
+  .trend-detail-card th, .trend-detail-card td { padding: 4px 2px; }
+}
+
+@media (max-width: 600px) {
+  html[data-page="realtime"] #inspectionModal:has([data-detail="features"]:not([hidden])) .inspection-head > div { width: auto; flex: none; }
+}
+
+/* Electrode model: thirteen input channels fit the detail dialog without scrolling. */
+#electrodeInputs .risk-decision-head, #electrodeInputs .risk-decision-row { padding: 5px 0; }
+/* Four read-outs do not fit name and value in the pipeline card; names stay in the list beside it and in the detail view. */
+.neural-overlay[data-view="compact"][data-heads="4"] .nn-head b { display: none; }

@@ -1,0 +1,364 @@
+/* Vega: the dock in the navigation and the briefing sheet (dialog.john-panel.ds-sheet). */
+.john-dock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px 12px 6px 8px;
+  color: var(--ds-on-surface);
+  text-align: left;
+  background: var(--ds-surface-container-lowest);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  box-shadow: var(--ds-card-shadow);
+  transition: box-shadow var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+:root:not([data-theme="light"]) .john-dock {
+  background: var(--ds-surface-container-high);
+}
+.john-dock:hover {
+  box-shadow: var(--ds-elev-1);
+  transform: translateY(-1px);
+}
+.john-portrait {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.john-dock img,
+.john-header img,
+.john-return img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.john-dock-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.john-dock strong {
+  font: var(--ds-type-title-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.john-dock small {
+  overflow: hidden;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body:is([data-nav="rail"], [data-nav="bar"]) .john-dock {
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 4px;
+  background: none;
+  box-shadow: none;
+}
+.john-notification {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--ds-on-error);
+  background: var(--ds-error);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ds-frame);
+  font: 700 12px / 1 var(--ds-font-body);
+}
+[data-alert="critical"] .john-notification {
+  display: grid;
+  animation: ds-pop var(--ds-dur-3) var(--ds-ease-out);
+}
+[data-alert="quality"] .john-notification {
+  display: grid;
+  color: var(--ds-on-warning);
+  background: var(--ds-warning);
+}
+[data-alert="briefing"] .john-notification {
+  display: grid;
+  color: var(--ds-on-primary);
+  background: var(--ds-primary);
+}
+/* The dock stays reachable in every navigation mode, so the old floating shortcut is retired. */
+.john-return {
+  display: none !important;
+}
+
+/* ---------- Briefing sheet ---------- */
+:root dialog.john-panel.ds-sheet {
+  position: fixed;
+  inset: auto auto 16px calc(var(--nav-w, 216px) + 12px);
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  overflow: auto;
+  font: var(--ds-type-body);
+  transform-origin: bottom left;
+}
+:root dialog.john-panel.ds-sheet::backdrop {
+  background: rgb(0 0 0 / 0.12);
+}
+.john-panel :is(h2, h3, p, dl, dd) {
+  margin: 0;
+}
+.john-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 12px 12px 20px;
+}
+.john-header h2 {
+  font: var(--ds-type-title-lg);
+}
+.john-header p {
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+}
+#johnClose {
+  margin-left: auto;
+}
+.john-brief,
+.john-alert,
+.john-quality {
+  margin: 0 12px 8px;
+  padding: 16px;
+  background: var(--ds-card);
+  border-radius: var(--ds-shape-lg);
+}
+:root:not([data-theme="light"]) :is(.john-brief, .john-alert, .john-quality) {
+  background: var(--ds-surface-container);
+}
+.john-brief > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.john-brief h3,
+.john-quality h3 {
+  font: var(--ds-type-title-sm);
+  font-weight: 600;
+}
+#johnBriefDate {
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+  font-weight: 400;
+}
+.john-brief-state {
+  margin-top: 10px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+}
+.john-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+  border-radius: var(--ds-shape-md);
+}
+.john-note p {
+  font: var(--ds-type-body-sm);
+  line-height: 1.7;
+}
+.john-note[data-state="loading"] p {
+  animation: john-pulse 1.4s ease-in-out infinite;
+}
+.john-note small {
+  display: block;
+  margin-top: 4px;
+  font: var(--ds-type-label-sm);
+  font-weight: 400;
+  opacity: 0.8;
+}
+.john-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+/* Override the sheet's dl margin reset without raising the grid's specificity. */
+.john-panel .john-metrics { margin-top: 12px; }
+.john-metrics > div {
+  min-width: 0;
+  padding: 10px;
+  background: var(--ds-inset);
+  border-radius: var(--ds-shape-sm);
+}
+.john-metrics > div:first-child {
+  padding-inline: 6px;
+}
+.john-metrics dt {
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+  font-weight: 400;
+}
+.john-metrics dd {
+  margin-top: 2px;
+}
+.john-metrics strong {
+  font: 300 22px / 1.2 var(--ds-font-display);
+  font-synthesis: none;
+}
+.john-metrics dd span {
+  margin-left: 2px;
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+}
+.john-metrics small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ds-on-surface-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.john-metrics [data-tone="watch"] strong {
+  color: var(--ds-warning);
+}
+.john-findings {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+}
+.john-findings button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin-inline: -12px;
+  color: var(--ds-on-surface);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--ds-shape-sm);
+  font: var(--ds-type-body-sm);
+  transition: background-color var(--ds-dur-1) linear;
+}
+.john-findings button:hover {
+  background: color-mix(in srgb, var(--ds-on-surface) 8%, transparent);
+}
+.john-findings button span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.john-findings button small {
+  flex: none;
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+}
+.john-findings p {
+  margin-top: 8px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+}
+.john-suggestions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  color: var(--ds-on-surface);
+  text-align: left;
+  background: var(--ds-inset);
+  border: 0;
+  border-radius: var(--ds-shape-md);
+}
+.john-suggestions[data-pending="true"] {
+  color: var(--ds-on-secondary-container);
+  background: var(--ds-secondary-container);
+}
+.john-suggestions strong {
+  font: var(--ds-type-title-sm);
+}
+.john-suggestions span {
+  flex: none;
+  font-size: 12px;
+  opacity: 0.86;
+}
+:root .john-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+  color: var(--ds-on-error-container);
+  background: var(--ds-error-container);
+}
+.john-alert strong {
+  min-width: 0;
+  font: var(--ds-type-title-sm);
+  font-weight: 600;
+}
+.john-alert .ds-btn {
+  flex: none;
+  color: inherit;
+}
+#johnQualityRange {
+  margin: 6px 0 10px;
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#johnQualityText {
+  display: block;
+  font: var(--ds-type-title-sm);
+}
+.john-quality[data-review="true"] #johnQualityText {
+  color: var(--ds-warning);
+}
+#johnQualityOpen {
+  margin-top: 14px;
+}
+.john-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px 16px;
+}
+@keyframes john-pulse {
+  50% { opacity: 0.45; }
+}
+@media (max-width: 850px) {
+  :root dialog.john-panel.ds-sheet {
+    inset: 64px 12px auto auto;
+    transform-origin: top right;
+  }
+}
+@media (max-width: 700px) {
+  :root dialog.john-panel.ds-sheet {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-height: 88dvh;
+  }
+  .john-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .john-actions .ds-btn {
+    flex: 1;
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .john-note[data-state="loading"] p,
+  .john-notification {
+    animation: none !important;
+  }
+}

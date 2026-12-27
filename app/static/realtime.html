@@ -1,0 +1,240 @@
+<!doctype html>
+
+<html data-page="realtime" data-theme="dark" lang="zh-CN">
+  <head>
+    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/availability.js"></script>
+    <script defer src="/static/js/shared/i18n.js?v=20261103-priority3"></script>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>HA ANN 实时预测可视化</title>
+    <link href="/static/css/tokens.css" rel="stylesheet" />
+    <link href="/static/css/realtime_ann.css" rel="stylesheet" />
+    <link href="/static/css/phase2.css?v=20261103-priority3" rel="stylesheet" />
+    <script defer="" src="/static/vendor/plotly.min.js"></script>
+    <script defer="" src="/static/js/shared/translations.js"></script>
+    <script defer="" src="/static/js/shared/common.js?v=20261128-chart-restore"></script>
+    <script defer="" src="/static/js/components/neural_view.js?v=20261127-readings"></script>
+    <script defer src="/static/js/components/realtime_inputs.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/live_session.js?v=20261121-model-link1"></script>
+    <script defer="" src="/static/js/pages/realtime.js?v=20261127-readings"></script>
+    <link href="/static/css/theme.css?v=20261103-priority3" rel="stylesheet" />
+    <link href="/static/css/realtime_inputs.css" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/css/realtime-focus.css?v=20261114-lanes" />
+  <link rel="stylesheet" href="/static/css/depuy-synthes.css?v=20261127-interaction" />
+  <link rel="stylesheet" href="/static/css/realtime-m3.css?v=20261126-clear" />
+  <script defer src="/static/js/shared/ds-motion.js?v=20261127-interaction"></script>
+    <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
+</head>
+  <body>
+    <div hidden="" id="phase2Error" role="status"></div>
+    <main aria-label="HA 产线 ANN 实时预测推理流程" class="app-shell" data-ds-ripple-all>
+      <header class="topbar">
+        <section class="brand-block">
+          <div aria-hidden="true" class="brand-mark"></div>
+          <div>
+            <h1>实时预测</h1>
+          </div>
+        </section>
+        <section aria-label="运行状态" class="run-state">
+          <select aria-label="选择推理模型" class="model-select" id="modelSelect" data-ds-select>
+            <option value="">ANN-RUL-Live</option>
+          </select>
+          <button class="model-select" id="languageToggle" type="button">English</button>
+          <button class="model-select" id="themeToggle" type="button">浅色</button>
+          <a class="backlink" data-i18n="backToWorkbench" href="/">训练工作台</a>
+        </section>
+      </header>
+      <div class="source-controls">
+        <button id="equipmentBack" hidden>← 返回设备</button>
+        <span class="source-badge" title="逐秒生成模拟样本；模型配置齐全时进行推理，未配置时只展示采样">模拟输入</span>
+        <button id="playButton" disabled>暂停</button>
+        <button id="resetButton" disabled>重新生成</button>
+        <span id="streamStatus" role="status" aria-live="off">正在准备输入…</span>
+      </div>
+      <section class="dashboard-grid">
+        <aside aria-label="实时工艺参数" class="panel parameter-panel">
+          <div class="panel-head">
+            <div>
+              <h2 data-i18n="liveInputsTitle">采集参数流</h2>
+            </div>
+            <div class="panel-actions">
+              <span class="status-pill pending" id="inputHealth">待启动</span>
+            </div>
+          </div>
+          <div class="parameter-list" id="parameterList"></div>
+        </aside>
+        <section aria-label="实时推理流程" class="panel center-stage">
+          <div class="panel-head compact">
+            <div>
+              <h2 data-i18n="pipelineTitle">实时推理流程</h2>
+            </div>
+          </div>
+          <section aria-label="最近数据窗口" class="window-stage" data-stage-block="0">
+            <div class="stage-title">
+              <strong data-i18n="windowStageTitle">数据窗口 · 最近 60 个采样</strong>
+            </div>
+            <div class="phase2-window-chart" id="windowChart"></div>
+          </section>
+
+          <section class="pipeline-details" id="pipelineDetails" aria-labelledby="pipelineDetailsLabel">
+            <div class="pipeline-heading"><span id="pipelineDetailsLabel">推理详情</span></div>
+          <section aria-label="特征提取、神经网络推理与风险校准" class="pipeline-grid">
+            <article class="pipeline-card" data-stage-block="1">
+              <div class="pipeline-head">
+                <strong data-i18n="stage2">特征提取</strong
+                ><button class="zoom-btn" data-inspect="features" aria-label="放大查看完整特征提取"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6" /></svg></button>
+              </div>
+              <div class="pipeline-summary" id="featureSummary"></div>
+            </article>
+
+            <article class="pipeline-card neural-card" data-stage-block="2">
+              <div class="pipeline-head">
+                <strong>神经网络推理</strong
+                ><span class="neural-connection" id="neuronStatus">待接入</span
+                ><button class="zoom-btn" id="networkZoomBtn" aria-label="放大神经元与连接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6" /></svg></button>
+              </div>
+              <div class="neural-surface">
+                <canvas
+                  id="networkCanvas"
+                  aria-label="神经元与连接；激活仅在适配的神经网络接入后显示"
+                ></canvas>
+                <div id="neuralOverlay" class="neural-overlay"></div>
+              </div>
+            </article>
+            <article class="pipeline-card" data-stage-block="3">
+              <div class="pipeline-head">
+                <strong data-i18n="stage4">风险校准</strong
+                ><button class="zoom-btn" data-inspect="risk" aria-label="放大查看完整风险校准"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6" /></svg></button>
+              </div>
+              <div class="pipeline-summary" id="riskSummary"></div>
+            </article>
+          </section>
+          </section>
+        </section>
+        <aside aria-label="实时预测输出" class="panel output-panel">
+          <div class="panel-head">
+            <div>
+              <h2>模型输出</h2>
+            </div>
+            <div class="panel-actions">
+              <span class="status-pill pending" id="riskBadge">待启动</span
+              ><button class="zoom-btn" data-inspect="outputs" aria-label="放大查看全部预测输出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6" /></svg>
+              </button>
+            </div>
+          </div>
+          <section aria-label="剩余寿命" class="rul-card">
+            <svg
+              aria-label="剩余带电寿命仪表"
+              id="gaugeCanvas"
+              role="img"
+              viewBox="0 -14 320 160"
+            ></svg>
+            <div class="rul-readout">
+              <span>剩余带电寿命</span>
+              <strong id="rulValue" data-ds-tween>--.- h</strong>
+            </div>
+          </section>
+          <section aria-label="状态倒计时" class="countdown-panel" hidden="" id="countdownPanel">
+            <div class="feed-head">
+              <div class="feed-title" data-i18n="countdownTitle">状态倒计时</div>
+            </div>
+            <div class="countdown-grid" id="countdownGrid"></div>
+          </section>
+          <section aria-label="预警解释" class="alert-feed">
+            <div class="feed-head">
+              <div class="feed-title">当前异常</div>
+            </div>
+            <div class="alert-summary pending" id="alertSummary">
+              <strong>等待完整窗口</strong>
+            </div>
+            <div class="warning-brief" id="warningBrief" hidden></div>
+          </section>
+          <section class="output-metrics">
+            <div class="metric-tile">
+              <span>喷枪健康度</span>
+              <strong id="gunHealthOutput">—</strong>
+            </div>
+            <div class="metric-tile">
+              <span id="confidenceLabel">剩余寿命范围（小时）</span>
+              <strong id="confidence">--%</strong>
+            </div>
+            <div class="metric-tile">
+              <span data-i18n="nearFailureLabel">近失效窗口</span>
+              <strong id="nearFailure">—</strong>
+            </div>
+            <div class="metric-tile">
+              <span data-i18n="anomalyLabel">异常强度</span>
+              <strong id="anomalyScore">--</strong>
+            </div>
+          </section>
+          <section class="output-secondary" id="outputSecondary" aria-labelledby="additionalOutputsLabel">
+            <div class="output-heading" id="additionalOutputsLabel" data-i18n="additionalOutputs">更多预测指标</div>
+            <section id="predictionQuick" class="prediction-quick"></section>
+          </section>
+          <button class="output-detail-button" data-inspect="outputs">
+            <span>查看全部模型输出</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6" /></svg>
+          </button>
+        </aside>
+      </section>
+    </main>
+    <dialog
+      id="networkModal"
+      class="inspection-modal neural-modal ds-sheet"
+      aria-labelledby="networkModalTitle"
+    >
+      <header class="inspection-head">
+        <h2 id="networkModalTitle">神经元与连接</h2>
+        <button id="networkModalClose" class="zoom-btn" aria-label="关闭神经网络细览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+      </header>
+      <div class="neural-detail-body">
+        <aside
+          id="networkInputs"
+          class="network-input-rail"
+          aria-label="28 input channels and recent curves"
+        ></aside>
+        <div class="neural-detail-surface">
+          <canvas id="networkDetailCanvas"></canvas>
+          <div id="networkOverlay" class="neural-overlay"></div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="inspectionModal" class="inspection-modal ds-sheet" aria-labelledby="inspectionTitle">
+      <header class="inspection-head">
+        <h2 id="inspectionTitle">采集参数</h2>
+        <div>
+          <span id="inspectionStamp"></span
+          ><button id="inspectionClose" class="zoom-btn" aria-label="关闭详情"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+      </header>
+      <div class="inspection-body">
+        <section data-detail="features" hidden>
+          <p class="detail-context">
+            19 项数值与 2 项离散输入形成 88 项近期特征；完整历史另生成 61
+            项累计与慢变化特征。下方为同工况偏移。
+          </p>
+          <p class="feature-scale-note">
+            同工况偏移 · 条长按 |偏移| / 3σ 显示，超过满格仍保留实际数值。
+          </p>
+          <div class="feature-list" id="featureList"></div>
+        </section>
+        <section data-detail="risk" hidden>
+          <div class="risk-scale" id="riskScale"></div>
+          <h3>当前预警原因</h3>
+          <div id="alertFeed"></div>
+        </section>
+        <section data-detail="outputs" hidden>
+          <div id="outputWarningReasons" class="output-warning-reasons"></div>
+          <section class="phase2-output-extra">
+            <div class="output-tabs">
+              <button class="active" data-output-tab="life">寿命</button
+              ><button data-output-tab="pressure">料斗压力</button
+              ><button data-output-tab="anomaly">异常</button>
+            </div>
+            <div id="completeOutput"></div>
+          </section>
+        </section>
+      </div>
+    </dialog>
+  </body>
+</html>

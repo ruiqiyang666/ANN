@@ -1,0 +1,61 @@
+<!doctype html>
+<html data-page="site-data" data-theme="light" lang="zh-CN">
+  <head>
+    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
+    <script>if(window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1')document.documentElement.dataset.siteEmbedded='true';</script>
+    <script defer src="/static/js/shared/i18n.js"></script>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>数据中心 · HA</title>
+    <link href="/static/css/tokens.css" rel="stylesheet" />
+    <link href="/static/css/phase2.css" rel="stylesheet" />
+    <script defer src="/static/js/shared/translations.js"></script>
+    <script defer src="/static/js/shared/common.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/ds-motion.js?v=20261202-quality"></script>
+    <script defer src="/static/js/shared/stable_dom.js?v=20261202-quality"></script>
+    <script defer src="/static/js/components/studio_nav.js?v=20261127-orbit"></script>
+    <script defer src="/static/js/pages/site-data.js?v=20261202-quality"></script>
+    <link href="/static/css/theme.css" rel="stylesheet" />
+    <link href="/static/css/studio-header.css?v=20261127-nav" rel="stylesheet" />
+    <link href="/static/css/depuy-synthes.css?v=20261127-interaction" rel="stylesheet" />
+    <link href="/static/css/workbench.css?v=20261127-orbit" rel="stylesheet" />
+    <link href="/static/css/site-data.css?v=20261127-live" rel="stylesheet" />
+      <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
+</head>
+  <body>
+    <div hidden id="phase2Error" role="status"></div>
+    <main class="wb sd" data-ds-ripple-all>
+      <header aria-label="数据中心导航" class="studio-header">
+        <h1 class="studio-title" id="sdTitle">数据中心</h1>
+        <nav aria-label="数据视图" class="studio-nav" id="sdNav" data-studio-nav data-studio-stage="#sdSheet"></nav>
+        <div class="studio-actions">
+          <span class="ds-chip ds-chip--status" id="sdState" role="status"></span>
+          <details class="studio-more" id="sdMore">
+            <summary aria-label="更多操作" title="更多操作"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg></summary>
+            <div class="studio-menu">
+              <a href="/data/" id="sdMenuOffline">离线数据集</a>
+              <button id="languageToggle" type="button">English</button>
+              <button id="themeToggle" type="button">浅色</button>
+            </div>
+          </details>
+        </div>
+      </header>
+      <section class="studio-content wb-sheet sd-sheet" id="sdSheet"></section>
+    </main>
+    <dialog class="ds-sheet sd-dialog" id="sdTags" aria-labelledby="sdTagsTitle">
+      <header class="ds-sheet__head"><h2 class="ds-sheet__title" id="sdTagsTitle"></h2><span class="wb-sub" id="sdTagsCount"></span></header>
+      <div class="ds-sheet__body sd-taglist" id="sdTagList"></div>
+      <footer class="sd-dialog-foot"><button class="ds-btn ds-btn--text" data-close type="button"></button><button class="ds-btn ds-btn--filled" id="sdTagsApply" type="button"></button></footer>
+    </dialog>
+    <dialog class="ds-sheet sd-dialog" id="sdRange" aria-labelledby="sdRangeTitle">
+      <header class="ds-sheet__head"><h2 class="ds-sheet__title" id="sdRangeTitle"></h2><span class="wb-sub" id="sdRangeZone"></span></header>
+      <form class="ds-sheet__body sd-range-form" id="sdRangeForm">
+        <label class="ds-field"><span id="sdRangeStartLabel"></span><input id="sdRangeStart" required step="1" type="datetime-local" /></label>
+        <label class="ds-field"><span id="sdRangeEndLabel"></span><input id="sdRangeEnd" required step="1" type="datetime-local" /></label>
+        <p class="sd-form-error" hidden id="sdRangeError" role="alert"></p>
+      </form>
+      <footer class="sd-dialog-foot"><button class="ds-btn ds-btn--text" data-close type="button"></button><button class="ds-btn ds-btn--filled" form="sdRangeForm" id="sdRangeApply" type="submit"></button></footer>
+    </dialog>
+    <div class="wb-tip" hidden id="sdTip" role="tooltip"></div>
+  </body>
+</html>

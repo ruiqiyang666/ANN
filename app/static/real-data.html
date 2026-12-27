@@ -1,0 +1,109 @@
+<!doctype html>
+<html data-page="real-data" data-theme="light" lang="zh-CN">
+<head>
+    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
+  <script defer src="/static/js/shared/i18n.js"></script>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>数据中心 · HA</title>
+  <script>window.__p2Early = Object.fromEntries((document.documentElement.dataset.siteHistory === 'true' ? ['/api/site/overview'] : ['/api/real/status', '/api/real/overview', '/api/real/annotation-rules']).map(u => {const request=fetch(u);request.catch(()=>{});return [u,request];}));</script>
+  <link as="font" crossorigin href="/static/fonts/DSBodyCopy-Regular.woff2" rel="preload" type="font/woff2" />
+  <link as="font" crossorigin href="/static/fonts/DSBodyHeadline-Thin.woff2" rel="preload" type="font/woff2" />
+  <link rel="stylesheet" href="/static/css/data-studio.css?v=20261127-slide" />
+  <link rel="stylesheet" href="/static/css/studio-header.css?v=20261127-nav" />
+  <script defer src="/static/js/shared/common.js?v=20261128-chart-restore"></script>
+  <script defer src="/static/js/shared/ds-motion.js?v=20261127-interaction"></script>
+  <script defer src="/static/js/components/real_timeline.js?v=20261107-layout1"></script>
+  <script defer src="/static/js/components/real_quality.js?v=20261107-layout1"></script>
+  <script defer src="/static/js/pages/real-data.js?v=20261128-chart-restore"></script>
+  <link rel="stylesheet" href="/static/css/real-quality.css?v=20261121-m3" />
+  <link rel="stylesheet" href="/static/css/depuy-synthes.css?v=20261127-interaction" />
+<script defer src="/static/js/components/site_records.js?v=20261126-readings"></script>
+<script defer src="/static/js/components/studio_nav.js?v=20261127-orbit"></script>
+<script defer src="/static/js/components/site_status.js?v=20261127-nav"></script>
+<style>.studio-nav a{text-decoration:none;white-space:nowrap}.site-sampling-note{font-size:11px;color:var(--muted);margin-left:auto}@media(max-width:800px){.site-sampling-note{display:none}#siteSyncState{display:none}}</style>
+    <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
+</head>
+<body>
+<main class="data-studio">
+  <header class="studio-header">
+    <h1 class="studio-title" data-zh="数据中心" data-en="Data center">数据中心</h1>
+    <nav class="studio-nav" aria-label="数据视图" data-studio-nav data-studio-defer data-studio-stage=".data-workspace, .site-data-panel">
+      <button class="studio-tab is-active" data-real-tab="trends" aria-current="page" data-zh="参数对照" data-en="Signals">参数对照</button>
+      <button class="studio-tab" data-real-tab="anomalies" aria-current="false" data-zh="异常记录" data-en="Events">异常记录</button>
+    </nav>
+    <div class="studio-actions">
+      <section id="dataQuality" class="data-quality" aria-label="数据质量" hidden></section>
+      <button class="studio-action" id="refreshData" data-zh="刷新" data-en="Refresh">刷新</button>
+      <details class="studio-more" id="dataMore"><summary aria-label="显示设置"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary>
+        <div class="studio-menu"><button id="themeToggle">浅色</button><button id="languageToggle">English</button></div>
+      </details>
+    </div>
+  </header>
+  <section class="data-workspace studio-content">
+    <section id="indexStatus" class="index-state" role="status"><h2 id="indexTitle">正在读取数据</h2><p id="indexMessage"></p><button id="retryIndex" hidden data-zh="重试" data-en="Retry">重试</button></section>
+    <div class="data-content" id="realReady" hidden>
+      <section class="timeline-panel" aria-label="采集时间轴">
+        <header class="timeline-heading">
+          <div class="timeline-title"><h2 data-zh="采集时间轴" data-en="Recording timeline">采集时间轴</h2><div class="timeline-scope" aria-label="时间轴范围" data-ds-slide><button data-timeline-scope="week" aria-pressed="false" data-zh="7 天" data-en="7 days">7 天</button><button data-timeline-scope="all" aria-pressed="true" data-zh="全部" data-en="All">全部</button></div></div>
+          <span id="datasetPeriod"></span>
+          <div class="timeline-key"><span><i class="key-active"></i><span data-zh="带电" data-en="Energized">带电</span></span><span><i class="key-idle"></i><span data-zh="未带电" data-en="Idle">未带电</span></span><span><i class="key-mark"></i><span data-zh="越界" data-en="Threshold">越界</span></span></div>
+        </header>
+        <div class="real-timeline" id="realTimeline" tabindex="0" role="group" aria-label="采集时间轴，拖动选择时间段，左右方向键切换时段"></div>
+      </section>
+      <div class="data-range-bar" id="dataRangeBar">
+        <div class="range-presets" aria-label="时间跨度" data-ds-slide>
+          <button data-range-seconds="900">15 <span data-zh="分钟" data-en="min">分钟</span></button><button data-range-seconds="3600">1 <span data-zh="小时" data-en="h">小时</span></button><button data-range-seconds="28800">8 <span data-zh="小时" data-en="h">小时</span></button><button data-range-seconds="86400">24 <span data-zh="小时" data-en="h">小时</span></button><button data-range-seconds="604800">7 <span data-zh="天" data-en="days">天</span></button>
+        </div>
+        <div class="range-actions"><button id="followLatest" aria-pressed="false" data-zh="跟随最新" data-en="Follow latest">跟随最新</button><button id="siteRecordsOpen" aria-haspopup="dialog" data-zh="原始通知" data-en="Raw records">原始通知</button></div>
+      </div>
+      <div class="data-toolbar">
+        <button class="signal-picker" id="parameterOpener" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-7 1v4"/></svg><span id="signalName"></span></button>
+        <div class="toolbar-main">
+          <div class="view-controls">
+            <div class="event-context" id="eventContext" hidden><button type="button" id="backToEvents"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M16 10H4m5-5-5 5 5 5"/></svg><span data-zh="返回异常记录" data-en="Back to events">返回异常记录</span></button><span id="focusedEventName"></span></div>
+            <div class="plot-controls" id="plotControls"><div class="plot-mode" aria-label="曲线布局" data-ds-slide><button type="button" data-plot-mode="split" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 3v6h14M3 12v5h14M6 6l4-2 5 2M6 15l4-1 5-2"/></svg><span data-zh="分图" data-en="Separate">分图</span></button><button type="button" data-plot-mode="overlay" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 3v14h14M5 13l4-7 3 3 5-5M5 10l4 3 3-6 5 3"/></svg><span data-zh="合图" data-en="Overlay">合图</span></button></div><div class="overlay-options" id="overlayOptions" hidden><label class="sr-only" for="overlayScale" data-zh="合图纵轴" data-en="Overlay scale">合图纵轴</label><select id="overlayScale"><option value="raw" data-zh="原始数值" data-en="Original values">原始数值</option><option value="normalized" data-zh="归一化 · 0–100%" data-en="Normalized · 0–100%">归一化 · 0–100%</option></select></div></div>
+            <div class="event-controls" id="eventControls" hidden><select id="eventKind" aria-label="越界方向"><option value="all" data-zh="全部异常" data-en="All exceptions">全部异常</option><option value="low" data-zh="低于下限" data-en="Below limit">低于下限</option><option value="high" data-zh="高于上限" data-en="Above limit">高于上限</option></select><button id="rulesOpener" data-zh="标注规则" data-en="Source rules">标注规则</button></div>
+          </div>
+          <div class="time-controls">
+            <button class="range-picker" id="rangeOpener" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="4.5" width="14" height="13" rx="2"/><path d="M6 2v5m8-5v5M3 9h14"/></svg><span id="signalRange"></span></button>
+            <div class="range-steps"><button id="previousRange" type="button" aria-label="上一时间段"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button><button id="nextRange" type="button" aria-label="下一时间段"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button></div>
+          </div>
+        </div>
+      </div>
+      <div class="query-message" id="queryMessage" role="status" hidden><span id="queryText"></span><button id="retryQuery" data-zh="重试" data-en="Retry">重试</button></div>
+      <section class="data-board" id="dataBoard" aria-busy="false">
+        <section class="signal-view" id="signalView">
+          <div class="signal-scroll" id="signalScroll">
+            <div class="signal-stack" id="signalStack"></div>
+            <div class="chart-empty" id="chartEmpty" hidden><h3 data-zh="这段时间没有有效记录" data-en="No valid records in this range">这段时间没有有效记录</h3><button id="firstRecorded" data-zh="回到有数据的时段" data-en="Return to recorded data">回到有数据的时段</button></div>
+          </div>
+        </section>
+        <section class="events-view" id="eventsView" hidden>
+          <div class="events-main">
+            <header class="events-heading"><h2 data-zh="标注异常" data-en="Annotated exceptions">标注异常</h2><span id="eventCount"></span></header>
+            <div class="event-list" id="eventList"></div>
+            <footer class="event-pagination" id="eventPagination"><span id="eventPage"></span><button id="eventsPrevious" data-zh="上一页" data-en="Previous">上一页</button><button id="eventsNext" data-zh="下一页" data-en="Next">下一页</button></footer>
+          </div>
+          <aside class="event-detail" id="eventDetail" aria-label="异常详情" hidden>
+            <header class="event-detail-heading"><span id="eventDetailKind"></span><h3 id="eventDetailName"></h3><p id="eventDetailTime"></p></header>
+            <div class="event-preview" id="eventPreview"></div>
+            <dl class="event-facts" id="eventFacts"></dl>
+            <button class="event-curve" id="openEventCurve" type="button"><span data-zh="打开完整曲线" data-en="Open full curve">打开完整曲线</span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button>
+          </aside>
+        </section>
+      </section>
+    </div>
+  </section>
+</main>
+<dialog class="parameter-dialog" id="parameterDialog" aria-labelledby="parameterTitle">
+  <header class="dialog-heading"><h2 id="parameterTitle" data-zh="选择参数" data-en="Select parameters">选择参数</h2><span id="parameterCount"></span><button class="dialog-close" data-close="parameterDialog" aria-label="关闭">×</button></header>
+  <input id="parameterSearch" type="search" placeholder="搜索参数" aria-label="搜索参数" />
+  <div class="parameter-list" id="parameterList"></div>
+  <footer class="parameter-footer"><span id="selectionCount" aria-live="polite"></span><button id="applyParameters" data-zh="应用参数" data-en="Apply parameters">应用参数</button></footer>
+</dialog>
+<dialog class="rules-dialog" id="rulesDialog" aria-labelledby="rulesTitle"><header class="dialog-heading"><h2 id="rulesTitle" data-zh="标注规则" data-en="Source rules">标注规则</h2><button class="dialog-close" data-close="rulesDialog" aria-label="关闭">×</button></header><div id="rulesList"></div><p class="rule-scope" id="ruleScope"></p></dialog>
+<dialog class="range-dialog" id="rangeDialog" aria-labelledby="rangeTitle">
+  <header class="dialog-heading"><h2 id="rangeTitle" data-zh="选择时间段" data-en="Choose a time range">选择时间段</h2><button class="dialog-close" data-close="rangeDialog" aria-label="关闭">×</button></header>
+  <form id="rangeForm"><label for="realStart" data-zh="起始时间" data-en="Start time">起始时间</label><input id="realStart" type="datetime-local" step="1" required /><label for="windowDuration" data-zh="时间跨度" data-en="Duration">时间跨度</label><select id="windowDuration"><option value="600" data-zh="10 分钟" data-en="10 minutes">10 分钟</option><option value="900" data-zh="15 分钟" data-en="15 minutes">15 分钟</option><option value="28800" data-zh="8 小时" data-en="8 hours">8 小时</option><option value="604800" data-zh="7 天" data-en="7 days">7 天</option><option value="3600" selected data-zh="1 小时" data-en="1 hour">1 小时</option><option value="86400" data-zh="1 天" data-en="1 day">1 天</option><option value="custom" id="customDuration" hidden data-zh="时间轴选定范围" data-en="Timeline selection">时间轴选定范围</option></select><button class="apply-range" type="submit" data-zh="应用时间段" data-en="Apply time range">应用时间段</button></form>
+</dialog>
+</body></html>

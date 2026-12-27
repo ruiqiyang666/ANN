@@ -1,0 +1,213 @@
+/* A single-screen parameter table, with aligned values for both physical channels. */
+html[data-page="realtime"] .neural-card {
+  grid-template-rows: 36px minmax(0, 1fr) !important;
+}
+html[data-page="realtime"] .parameter-panel {
+  grid-template-rows: 44px minmax(0, 1fr);
+  overflow: hidden;
+}
+html[data-page="realtime"] .parameter-list {
+  grid-template-columns: 1fr;
+  grid-template-rows: 24px repeat(12, minmax(0, 1fr)) 28px repeat(8, minmax(0, 1fr));
+  padding: 0 12px;
+  gap: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+html[data-page="realtime"] .real-input-row,
+.real-input-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px 52px 36px;
+  align-items: center;
+  gap: 5px;
+  min-height: 0;
+  padding: 0;
+}
+html[data-page="realtime"] .real-input-row {
+  cursor: pointer;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: inset 0 -1px color-mix(in srgb, var(--line) 40%, transparent);
+}
+html[data-page="realtime"] .real-input-row:hover {
+  background: var(--panel-2) !important;
+}
+html[data-page="realtime"] .real-input-row.is-selected {
+  background: var(--accent-soft) !important;
+}
+html[data-page="realtime"] .real-input-row:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.real-input-head {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+.real-input-head > :first-child {
+  text-align: left;
+  color: var(--soft);
+  font-weight: 550;
+}
+.real-input-head small {
+  margin-left: 3px;
+  font-weight: 400;
+  font-size: 9px;
+  color: var(--muted);
+}
+.real-input-head.is-paired {
+  align-self: end;
+  height: 23px;
+}
+.real-input-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 5px;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.15;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.real-input-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.real-input-spark {
+  display: block;
+  width: 48px;
+  height: 18px;
+  overflow: visible;
+}
+.real-input-spark path {
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.real-input-spark .spark-channel-1 {
+  stroke: var(--chart-1);
+}
+.real-input-spark .spark-channel-2 {
+  stroke: var(--chart-2);
+  stroke-dasharray: 3 2;
+}
+.real-single-heading,
+.is-single .real-reading {
+  grid-column: 2 / 4;
+}
+.real-reading {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--text);
+}
+.real-reading.is-zero,
+.real-reading.is-missing {
+  color: var(--muted);
+  font-weight: 400;
+}
+.real-input-unit {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+@media (min-width: 980px) {
+  html[data-page="realtime"] .dashboard-grid {
+    grid-template-columns: 330px minmax(0, 1fr) minmax(250px, 24%);
+  }
+}
+@media (min-width: 980px) and (max-width: 1199px) {
+  html[data-page="realtime"] .dashboard-grid {
+    grid-template-columns: 310px minmax(0, 1fr) minmax(240px, 24%);
+  }
+  html[data-page="realtime"] .real-input-row,
+  .real-input-head {
+    grid-template-columns: minmax(0, 1fr) 46px 46px 34px;
+    gap: 4px;
+  }
+}
+@media (max-height: 680px) and (min-width: 980px) {
+  html[data-page="realtime"] .parameter-panel {
+    grid-template-rows: 36px minmax(0, 1fr);
+  }
+  html[data-page="realtime"] .parameter-panel .panel-head {
+    height: 36px;
+  }
+  html[data-page="realtime"] .parameter-list {
+    grid-template-rows: 20px repeat(12, minmax(0, 1fr)) 24px repeat(8, minmax(0, 1fr));
+  }
+  .real-reading {
+    font-size: 12px;
+  }
+}
+@media (max-width: 979px) {
+  html[data-page="realtime"] .parameter-panel {
+    height: min(620px, 90dvh);
+    min-height: 500px;
+  }
+}
+
+/* Keep all 28 physical channels visible in the Neurons & connections dialog. */
+html[data-page="realtime"] .neural-modal {
+  width: min(1320px, 96vw);
+  max-width: 96vw;
+  height: min(740px, 90dvh);
+  overflow: hidden;
+}
+.neural-detail-body {
+  grid-template-columns: minmax(420px, 42%) minmax(0, 1fr);
+  gap: 12px;
+}
+.network-input-rail {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(14, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 0 16px;
+  padding: 8px 12px 8px 0;
+}
+.network-input-rail .network-feature-label {
+  grid-template-columns: minmax(0, 1fr) 48px 45px 6px;
+  gap: 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+}
+.network-input-rail .network-feature-name {
+  font-size: 10px;
+}
+.network-input-rail .network-feature-spark {
+  width: 48px;
+  height: 17px;
+  opacity: 0.8;
+}
+.network-feature-value {
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.network-input-rail .network-input-node {
+  width: 6px;
+  height: 6px;
+}
+.neural-detail-body .neural-detail-surface {
+  margin: 0;
+}
+.neural-modal .neural-detail-note {
+  padding: 8px 0;
+}
+@media (max-width: 979px) {
+  .neural-detail-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+  .network-input-rail {
+    border-right: 0;
+    padding: 0;
+  }
+  .neural-modal .neural-detail-note {
+    font-size: 10px;
+  }
+}

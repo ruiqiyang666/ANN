@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN" data-page="chat" data-theme="dark">
+  <head>
+    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/i18n.js"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Vega · DePuy Synthes</title>
+    <script>window.__p2Early = Object.fromEntries(["/api/agent/status"].map((u) => [u, fetch(u)]));</script>
+    <link as="style" href="/static/css/ds-system.css?v=20261119-m3" rel="preload" />
+    <link as="font" crossorigin href="/static/fonts/DSBodyCopy-Regular.woff2" rel="preload" type="font/woff2" />
+    <link as="font" crossorigin href="/static/fonts/DSBodyHeadline-Thin.woff2" rel="preload" type="font/woff2" />
+    <link rel="stylesheet" href="/static/css/tokens.css" />
+    <link rel="stylesheet" href="/static/css/phase2.css" />
+    <link rel="stylesheet" href="/static/css/theme.css?v=20261103-refine3" />
+    <link rel="stylesheet" href="/static/css/chat.css?v=20261122-context1" />
+    <script defer src="/static/js/shared/translations.js"></script>
+    <script defer src="/static/js/shared/common.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/ds-motion.js?v=20261127-slide"></script>
+    <script defer src="/static/js/shared/real_context.js"></script>
+    <script defer src="/static/js/pages/chat.js?v=20261201-clean-stream"></script>
+    <link rel="stylesheet" href="/static/css/depuy-synthes.css?v=20261127-aurora" />
+      <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
+</head>
+  <body>
+    <div id="phase2Error" role="status" hidden></div>
+    <div class="ai-shell" data-ds-ripple-all>
+      <header class="ai-topbar">
+        <div class="ai-identity">
+          <span class="ai-logo" aria-hidden="true"><img src="/static/img/vega.svg?v=20261127-orbit" alt="" /></span>
+          <div>
+            <h1>Vega</h1>
+          </div>
+        </div>
+        <div class="ai-actions">
+          <span class="connection-pill" id="connectionPill" data-state="checking" role="status"
+            ><i></i><span id="connectionState">连接中</span></span
+          >
+          <details class="chat-settings" id="chatSettings">
+            <summary aria-label="设置" title="设置">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 6h12M4 14h12" />
+                <circle cx="8" cy="6" r="2" />
+                <circle cx="12" cy="14" r="2" />
+              </svg>
+            </summary>
+            <div class="settings-panel">
+              <strong data-zh="连接与推理" data-en="Connection & reasoning">连接与推理</strong>
+              <div class="settings-row">
+                <p id="connectionDetail">正在检查本地 Ollama 服务</p>
+                <button
+                  id="refreshConnection"
+                  type="button"
+                  title="重新检查连接"
+                  aria-label="重新检查连接"
+                >
+                  ↻
+                </button>
+              </div>
+              <label class="think-toggle" for="chatThink"
+                ><input type="checkbox" id="chatThink" class="ds-switch ds-switch--sm" /><span
+                  data-zh="深度思考"
+                  data-en="Deep reasoning"
+                  >深度思考</span
+                ></label
+              >
+            </div>
+          </details>
+          <button id="newChat" class="ghost-action" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg
+            ><span data-zh="新对话" data-en="New chat">新对话</span>
+          </button>
+        </div>
+      </header>
+      <div class="chat-context-bar" aria-label="对话数据范围">
+        <div class="context-main">
+          <span class="context-icon" aria-hidden="true"
+            ><svg viewBox="0 0 20 20">
+              <ellipse cx="10" cy="5" rx="6" ry="2.5" />
+              <path
+                d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"
+              /></svg
+          ></span>
+          <strong id="contextScope"></strong><span id="contextDescription" hidden></span>
+          <small id="contextQueued" hidden></small>
+        </div>
+        <button id="contextToReal" type="button" hidden></button>
+      </div>
+      <main class="ai-main is-empty" id="chatMain">
+        <div class="ai-scroll" id="chatScroll">
+          <section class="chat-welcome" id="chatWelcome">
+            <span class="welcome-mark" aria-hidden="true"
+              ><img src="/static/img/vega.svg?v=20261127-orbit" alt=""
+            /></span>
+            <h2 data-zh="问问 Vega" data-en="Ask Vega">问问 Vega</h2>
+            <div class="starter-prompts" id="starterPrompts" aria-label="建议问题"></div>
+          </section>
+          <section id="conversation" class="conversation" aria-live="polite"></section>
+        </div>
+        <div class="composer-area">
+          <form id="chatForm" class="composer">
+            <textarea
+              id="questionInput"
+              aria-label="输入问题"
+              placeholder="输入你的问题…"
+              rows="2"
+              maxlength="6000"
+            ></textarea>
+            <div class="composer-footer">
+              <label class="model-chip" title="本地模型">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <rect x="5" y="5" width="10" height="10" rx="2" />
+                  <path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3" />
+                </svg>
+                <select id="chatModel" aria-label="选择本地AI模型" disabled>
+                  <option>等待连接本地模型</option>
+                </select>
+              </label>
+              <small
+                class="composer-hint"
+                data-zh="Enter 发送 · Shift+Enter 换行"
+                data-en="Enter to send · Shift+Enter for a new line"
+                >Enter 发送 · Shift+Enter 换行</small
+              >
+              <button id="stopMessage" type="button" hidden aria-label="停止生成" title="停止生成">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <rect x="5" y="5" width="10" height="10" rx="1.5" />
+                </svg>
+              </button>
+              <button id="sendMessage" type="submit" disabled aria-label="发送" title="发送">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" /></svg>
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

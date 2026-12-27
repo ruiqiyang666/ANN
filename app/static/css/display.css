@@ -1,0 +1,8 @@
+/* Consistent figures, unit hierarchy and inspection controls. */
+:is(.real-reading,.sd-tag strong,.signal-card [data-reading],.metric-tile strong,.p2-kv b,.p2-kv strong,.risk-score-row strong,.life-table,.equipment-value,#rulValue,#equipmentVoltage,#equipmentPressure,#equipmentLife) { font-variant-numeric:lining-nums tabular-nums; }
+#rulValue { display:inline-block;min-width:5ch;white-space:nowrap;text-align:center; }
+#rulValue[data-unit]:not([data-unit=""])::after { content:" " attr(data-unit);font-family:var(--ds-font-body);font-size:.5em;font-weight:400; }
+:is(.real-input-unit,.sd-tag-unit,.value-unit) { font-size:11px;line-height:1.3;font-weight:400; }
+
+#equipmentTrendSvg { touch-action:pan-y; }
+.signal-card .signal-reading span { min-width:0;overflow:hidden;text-overflow:ellipsis; }

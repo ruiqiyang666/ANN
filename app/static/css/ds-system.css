@@ -1,0 +1,1264 @@
+/* ============================================================================
+ * DS System: Material 3 structure in DePuy Synthes colours.
+ * Loaded by depuy-synthes.css (the suite's last stylesheet), so every page has it.
+ * Behaviour that CSS cannot do alone lives in /static/js/shared/ds-motion.js (window.DS).
+ *
+ * BRAND SOURCES  DS PowerPoint template themes "DPS Light" / "DSP - Dark" and its custom
+ *   colours, DS Typography Guidelines, depuysynthes.com. Official values:
+ *   purple #2f1849 · deep #1d0d2b · violet #6426c6 · lavender #ad99ff
+ *   bone #e8e3d9 · pale #f7f6f2 · mid #cec9ba · ink #7a6f66
+ *   red #cc0000 / #ff1f1f / #ff4242 · blue #0079a8 (light) #75b3ff (dark)
+ *   green #3d7f16 (light) #60cc9b (dark) · amber #ffb600 (dark)
+ *   Every other tone in this file (containers, graphite surfaces, on-colours) is derived
+ *   for this dashboard and is not an official brand value.
+ *   BACKDROPS  /static/img/ds-aurora-*.jpg (light) and ds-hero-*.jpg (dark) are blurred crops of
+ *   the template's two title slides, with luminance held under a ceiling so the lettering on
+ *   them keeps its contrast: -nav ≤ 0.08 (bone and #cbc2d8 text ≥ 4.5:1), -tile ≤ 0.135 (white
+ *   ≥ 5.6:1). Only ever darken them with an overlay. The light theme's cobalt and the dark
+ *   theme's magenta accents are sampled from the same two slides.
+ *
+ * ROLE TOKENS (both themes; --ds-on-* is the text/icon colour for the matching fill)
+ *   --ds-primary  --ds-primary-container        filled buttons, focus, active navigation
+ *   --ds-secondary  --ds-secondary-container    selected chips, secondary emphasis (cobalt / magenta)
+ *   --ds-tertiary  --ds-tertiary-container      rare third accent (orchid / blue)
+ *   --ds-brand-nav  --ds-brand-nav-base         backdrop of the navigation (image, colour under it)
+ *   --ds-brand-tile  --ds-brand-tile-shadow     backdrop of the one feature tile on a page (white text)
+ *   --ds-accent-fill  --ds-on-accent-fill  --ds-accent-glow   the selected view in a page header
+ *   --ds-error  --ds-success  --ds-warning (+ -container)   status only
+ *   --ds-frame (window behind the navigation)  --ds-surface (content sheet)
+ *   --ds-surface-container-{lowest,low,(none),high,highest}  --ds-card  --ds-inset
+ *   --ds-on-surface  --ds-on-surface-variant  --ds-on-surface-muted
+ *   --ds-outline  --ds-outline-variant  --ds-link  --ds-focus  --ds-scrim
+ *   --ds-inverse-surface  --ds-inverse-on-surface
+ *   --ds-series-1..4      chart series, fixed order (validated; do not reorder)
+ * SHAPE   --ds-shape-{xs 6,sm 10,md 14,lg 20,xl 28,full}
+ * TYPE    --ds-type-{display,headline,headline-sm,title-lg,title,title-sm,body,body-sm,label,label-sm}
+ * MOTION  --ds-ease (emphasized) --ds-ease-out --ds-ease-in · --ds-dur-{1 150,2 250,3 350,4 450}
+ * ELEVATION  --ds-elev-{1,2,3}
+ *
+ * COMPONENT CLASSES
+ *   .ds-btn  + --filled --tonal --secondary --outlined --text --elevated --danger --icon --sm --lg
+ *   .ds-fab  + --extended --primary        .ds-chip + --status [data-tone] / [aria-pressed]
+ *   .ds-segmented (children: button)       .ds-tabs (children: button[aria-selected])
+ *   .ds-field (+ --select)  input.ds-switch  .ds-card (+ --filled --outlined --interactive)
+ *   .ds-hero [data-tone=primary|secondary|brand|alarm|warn|ok]  (__label __value __unit __note __spark)
+ *   dialog.ds-sheet (dialog on desktop, bottom sheet under 700px; __head __title __body; CSS-only enter/exit)
+ *   .ds-nav / .ds-nav__item (+ .ds-nav--rail, .ds-nav--bar)   .ds-appbar
+ *   .ds-menu / .ds-menu__item   .ds-select (built by DS.select)   .ds-list / .ds-list__item
+ *   .ds-snackbar  .ds-progress (+ --indeterminate)  .ds-spinner  .ds-skeleton  .ds-badge
+ *   .ds-divider  .ds-icon  .ds-tooltip (for [data-ds-tip])  .ds-visually-hidden
+ * CASCADE  This file loads last and its component selectors start with :root, so they beat
+ *   the older generic rules (button {...}). A page that restyles a system component must
+ *   out-rank that: start the selector with html[data-page="…"] or an id.
+ * MOTION HELPERS
+ *   .ds-enter .ds-enter-x .ds-enter-y .ds-stagger .ds-lift .ds-draw .ds-pop
+ *   attributes read by ds-motion.js: data-ds-ripple (one element), data-ds-ripple-all (every button
+ *   inside), data-ds-tween, data-ds-select, data-ds-slide, data-ds-tip (+ data-ds-tip-side)
+ * ========================================================================== */
+
+/* ---------- Fonts ---------- */
+@font-face {
+  font-family: "DS Body Copy";
+  src: url("/static/fonts/DSBodyCopy-Light.woff2") format("woff2");
+  font-weight: 100 300;
+  font-display: swap;
+  ascent-override: 108%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DS Body Copy";
+  src: url("/static/fonts/DSBodyCopy-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  ascent-override: 108%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "DS Body Copy";
+  src: url("/static/fonts/DSBodyCopy-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  ascent-override: 108%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+/* Semibold and heavier share the bold cut, so Latin matches the bold Chinese beside it. */
+@font-face {
+  font-family: "DS Body Copy";
+  src: url("/static/fonts/DSBodyCopy-Bold.woff2") format("woff2");
+  font-weight: 600 900;
+  font-display: swap;
+  ascent-override: 108%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+/* One thin cut. Rules that use it ask for weight 300, which also selects the light
+   Chinese face, so both scripts in a title carry the same weight. */
+@font-face {
+  font-family: "DS Body Headline";
+  src: url("/static/fonts/DSBodyHeadline-Thin.woff2") format("woff2");
+  font-weight: 100 400;
+  font-display: swap;
+  ascent-override: 108%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+/* ---------- Tokens shared by both themes ---------- */
+:root {
+  --ds-brand-purple: #2f1849;
+  --ds-brand-deep: #1d0d2b;
+  --ds-brand-violet: #6426c6;
+  --ds-brand-lavender: #ad99ff;
+  --ds-brand-bone: #e8e3d9;
+  --ds-brand-bone-pale: #f7f6f2;
+  --ds-brand-bone-mid: #cec9ba;
+  --ds-brand-red: #ff1f1f;
+
+  --ds-font-body: "DS Body Copy", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --ds-font-display: "DS Body Headline", "DS Body Copy", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --ds-type-display: 300 clamp(40px, 4.4vw, 60px) / 1.04 var(--ds-font-display);
+  --ds-type-figure-lg: 300 clamp(32px, 2.9vw, 40px) / 1.1 var(--ds-font-display);
+  --ds-type-figure-md: 300 28px / 1.15 var(--ds-font-display);
+  --ds-type-headline: 300 28px / 1.2 var(--ds-font-display);
+  --ds-type-headline-sm: 300 24px / 1.25 var(--ds-font-display);
+  --ds-type-title-lg: 500 20px / 1.3 var(--ds-font-body);
+  --ds-type-title: 500 16px / 1.4 var(--ds-font-body);
+  --ds-type-title-sm: 500 14px / 1.4 var(--ds-font-body);
+  --ds-type-body: 400 14px / 1.55 var(--ds-font-body);
+  --ds-type-body-sm: 400 13px / 1.5 var(--ds-font-body);
+  --ds-type-label: 500 13px / 1.3 var(--ds-font-body);
+  --ds-type-label-sm: 500 12px / 1.3 var(--ds-font-body);
+
+  --ds-shape-xs: 6px;
+  --ds-shape-sm: 10px;
+  --ds-shape-md: 14px;
+  --ds-shape-lg: 20px;
+  --ds-shape-xl: 28px;
+  --ds-shape-full: 999px;
+
+  --ds-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ds-ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ds-ease-in: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ds-dur-1: 150ms;
+  --ds-dur-2: 250ms;
+  --ds-dur-3: 350ms;
+  --ds-dur-4: 450ms;
+  --ds-state-hover: 0.08;
+  --ds-state-focus: 0.1;
+  --ds-state-press: 0.14;
+
+  --ds-elev-1: 0 1px 2px rgb(var(--ds-shadow-rgb) / var(--ds-shadow-a1)), 0 1px 3px 1px rgb(var(--ds-shadow-rgb) / var(--ds-shadow-a2));
+  --ds-elev-2: 0 1px 2px rgb(var(--ds-shadow-rgb) / var(--ds-shadow-a1)), 0 4px 12px 2px rgb(var(--ds-shadow-rgb) / var(--ds-shadow-a2));
+  --ds-elev-3: 0 2px 6px rgb(var(--ds-shadow-rgb) / var(--ds-shadow-a1)), 0 12px 32px 4px rgb(var(--ds-shadow-rgb) / var(--ds-shadow-a3));
+
+  /* Older names for the same fonts, still used across the page stylesheets. */
+  --font-body: var(--ds-font-body);
+  --font-display: var(--ds-font-body);
+  --font-headline: var(--ds-font-display);
+  font-family: var(--ds-font-body);
+}
+
+/* ---------- Dark: aubergine graphite; bone controls, purple selection, magenta emphasis ----------
+   Taken from the template's second title slide: near-black plum, magenta, a little ember. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ds-primary: #e8e3d9;
+  --ds-on-primary: #1d0d2b;
+  --ds-primary-container: #3a2260;
+  --ds-on-primary-container: #e9deff;
+  --ds-secondary: #f291c4;
+  --ds-on-secondary: #3d0a28;
+  --ds-secondary-container: #4d1640;
+  --ds-on-secondary-container: #ffd9ec;
+  --ds-tertiary: #75b3ff;
+  --ds-on-tertiary: #0a2440;
+  --ds-tertiary-container: #1c3a5c;
+  --ds-on-tertiary-container: #d3e6ff;
+  --ds-error: #ff6b6b;
+  --ds-on-error: #2b0000;
+  --ds-error-container: #5a1616;
+  --ds-on-error-container: #ffdad6;
+  --ds-success: #60cc9b;
+  --ds-on-success: #06281a;
+  --ds-success-container: #173d2d;
+  --ds-on-success-container: #c4f0da;
+  --ds-warning: #ffb600;
+  --ds-on-warning: #2c1d00;
+  --ds-warning-container: #4a3600;
+  --ds-on-warning-container: #ffe2a0;
+
+  /* The sheet is a step darker than before and the cards a step lighter, with a hairline
+     ring, so a card reads as a container and not as a hole in the page. */
+  --ds-frame: #18141b;
+  --ds-surface: #110f14;
+  --ds-surface-dim: #0c0a0e;
+  --ds-surface-bright: #39333f;
+  --ds-surface-container-lowest: #0e0c10;
+  --ds-surface-container-low: #1c181f;
+  --ds-surface-container: #231f27;
+  --ds-surface-container-high: #2d2832;
+  --ds-surface-container-highest: #39333f;
+  --ds-card: #201c24;
+  --ds-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.055), 0 14px 28px -20px rgb(0 0 0 / 0.8);
+  --ds-inset: #18151b;
+  --ds-thumb: #4a4653;
+  --ds-on-surface: #ece7df;
+  --ds-on-surface-variant: #cbc5cf;
+  --ds-on-surface-muted: #a9a1b0;
+  --ds-outline: #948d9b;
+  --ds-outline-variant: #423b49;
+  --ds-outline-soft: #5b5563;
+  --ds-brand-nav: url("/static/img/ds-hero-nav.jpg");
+  --ds-brand-nav-base: #40052e;
+  --ds-brand-tile: #5a023c url("/static/img/ds-hero-tile.jpg") center / cover no-repeat;
+  --ds-brand-tile-shadow: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 30px -18px rgb(121 2 84 / 0.7);
+  --ds-accent-fill: linear-gradient(120deg, #b0286f 0%, #8a1f6c 52%, #5f1f7e 100%);
+  --ds-on-accent-fill: #ffffff;
+  --ds-accent-glow: 0 1px 1px rgb(0 0 0 / 0.3), 0 6px 16px -6px rgb(176 40 111 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  --ds-inverse-surface: #ece7df;
+  --ds-inverse-on-surface: #1d0d2b;
+  --ds-link: #b9a8ff;
+  --ds-focus: #ad99ff;
+  --ds-scrim: rgb(6 5 9 / 0.62);
+  --ds-shadow-rgb: 0 0 0;
+  --ds-shadow-a1: 0.36;
+  --ds-shadow-a2: 0.24;
+  --ds-shadow-a3: 0.4;
+
+  /* Series: violet, teal, ochre, pink. Every pair passes the colour-blind and normal-vision
+     checks on the dark card (qa/palette_search.mjs); keep this order. */
+  --ds-series-1: #8f7bff;
+  --ds-series-2: #1f9fb3;
+  --ds-series-3: #c98500;
+  --ds-series-4: #d55181;
+  --ds-plot-grid: #2e2b34;
+  --ds-red-ink: #ff6b6b;
+}
+
+/* ---------- Light: aurora frame, clean neutral canvas, white instruments ----------
+   Taken from the template's first title slide: violet, cobalt, orchid. The canvas stays
+   neutral; the three hues are spent on selection, emphasis and the one feature tile. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ds-primary: #6325c5;
+  --ds-on-primary: #ffffff;
+  --ds-primary-container: #e9defc;
+  --ds-on-primary-container: #2f1849;
+  --ds-secondary: #1b44c8;
+  --ds-on-secondary: #ffffff;
+  --ds-secondary-container: #e3eaff;
+  --ds-on-secondary-container: #10297f;
+  --ds-tertiary: #a3219b;
+  --ds-on-tertiary: #ffffff;
+  --ds-tertiary-container: #f8e4f6;
+  --ds-on-tertiary-container: #5c0f57;
+  --ds-error: #cc0000;
+  --ds-on-error: #ffffff;
+  --ds-error-container: #ffe7e4;
+  --ds-on-error-container: #8c0000;
+  --ds-success: #196b4c;
+  --ds-on-success: #ffffff;
+  --ds-success-container: #e0f1e9;
+  --ds-on-success-container: #124f36;
+  --ds-warning: #a4450b;
+  --ds-on-warning: #ffffff;
+  --ds-warning-container: #fff0e7;
+  --ds-on-warning-container: #7a3107;
+
+  /* The navigation carries the brand backdrop (portal.css); the workspace stays neutral so
+     white cards and the few coloured marks read clearly. --ds-frame is the phone bars. */
+  --ds-brand-nav: url("/static/img/ds-aurora-nav.jpg");
+  --ds-brand-nav-base: #1a3aa8;
+  --ds-brand-tile: #2a3fc0 url("/static/img/ds-aurora-tile.jpg") center / cover no-repeat;
+  --ds-brand-tile-shadow: 0 1px 2px rgb(20 30 110 / 0.2), 0 14px 26px -14px rgb(43 79 216 / 0.6);
+  --ds-accent-fill: linear-gradient(120deg, #6325c5 0%, #4a35cf 55%, #2b4fd8 100%);
+  --ds-on-accent-fill: #ffffff;
+  --ds-accent-glow: 0 1px 1px rgb(26 14 71 / 0.22), 0 6px 14px -6px rgb(69 49 204 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --ds-frame: #ffffff;
+  --ds-surface: #f3f2f6;
+  --ds-surface-dim: #d9d6e0;
+  --ds-surface-bright: #ffffff;
+  --ds-surface-container-lowest: #ffffff;
+  --ds-surface-container-low: #f8f7fa;
+  --ds-surface-container: #efedf3;
+  --ds-surface-container-high: #e6e3ec;
+  --ds-surface-container-highest: #dad6e2;
+  --ds-card: #ffffff;
+  --ds-card-shadow: 0 0 0 1px rgb(47 24 73 / 0.07), 0 1px 2px rgb(47 24 73 / 0.06), 0 10px 24px -14px rgb(47 24 73 / 0.22);
+  --ds-inset: #f1eff5;
+  --ds-thumb: #ffffff;
+  --ds-on-surface: #22103a;
+  --ds-on-surface-variant: #463b54;
+  --ds-on-surface-muted: #655c70;
+  --ds-outline: #847b8c;
+  --ds-outline-variant: #e3dfe9;
+  --ds-outline-soft: #b6adbd;
+  --ds-inverse-surface: #2f1849;
+  --ds-inverse-on-surface: #ffffff;
+  --ds-link: #6325c5;
+  --ds-focus: #6325c5;
+  --ds-scrim: rgb(29 13 43 / 0.36);
+  --ds-shadow-rgb: 47 24 73;
+  --ds-shadow-a1: 0.12;
+  --ds-shadow-a2: 0.09;
+  --ds-shadow-a3: 0.14;
+
+  /* Series: DS violet, DS blue, ochre, DS pink. Every pair passes on white; keep this order. */
+  --ds-series-1: #6325c5;
+  --ds-series-2: #006d96;
+  --ds-series-3: #087e76;
+  --ds-series-4: #db006e;
+  --ds-plot-grid: #e6e1ea;
+  --ds-red-ink: #d60000;
+}
+
+/* ---------- The suite's older variable names, mapped onto the roles ----------
+   Page stylesheets and the chart scripts (common.js reads these with getComputedStyle)
+   keep working. Values stay plain colours: no color-mix() here, because Plotly parses them. */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="light"] {
+  --bg: var(--ds-surface);
+  --frame: var(--ds-surface);
+  --panel: var(--ds-card);
+  --panel-2: var(--ds-surface-container-high);
+  --panel-3: var(--ds-surface-container-low);
+  --panel-deep: var(--ds-inset);
+  --surface-0: var(--ds-surface);
+  --surface-1: var(--ds-card);
+  --line: var(--ds-outline-variant);
+  --line-strong: var(--ds-outline-soft);
+  --plot-grid: var(--ds-plot-grid);
+  --text: var(--ds-on-surface);
+  --soft: var(--ds-on-surface-variant);
+  --muted: var(--ds-on-surface-muted);
+  --control: var(--ds-primary);
+  --accent: var(--ds-primary);
+  --accent-contrast: var(--ds-on-primary);
+  --red: var(--ds-error);
+  --green: var(--ds-success);
+  --amber: var(--ds-warning);
+  --yellow: var(--ds-warning);
+  --chart-1: var(--ds-series-1);
+  --chart-2: var(--ds-series-2);
+  --chart-3: var(--ds-series-3);
+  --chart-4: var(--ds-series-4);
+  --chart-green: var(--ds-success);
+  --nav-active: var(--ds-primary-container);
+  --shadow: none;
+  --radius-card: var(--ds-shape-lg);
+  --radius-control: var(--ds-shape-sm);
+  /* Brand aliases used by the launch stage and older rules. */
+  --ds-purple: var(--ds-brand-purple);
+  --ds-purple-dark: var(--ds-brand-deep);
+  --ds-lavender: var(--ds-brand-lavender);
+  --ds-bone: var(--ds-brand-bone);
+  --ds-bone-pale: var(--ds-brand-bone-pale);
+  --ds-bone-mid: var(--ds-brand-bone-mid);
+  --ds-bone-ink: #6e635a;
+  --ds-red: var(--ds-brand-red);
+}
+:root,
+:root[data-theme="dark"] {
+  --accent-strong: #f7f6f2;
+  --accent-soft: #e8e3d914;
+  --accent-border: #e8e3d94d;
+  --blue: #9cc4f5;
+  --blue-strong: #c4dcfa;
+  --violet: #b8a3dc;
+  --gauge-yellow: #ffb600;
+  --scroll-thumb: #4a4653;
+  --scroll-hover: #6f6879;
+}
+:root[data-theme="light"] {
+  --accent-strong: #1d0d2b;
+  --accent-soft: #2f18490d;
+  --accent-border: #2f184938;
+  --blue: #0079a8;
+  --blue-strong: #005b80;
+  --violet: #6426c6;
+  --gauge-yellow: #d3a52f;
+  --scroll-thumb: #cbc6d3;
+  --scroll-hover: #a39cae;
+}
+
+/* ---------- Base ---------- */
+/* Readings update in place, so every numeral keeps one width. */
+html body {
+  font-family: var(--ds-font-body);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+html body :is(button, input, select, textarea),
+html[data-page] .studio-header,
+html[data-page] .studio-header :is(.studio-tab, .studio-action, summary, a),
+.js-plotly-plot .plotly text {
+  font-family: var(--ds-font-body) !important;
+}
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+::selection {
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+}
+/* Recessed thumb inside a 10px hit target; no arrows or filled track. */
+html, body, * { scrollbar-color: var(--scroll-thumb) transparent; }
+@supports selector(::-webkit-scrollbar) {
+  html, body, html[data-page] body * { scrollbar-width: auto; scrollbar-color: auto; }
+  html::-webkit-scrollbar, html ::-webkit-scrollbar { width: 10px; height: 10px; }
+  html ::-webkit-scrollbar-track, html ::-webkit-scrollbar-corner { background: transparent; }
+  html::-webkit-scrollbar-thumb, html ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border: 3px solid transparent; background-clip: padding-box; border-radius: 10px; }
+  html ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-hover); }
+  html ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+}
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; } }
+
+.ds-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  min-width: 0 !important;
+  max-width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  max-height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+.ds-icon,
+:root :is(.ds-btn, .ds-chip, .ds-fab, .ds-nav__item, .ds-menu__item, .ds-select__button) > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ds-divider { height: 1px; margin: 0; background: var(--ds-outline-variant); border: 0; }
+
+/* ---------- State layer and ripple (shared by every pressable component) ---------- */
+:root :is(.ds-btn, .ds-chip, .ds-fab, .ds-nav__item, .ds-menu__item, .ds-list__item, .ds-select__button),
+:root :is(.ds-segmented, .ds-tabs) > :is(button, a),
+:where([data-ds-ripple], [data-ds-ripple-all] button) {
+  position: relative;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+:root :is(.ds-btn, .ds-chip:not(.ds-chip--status), .ds-fab, .ds-menu__item, .ds-list__item, .ds-select__button)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: currentColor;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity var(--ds-dur-1) linear;
+  pointer-events: none;
+}
+:root :is(.ds-btn, .ds-chip, .ds-fab, .ds-menu__item, .ds-list__item, .ds-select__button):hover::before { opacity: var(--ds-state-hover); }
+:root :is(.ds-btn, .ds-chip, .ds-fab, .ds-menu__item, .ds-list__item, .ds-select__button):focus-visible::before { opacity: var(--ds-state-focus); }
+:root :is(.ds-btn, .ds-chip, .ds-fab, .ds-menu__item, .ds-list__item, .ds-select__button):active::before { opacity: var(--ds-state-press); }
+.ds-ripple-host {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ds-ripple {
+  position: absolute;
+  background: currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ds-ripple 560ms var(--ds-ease-out);
+}
+
+/* ---------- Buttons ---------- */
+:root .ds-btn {
+  --_bg: transparent;
+  --_fg: var(--ds-link);
+  --_bd: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 24px;
+  color: var(--_fg);
+  background: var(--_bg);
+  border: 1px solid var(--_bd);
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  opacity: 1;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--ds-dur-2) var(--ds-ease),
+    color var(--ds-dur-2) var(--ds-ease),
+    border-color var(--ds-dur-2) var(--ds-ease),
+    box-shadow var(--ds-dur-2) var(--ds-ease),
+    transform var(--ds-dur-1) var(--ds-ease);
+}
+:root .ds-btn:active { transform: scale(0.97); }
+:root .ds-btn--filled { --_bg: var(--ds-primary); --_fg: var(--ds-on-primary); }
+:root .ds-btn--filled:hover { box-shadow: var(--ds-elev-1); }
+:root .ds-btn--tonal { --_bg: var(--ds-primary-container); --_fg: var(--ds-on-primary-container); }
+:root .ds-btn--secondary { --_bg: var(--ds-secondary-container); --_fg: var(--ds-on-secondary-container); }
+:root .ds-btn--outlined { --_bd: var(--ds-outline); --_fg: var(--ds-on-surface); }
+:root .ds-btn--text { padding-inline: 12px; }
+:root .ds-btn--elevated { --_bg: var(--ds-surface-container-low); --_fg: var(--ds-on-surface); box-shadow: var(--ds-elev-1); }
+:root .ds-btn--elevated:hover { box-shadow: var(--ds-elev-2); }
+:root .ds-btn--danger { --_bg: var(--ds-error); --_fg: var(--ds-on-error); }
+:root .ds-btn--sm { min-height: 32px; padding-inline: 16px; font-size: 13px; }
+:root .ds-btn--lg { min-height: 48px; padding-inline: 28px; font-size: 15px; }
+:root .ds-btn--icon { width: 40px; min-width: 40px; padding: 0; --_fg: var(--ds-on-surface-variant); }
+:root .ds-btn--icon.ds-btn--sm { width: 32px; min-width: 32px; }
+:root .ds-btn--icon.ds-btn--tonal { --_fg: var(--ds-on-primary-container); }
+:root .ds-btn--icon.ds-btn--filled { --_fg: var(--ds-on-primary); }
+:root .ds-btn:has(> svg:first-child):not(.ds-btn--icon, .ds-btn--text) { padding-left: 16px; }
+:root .ds-btn:has(> svg:last-child:not(:first-child)):not(.ds-btn--icon, .ds-btn--text) { padding-right: 16px; }
+:root .ds-btn:is(:disabled, [aria-disabled="true"]) {
+  color: color-mix(in srgb, var(--ds-on-surface) 40%, transparent);
+  background: color-mix(in srgb, var(--ds-on-surface) 10%, transparent);
+  border-color: transparent;
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+  pointer-events: none;
+}
+:root .ds-btn:is(.ds-btn--text, .ds-btn--outlined, .ds-btn--icon):is(:disabled, [aria-disabled="true"]) { background: transparent; }
+:root .ds-btn--outlined:is(:disabled, [aria-disabled="true"]) { border-color: color-mix(in srgb, var(--ds-on-surface) 14%, transparent); }
+
+/* Floating action button */
+:root .ds-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--ds-elev-2);
+  font: var(--ds-type-label);
+  font-size: 14px;
+  cursor: pointer;
+  transition: box-shadow var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+:root .ds-fab:hover { box-shadow: var(--ds-elev-3); transform: translateY(-1px); }
+:root .ds-fab:active { transform: scale(0.96); }
+:root .ds-fab--extended { width: auto; min-width: 80px; padding: 0 20px 0 16px; }
+:root .ds-fab--primary { color: var(--ds-on-primary); background: var(--ds-primary); }
+:root .ds-fab > svg { width: 24px; height: 24px; }
+
+/* ---------- Chips ---------- */
+:root .ds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  color: var(--ds-on-surface-variant);
+  background: transparent;
+  border: 1px solid var(--ds-outline-soft);
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease), border-color var(--ds-dur-2) var(--ds-ease);
+}
+:root .ds-chip:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], .is-selected) {
+  color: var(--ds-on-secondary-container);
+  background: var(--ds-secondary-container);
+  border-color: transparent;
+}
+:root .ds-chip > svg { width: 16px; height: 16px; }
+:root .ds-chip--status {
+  min-height: 26px;
+  padding: 0 10px 0 8px;
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface-container-high);
+  border: 0;
+  cursor: default;
+}
+:root .ds-chip--status::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--ds-chip-dot, currentColor);
+  border-radius: 50%;
+}
+:root .ds-chip--sm { min-height: 24px; padding: 0 10px; font: var(--ds-type-label-sm); }
+:root .ds-chip:is(.is-ok) { color: var(--ds-on-success-container); background: var(--ds-success-container); }
+:root .ds-chip:is(.is-watch) { color: var(--ds-on-warning-container); background: var(--ds-warning-container); }
+:root .ds-chip:is(.is-alarm) { color: var(--ds-on-error-container); background: var(--ds-error-container); }
+:root .ds-chip[data-tone="ok"] { color: var(--ds-on-success-container); background: var(--ds-success-container); }
+:root .ds-chip[data-tone="warn"] { color: var(--ds-on-warning-container); background: var(--ds-warning-container); }
+:root .ds-chip[data-tone="alarm"] { color: var(--ds-on-error-container); background: var(--ds-error-container); }
+:root .ds-chip[data-tone="info"] { color: var(--ds-on-secondary-container); background: var(--ds-secondary-container); }
+:root .ds-chip[data-tone="primary"] { color: var(--ds-on-primary-container); background: var(--ds-primary-container); }
+
+/* ---------- Segmented control: a track with a raised thumb ---------- */
+:root .ds-segmented {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 4px;
+  background: var(--ds-surface-container-high);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+}
+:root .ds-segmented > :is(button, a) {
+  z-index: 1;
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 16px;
+  color: var(--ds-on-surface-variant);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  box-shadow: none;
+  font: var(--ds-type-label);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-2) var(--ds-ease);
+}
+:root .ds-segmented > :is(button, a):hover { color: var(--ds-on-surface); }
+:root .ds-segmented > :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], .active, .is-active) {
+  color: var(--ds-on-surface);
+  background: var(--ds-thumb);
+  box-shadow: var(--ds-elev-1);
+}
+:root .ds-segmented--sm { min-height: 32px; padding: 3px; }
+:root .ds-segmented--sm > :is(button, a) { min-height: 26px; padding: 0 12px; font-size: 12px; }
+/* With DS.slide() the thumb is one element that travels between the options. */
+:root [data-ds-sliding] > :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], .active, .is-active) { background: transparent; box-shadow: none; }
+@property --ds-slide-l { syntax:"<length>"; inherits:false; initial-value:0px; }
+@property --ds-slide-r { syntax:"<length>"; inherits:false; initial-value:0px; }
+@property --ds-slide-t { syntax:"<length>"; inherits:false; initial-value:0px; }
+@property --ds-slide-b { syntax:"<length>"; inherits:false; initial-value:0px; }
+.ds-indicator {
+  position: absolute;
+  top: var(--ds-slide-t);
+  left: var(--ds-slide-l);
+  width: calc(var(--ds-slide-r) - var(--ds-slide-l));
+  height: calc(var(--ds-slide-b) - var(--ds-slide-t));
+  z-index: 0;
+  background: var(--ds-thumb);
+  border-radius: var(--ds-shape-full);
+  box-shadow: var(--ds-elev-1);
+  pointer-events: none;
+  transition: --ds-slide-l 440ms var(--ds-ease), --ds-slide-r 440ms var(--ds-ease), --ds-slide-t 440ms var(--ds-ease), --ds-slide-b 440ms var(--ds-ease), opacity 140ms linear;
+}
+.ds-indicator[data-axis="x"][data-dir="forward"] { transition:--ds-slide-r 300ms var(--ds-ease),--ds-slide-l 440ms var(--ds-ease) 30ms,--ds-slide-t 300ms var(--ds-ease),--ds-slide-b 300ms var(--ds-ease),opacity 140ms linear; }
+.ds-indicator[data-axis="x"][data-dir="back"] { transition:--ds-slide-l 300ms var(--ds-ease),--ds-slide-r 440ms var(--ds-ease) 30ms,--ds-slide-t 300ms var(--ds-ease),--ds-slide-b 300ms var(--ds-ease),opacity 140ms linear; }
+.ds-indicator[data-axis="y"][data-dir="forward"] { transition:--ds-slide-b 300ms var(--ds-ease),--ds-slide-t 440ms var(--ds-ease) 30ms,--ds-slide-l 300ms var(--ds-ease),--ds-slide-r 300ms var(--ds-ease),opacity 140ms linear; }
+.ds-indicator[data-axis="y"][data-dir="back"] { transition:--ds-slide-t 300ms var(--ds-ease),--ds-slide-b 440ms var(--ds-ease) 30ms,--ds-slide-l 300ms var(--ds-ease),--ds-slide-r 300ms var(--ds-ease),opacity 140ms linear; }
+.ds-indicator[data-instant] { transition: none; }
+:root [data-ds-accent][data-ds-sliding] { isolation:isolate; }
+:root [data-ds-accent] > .ds-indicator { background:var(--ds-accent-fill);box-shadow:var(--ds-accent-glow); }
+:root [data-ds-accent][data-ds-sliding] > :is(button,a) { position:relative;z-index:1; }
+:root [data-ds-accent][data-ds-sliding] > :is([aria-selected="true"],[aria-pressed="true"],.is-active,.active) { color:var(--ds-on-accent-fill);background:transparent;box-shadow:none; }
+:root .ds-menu[data-ds-sliding] > .ds-menu__item[aria-selected="true"] .ds-menu__note { color:inherit;opacity:.9; }
+:root .ds-menu[data-ds-sliding] > .ds-indicator { border-radius:var(--ds-shape-sm); }
+.ds-number-text { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.ds-number-visual { display:inline-flex;vertical-align:baseline;font-variant-numeric:tabular-nums; }
+.ds-number-digit,.ds-number-separator { display:inline-block;position:relative;width:1ch;height:1.12em;overflow:hidden;vertical-align:bottom; }
+.ds-number-separator { width:.34em; }
+.ds-number-visual i { display:block;position:absolute;inset:0;font:inherit;line-height:1.12; }
+.ds-number-visual i::after,.ds-number-visual i::before { position:absolute;inset:0;content:attr(data-digit); }
+.ds-number-visual i::before { content:attr(data-old);transform:translateY(var(--ds-old-y,-100%)); }
+@media(prefers-reduced-motion:reduce) { .ds-indicator { transition:none!important; } }
+
+/* ---------- Tabs ---------- */
+:root .ds-tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+:root .ds-tabs > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  color: var(--ds-on-surface-variant);
+  background: none;
+  border: 0;
+  border-radius: var(--ds-shape-sm) var(--ds-shape-sm) 0 0;
+  font: var(--ds-type-title-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-2) var(--ds-ease);
+}
+:root .ds-tabs > :is(button, a)::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  left: 16px;
+  height: 3px;
+  background: var(--ds-link);
+  border-radius: 3px 3px 0 0;
+  transform: scaleX(0);
+  transition: transform var(--ds-dur-2) var(--ds-ease);
+}
+:root .ds-tabs > :is(button, a):hover { color: var(--ds-on-surface); background: color-mix(in srgb, var(--ds-on-surface) 6%, transparent); }
+:root .ds-tabs > :is([aria-selected="true"], [aria-current="page"], .active, .is-active) { color: var(--ds-link); }
+:root .ds-tabs > :is([aria-selected="true"], [aria-current="page"], .active, .is-active)::after { transform: scaleX(1); }
+
+/* ---------- Fields, selects and switches ---------- */
+:root .ds-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container-lowest);
+  border: 1px solid var(--ds-outline-soft);
+  border-radius: var(--ds-shape-md);
+  font: var(--ds-type-body);
+  transition: border-color var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease);
+}
+:root .ds-field:hover { border-color: var(--ds-outline); }
+:root .ds-field:focus-within { border-color: var(--ds-focus); box-shadow: inset 0 0 0 1px var(--ds-focus); }
+:root .ds-field > :is(input, select, textarea) {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: 0;
+  font: inherit;
+}
+:root .ds-field--select { position: relative; padding-right: 36px; }
+:root .ds-field--select > select { appearance: none; cursor: pointer; }
+:root .ds-field--select::after,
+:root .ds-select__button::after {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform var(--ds-dur-2) var(--ds-ease);
+  pointer-events: none;
+}
+:root .ds-field--select::after { position: absolute; top: 50%; right: 12px; margin-top: -9px; }
+:root input.ds-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  background: var(--ds-surface-container-highest);
+  border: 2px solid var(--ds-outline);
+  border-radius: var(--ds-shape-full);
+  cursor: pointer;
+  transition: background-color var(--ds-dur-2) var(--ds-ease), border-color var(--ds-dur-2) var(--ds-ease);
+}
+:root input.ds-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  background: var(--ds-outline);
+  border-radius: 50%;
+  transform: translateY(-50%);
+  transition: left var(--ds-dur-2) var(--ds-ease), width var(--ds-dur-2) var(--ds-ease), height var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-2) var(--ds-ease);
+}
+:root input.ds-switch:active::before { width: 22px; height: 22px; left: 3px; }
+:root input.ds-switch:checked { background: var(--ds-primary); border-color: var(--ds-primary); }
+:root input.ds-switch:checked::before { left: 22px; width: 24px; height: 24px; background: var(--ds-on-primary); }
+:root input.ds-switch:checked:active::before { left: 18px; width: 28px; }
+:root input.ds-switch--sm { width: 40px; height: 24px; }
+:root input.ds-switch--sm::before { left: 4px; width: 12px; height: 12px; }
+:root input.ds-switch--sm:checked::before { left: 18px; width: 16px; height: 16px; }
+:root input.ds-switch--sm:active::before { left: 3px; width: 14px; height: 14px; }
+:root input.ds-switch--sm:checked:active::before { left: 15px; width: 19px; height: 16px; }
+
+/* ---------- Select built by DS.select(): button + menu, the native element stays in the DOM ---------- */
+.ds-select { position: relative; display: inline-flex; min-width: 0; }
+:root .ds-select__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 12px 0 16px;
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+  font-size: 14px;
+  cursor: pointer;
+}
+.ds-select__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .ds-select__button[aria-expanded="true"]::after { transform: rotate(180deg); }
+
+/* ---------- Menu ---------- */
+:root .ds-menu {
+  position: fixed;
+  z-index: 1200;
+  box-sizing: border-box;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: min(60vh, 420px);
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container);
+  border: 0;
+  border-radius: var(--ds-shape-md);
+  box-shadow: var(--ds-elev-2);
+  transform-origin: top left;
+  animation: ds-menu-in var(--ds-dur-2) var(--ds-ease-out);
+}
+:root .ds-menu[hidden] { display: none; }
+:root .ds-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 14px 6px 12px;
+  color: var(--ds-on-surface);
+  background: none;
+  border: 0;
+  border-radius: var(--ds-shape-sm);
+  font: var(--ds-type-body);
+  text-align: left;
+  cursor: pointer;
+}
+:root .ds-menu__item:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+:root .ds-menu__item > svg { opacity: 0; }
+:root .ds-menu__item:is([aria-selected="true"], [aria-checked="true"]) { color: var(--ds-on-secondary-container); background: var(--ds-secondary-container); }
+:root .ds-menu__item:is([aria-selected="true"], [aria-checked="true"]) > svg { opacity: 1; }
+.ds-menu__group { padding: 10px 16px 4px; color: var(--ds-on-surface-muted); font: var(--ds-type-label-sm); letter-spacing: 0.02em; }
+.ds-menu__group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--ds-outline-variant); }
+.ds-menu__text { display: grid; gap: 1px; min-width: 0; }
+.ds-menu__note { color: var(--ds-on-surface-muted); font: var(--ds-type-body-sm); font-size: 12px; }
+.ds-menu-scrim { position: fixed; inset: 0; z-index: 1190; background: transparent; }
+@media (max-width: 700px) {
+  :root .ds-menu {
+    inset: auto 0 0 0 !important;
+    width: 100%;
+    max-width: none;
+    max-height: 70dvh;
+    padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
+    border-radius: var(--ds-shape-xl) var(--ds-shape-xl) 0 0;
+    box-shadow: var(--ds-elev-3);
+    animation: ds-sheet-up var(--ds-dur-3) var(--ds-ease-out);
+  }
+  :root .ds-menu::before { content: ""; display: block; width: 32px; height: 4px; margin: 4px auto 10px; background: var(--ds-outline); border-radius: 2px; opacity: 0.5; }
+  :root .ds-menu__item { min-height: 52px; }
+  .ds-menu-scrim { background: var(--ds-scrim); animation: ds-fade-in var(--ds-dur-2) linear; }
+}
+
+/* ---------- Cards ---------- */
+:root .ds-card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 20px;
+  color: var(--ds-on-surface);
+  background: var(--ds-card);
+  border: 0;
+  border-radius: var(--ds-shape-lg);
+  box-shadow: var(--ds-card-shadow);
+}
+:root .ds-card--filled { background: var(--ds-surface-container-high); box-shadow: none; }
+:root .ds-card--outlined { background: transparent; border: 1px solid var(--ds-outline-variant); box-shadow: none; }
+:root .ds-card--interactive { cursor: pointer; transition: transform var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease); }
+:root .ds-card--interactive:hover { transform: translateY(-2px); box-shadow: var(--ds-elev-2); }
+.ds-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.ds-card__title { margin: 0; font: var(--ds-type-title); }
+
+/* ---------- Hero tile: one headline figure, a short label, an optional trend ---------- */
+:root .ds-hero {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 20px 22px 18px;
+  overflow: hidden;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container);
+  border: 0;
+  border-radius: var(--ds-shape-xl);
+}
+:root .ds-hero[data-tone="primary"] { color: var(--ds-on-primary-container); background: var(--ds-primary-container); }
+:root .ds-hero[data-tone="secondary"] { color: var(--ds-on-secondary-container); background: var(--ds-secondary-container); }
+:root .ds-hero[data-tone="brand"] { color: #ffffff; background: var(--ds-brand-tile); box-shadow: var(--ds-brand-tile-shadow); }
+:root .ds-hero[data-tone="alarm"] { color: var(--ds-on-error-container); background: var(--ds-error-container); }
+:root .ds-hero[data-tone="warn"] { color: var(--ds-on-warning-container); background: var(--ds-warning-container); }
+:root .ds-hero[data-tone="ok"] { color: var(--ds-on-success-container); background: var(--ds-success-container); }
+.ds-hero__label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font: var(--ds-type-title-sm); }
+.ds-hero__value { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ds-hero__value > strong { font: var(--ds-type-display); letter-spacing: -0.02em; font-synthesis: none; }
+.ds-hero__unit { font: var(--ds-type-title); }
+.ds-hero__note { margin: 0; font: var(--ds-type-body-sm); }
+.ds-hero__spark { position: absolute; right: 18px; bottom: 16px; width: 38%; max-width: 168px; height: 44px; overflow: visible; pointer-events: none; }
+.ds-hero__spark path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+.ds-hero__spark circle { fill: currentColor; }
+
+/* ---------- Dialog on desktop, bottom sheet on phones ---------- */
+:root dialog.ds-sheet {
+  box-sizing: border-box;
+  max-width: min(1040px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  overflow: hidden;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container-low);
+  border: 0;
+  border-radius: var(--ds-shape-xl);
+  box-shadow: var(--ds-elev-3);
+}
+:root dialog.ds-sheet::backdrop { background: var(--ds-scrim); }
+/* Enter and exit are transitions of the open state itself, so scripts that open or close
+   the dialog see dialog.open change at once and need no hooks. */
+:root dialog.ds-sheet {
+  opacity: 0;
+  transform: translateY(12px) scale(0.97);
+  transition:
+    opacity var(--ds-dur-1) linear,
+    transform var(--ds-dur-2) var(--ds-ease-in),
+    overlay var(--ds-dur-2) allow-discrete,
+    display var(--ds-dur-2) allow-discrete;
+}
+:root dialog.ds-sheet[open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--ds-dur-2) linear,
+    transform var(--ds-dur-3) var(--ds-ease-out),
+    overlay var(--ds-dur-3) allow-discrete,
+    display var(--ds-dur-3) allow-discrete;
+}
+:root dialog.ds-sheet::backdrop {
+  opacity: 0;
+  transition: opacity var(--ds-dur-2) linear, overlay var(--ds-dur-2) allow-discrete, display var(--ds-dur-2) allow-discrete;
+}
+:root dialog.ds-sheet[open]::backdrop { opacity: 1; }
+@starting-style {
+  :root dialog.ds-sheet[open] { opacity: 0; transform: translateY(20px) scale(0.96); }
+  :root dialog.ds-sheet[open]::backdrop { opacity: 0; }
+}
+.ds-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 12px 24px; }
+.ds-sheet__title { margin: 0; font: var(--ds-type-headline-sm); letter-spacing: -0.01em; }
+.ds-sheet__body { padding: 0 24px 24px; overflow: auto; }
+@media (max-width: 700px) {
+  :root dialog.ds-sheet {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--ds-shape-xl) var(--ds-shape-xl) 0 0;
+    touch-action: pan-y;
+  }
+  :root dialog.ds-sheet::before {
+    content: "";
+    display: block;
+    flex: none;
+    width: 32px;
+    height: 4px;
+    margin: 10px auto 0;
+    background: var(--ds-outline);
+    border-radius: 2px;
+    opacity: 0.5;
+  }
+  :root dialog.ds-sheet { opacity: 1; transform: translateY(100%); }
+  :root dialog.ds-sheet[open] { transform: none; transition-duration: var(--ds-dur-2), var(--ds-dur-4), var(--ds-dur-4), var(--ds-dur-4); }
+  :root dialog.ds-sheet.is-dragging { transition: none; }
+  @starting-style {
+    :root dialog.ds-sheet[open] { opacity: 1; transform: translateY(100%); }
+  }
+  .ds-sheet__head { padding: 12px 12px 8px 20px; }
+  .ds-sheet__body { padding: 0 16px 20px; }
+}
+
+/* ---------- Navigation: drawer, rail and bottom bar share one item ---------- */
+:root .ds-nav { display: flex; flex-direction: column; gap: 4px; }
+:root .ds-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 16px;
+  color: var(--ds-on-surface-variant);
+  background: none;
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-title-sm);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--ds-dur-2) var(--ds-ease);
+}
+:root .ds-nav__item > svg { width: 22px; height: 22px; transition: transform var(--ds-dur-2) var(--ds-ease); }
+/* ::before is the hover layer, ::after the active indicator; both sit behind the label. */
+:root .ds-nav__item::before,
+:root .ds-nav__item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--ds-shape-full);
+  pointer-events: none;
+}
+:root .ds-nav__item::before { background: currentColor; opacity: 0; transition: opacity var(--ds-dur-1) linear; }
+:root .ds-nav__item:hover::before { opacity: var(--ds-state-hover); }
+:root .ds-nav__item:active::before { opacity: var(--ds-state-press); }
+:root .ds-nav__item::after {
+  background: var(--ds-primary-container);
+  opacity: 0;
+  transform: scaleX(0.72);
+  transition: transform var(--ds-dur-3) var(--ds-ease), opacity var(--ds-dur-1) linear;
+}
+:root .ds-nav__item:is(.active, [aria-current="page"]) { color: var(--ds-on-primary-container); font-weight: 600; }
+:root .ds-nav__item:is(.active, [aria-current="page"])::after { opacity: 1; transform: none; }
+:root .ds-nav__item:is(.active, [aria-current="page"])::before { opacity: 0; }
+/* Rail and bar: the icon sits in a pill, the label below it. */
+:root :is(.ds-nav--rail, .ds-nav--bar) .ds-nav__item {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 4px 0 2px;
+  border-radius: var(--ds-shape-md);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+:root :is(.ds-nav--rail, .ds-nav--bar) .ds-nav__item > svg { margin: 5px 0; }
+:root :is(.ds-nav--rail, .ds-nav--bar) .ds-nav__item::before,
+:root :is(.ds-nav--rail, .ds-nav--bar) .ds-nav__item::after {
+  inset: 4px auto auto 50%;
+  width: 56px;
+  height: 32px;
+  margin-left: -28px;
+}
+:root .ds-nav--bar { flex-direction: row; gap: 0; }
+:root .ds-nav--bar .ds-nav__item { flex: 1 1 0; min-width: 0; }
+:root .ds-nav--bar .ds-nav__item::before,
+:root .ds-nav--bar .ds-nav__item::after { width: 64px; margin-left: -32px; }
+.ds-appbar { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 64px; padding: 0 16px 0 24px; }
+.ds-appbar__title { margin: 0; font: var(--ds-type-headline-sm); letter-spacing: -0.01em; }
+.ds-appbar__actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+/* ---------- Lists ---------- */
+:root .ds-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+:root .ds-list__item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--ds-on-surface);
+  background: none;
+  border: 0;
+  border-radius: var(--ds-shape-md);
+  font: var(--ds-type-body);
+  text-align: left;
+}
+:root :is(button, a).ds-list__item { cursor: pointer; }
+:root :not(button, a).ds-list__item::before { display: none; }
+
+/* ---------- Feedback ---------- */
+.ds-snackbar {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: min(560px, calc(100vw - 32px));
+  min-height: 48px;
+  padding: 6px 8px 6px 16px;
+  color: var(--ds-inverse-on-surface);
+  background: var(--ds-inverse-surface);
+  border-radius: var(--ds-shape-md);
+  box-shadow: var(--ds-elev-3);
+  font: var(--ds-type-body);
+  transform: translateX(-50%);
+  animation: ds-snack-in var(--ds-dur-3) var(--ds-ease-out);
+}
+.ds-snackbar.is-leaving { opacity: 0; transition: opacity var(--ds-dur-1) linear; }
+.ds-snackbar button { min-height: 36px; padding: 0 12px; color: inherit; background: none; border: 0; border-radius: var(--ds-shape-full); font: var(--ds-type-label); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ds-progress { position: relative; height: 4px; overflow: hidden; background: var(--ds-surface-container-highest); border-radius: 2px; }
+.ds-progress > i { position: absolute; inset: 0 auto 0 0; width: var(--ds-progress, 0%); background: var(--ds-primary); border-radius: 2px; transition: width var(--ds-dur-3) var(--ds-ease); }
+.ds-progress--indeterminate > i { width: 40%; animation: ds-indeterminate 1.5s var(--ds-ease) infinite; }
+.ds-spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--ds-outline-variant); border-top-color: var(--ds-primary); border-radius: 50%; animation: ds-spin 0.9s linear infinite; }
+:root .ds-select__button .ds-spinner { width: 14px; height: 14px; flex: none; }
+:root .ds-select__button[aria-busy="true"] { opacity: 1; }
+:root .ds-select__button[aria-busy="true"]::after { display: none; }
+.ds-skeleton {
+  color: transparent !important;
+  background: linear-gradient(90deg, var(--ds-surface-container-high) 25%, var(--ds-surface-container-low) 37%, var(--ds-surface-container-high) 63%) 0 0 / 400% 100%;
+  border-radius: var(--ds-shape-sm);
+  animation: ds-shimmer 1.4s ease infinite;
+}
+.ds-badge {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  color: var(--ds-on-error);
+  background: var(--ds-error);
+  border-radius: var(--ds-shape-full);
+  font: 600 12px / 1 var(--ds-font-body);
+}
+/* Tooltip: one floating element placed by ds-motion.js for any [data-ds-tip] (side: data-ds-tip-side). */
+.ds-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1400;
+  max-width: 280px;
+  padding: 6px 10px;
+  color: var(--ds-inverse-on-surface);
+  background: var(--ds-inverse-surface);
+  border-radius: var(--ds-shape-xs);
+  font: 500 12px / 1.4 var(--ds-font-body);
+  opacity: 0;
+  transition: opacity var(--ds-dur-1) linear;
+  pointer-events: none;
+}
+.ds-tooltip.is-shown { opacity: 1; }
+
+/* ---------- Motion ---------- */
+@keyframes ds-fade-in { from { opacity: 0; } }
+@keyframes ds-fade-through-in { from { opacity: 0; transform: scale(0.985); } }
+@keyframes ds-shared-x-in { from { opacity: 0; transform: translateX(20px); } }
+@keyframes ds-shared-y-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes ds-dialog-in { from { opacity: 0; transform: translateY(20px) scale(0.96); } }
+@keyframes ds-dialog-out { to { opacity: 0; transform: translateY(10px) scale(0.98); } }
+@keyframes ds-sheet-up { from { transform: translateY(100%); } }
+@keyframes ds-sheet-down { to { transform: translateY(100%); } }
+@keyframes ds-menu-in { from { opacity: 0; transform: scale(0.94) translateY(-6px); } }
+@keyframes ds-snack-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes ds-ripple { from { opacity: 0.22; transform: scale(0); } 55% { opacity: 0.14; } to { opacity: 0; transform: scale(1); } }
+@keyframes ds-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes ds-indeterminate { from { left: -40%; } to { left: 100%; } }
+@keyframes ds-spin { to { transform: rotate(360deg); } }
+@keyframes ds-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ds-pop { from { opacity: 0; transform: scale(0.82); } 60% { transform: scale(1.04); } }
+.ds-enter { animation: ds-fade-through-in var(--ds-dur-3) var(--ds-ease-out) both; }
+.ds-enter-x { animation: ds-shared-x-in var(--ds-dur-3) var(--ds-ease-out) both; }
+.ds-enter-y { animation: ds-shared-y-in var(--ds-dur-3) var(--ds-ease-out) both; }
+.ds-pop { animation: ds-pop var(--ds-dur-3) var(--ds-ease-out) both; }
+.ds-stagger > * { animation: ds-shared-y-in var(--ds-dur-4) var(--ds-ease-out) both; }
+.ds-stagger > :nth-child(2) { animation-delay: 40ms; }
+.ds-stagger > :nth-child(3) { animation-delay: 80ms; }
+.ds-stagger > :nth-child(4) { animation-delay: 120ms; }
+.ds-stagger > :nth-child(5) { animation-delay: 160ms; }
+.ds-stagger > :nth-child(6) { animation-delay: 200ms; }
+.ds-stagger > :nth-child(n + 7) { animation-delay: 240ms; }
+.ds-lift { transition: transform var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease); }
+.ds-lift:hover { transform: translateY(-2px); box-shadow: var(--ds-elev-2); }
+/* A path with pathLength="1" draws itself in. */
+.ds-draw { stroke-dasharray: 1; animation: ds-draw 700ms var(--ds-ease-out) both; }
+
+/* ---------- Phones: every control is at least 40px tall, primary ones 44-48px ---------- */
+@media (max-width: 700px) {
+  :root .ds-btn { min-height: 44px; }
+  :root .ds-btn--sm { min-height: 40px; }
+  :root .ds-btn--icon { width: 44px; min-width: 44px; }
+  :root .ds-btn--icon.ds-btn--sm { width: 40px; min-width: 40px; }
+  :root .ds-chip:not(.ds-chip--status) { min-height: 40px; }
+  :root .ds-segmented { min-height: 48px; }
+  :root .ds-segmented > :is(button, a) { min-height: 40px; }
+  :root .ds-segmented--sm { min-height: 46px; }
+  :root .ds-segmented--sm > :is(button, a) { min-height: 40px; min-width: 44px; font-size: 13px; }
+  :root .ds-select__button { min-height: 44px; }
+  :root .ds-tabs > :is(button, a) { min-height: 48px; }
+}
+
+/* Reduced motion: everything in the system settles at once. The launch stage and the
+   neuron figure keep their own reduced-motion handling, so they are left out here. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-dur-1: 0.01ms;
+    --ds-dur-2: 0.01ms;
+    --ds-dur-3: 0.01ms;
+    --ds-dur-4: 0.01ms;
+  }
+  :root :is([class^="ds-"], [class*=" ds-"])::after,
+  :root :is([class^="ds-"], [class*=" ds-"])::before,
+  :root :is([class^="ds-"], [class*=" ds-"]),
+  :root :is(.ds-stagger, .ds-segmented, .ds-tabs) > * {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  .ds-ripple-host { display: none; }
+}
+@media (forced-colors: active) {
+  :root :is(.ds-btn, .ds-chip, .ds-segmented, .ds-card, .ds-hero, .ds-menu, dialog.ds-sheet) { border: 1px solid CanvasText; }
+}

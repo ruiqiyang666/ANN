@@ -1,0 +1,44 @@
+<dialog id="modelLaunch" class="model-launch" aria-labelledby="launchTitle" data-phase="checking">
+  <div class="launch-atmosphere" aria-hidden="true"><i data-wash="light"></i><i data-wash="light" class="launch-veil"></i><i data-wash="dark"></i><i data-wash="dark" class="launch-veil"></i></div>
+  <div class="launch-shell">
+    <header class="launch-header">
+      <div class="launch-brand">
+        <span class="ds-wordmark" role="img" aria-label="DePuy Synthes"></span>
+        <span class="launch-product" data-launch-copy="product">HA · ANN 实时预测</span>
+      </div>
+      <div class="launch-utilities">
+        <button type="button" id="launchLanguage">English</button>
+        <button type="button" id="launchTheme">深色</button>
+        <button type="button" id="launchFullscreen" data-fullscreen-toggle><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg><span data-fullscreen-label>全屏</span></button>
+      </div>
+    </header>
+    <div class="launch-content">
+      <figure class="launch-visual">
+        <span class="launch-hud" aria-hidden="true"><i class="launch-beam"></i></span>
+        <div class="launch-card-head">
+          <h1 id="launchTitle" class="launch-card-title">HA 产线 ANN 预测</h1>
+          <p class="launch-status"><span class="launch-status-dot" aria-hidden="true"></span><span id="launchStatus" role="status" aria-live="polite">正在检查运行环境</span></p>
+        </div>
+        <svg class="launch-pipeline" id="launchPipeline" viewBox="0 0 700 380" role="img" aria-label="采样与神经网络流程示意"></svg>
+        <figcaption class="launch-preview-state" id="launchPreviewState"></figcaption>
+      </figure>
+      <p id="launchError" class="launch-error" role="alert" hidden></p>
+      <div class="launch-actions">
+        <button id="launchStart" class="launch-start" type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v7M5.8 5a7 7 0 1 0 8.4 0"/></svg><span id="launchStartLabel">正在检查…</span><kbd aria-hidden="true">Enter</kbd></button>
+      </div>
+    </div>
+    <footer class="launch-footer"><span data-launch-copy="footer">模拟输入，非真实设备预测 · 每一帧输入与输出对应同一采样序号</span><span class="launch-keys" data-launch-copy="keys">Enter 启动 · F 全屏 · R 重新演示</span></footer>
+  </div>
+</dialog>
+<div class="demo-tour" id="demoTour" hidden>
+  <div class="demo-tour-frame" id="demoTourFrame"></div>
+  <section class="demo-tour-card" id="demoTourCard" aria-labelledby="demoTourTitle" aria-live="polite">
+    <p class="demo-tour-step"><span id="demoTourIndex">1 / 3</span><span id="demoTourKicker"></span></p>
+    <h2 id="demoTourTitle"></h2>
+    <p id="demoTourText"></p>
+    <div class="demo-tour-actions">
+      <button type="button" id="demoTourClose" class="demo-tour-quiet">结束讲解</button>
+      <span><button type="button" id="demoTourPrev">上一步</button><button type="button" id="demoTourNext" class="demo-tour-primary">下一步</button></span>
+    </div>
+  </section>
+</div>

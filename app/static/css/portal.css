@@ -1,0 +1,416 @@
+/* Suite shell: navigation (drawer, rail, bottom bar) and the stage that hosts each view.
+ * portal.js sets body[data-nav]:
+ *   drawer  216px, labels beside icons (wide windows)
+ *   rail    72px, icons only (collapsed, or windows up to 1100px)
+ *   modal   the drawer opened over the content from the rail (up to 1100px)
+ *   bar     bottom navigation with a top app bar (up to 850px)
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  --nav-w: 216px;
+  display: flex;
+  overflow: hidden;
+  color: var(--ds-on-surface);
+  font: var(--ds-type-body);
+  background: var(--ds-frame);
+}
+body[data-nav="rail"],
+body[data-nav="modal"] {
+  --nav-w: 72px;
+}
+button {
+  padding: 8px 14px;
+  color: var(--ds-on-surface);
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--ds-outline-soft);
+  border-radius: var(--ds-shape-sm);
+}
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Navigation ---------- */
+#sidebar {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--nav-w);
+  padding: 0 12px 12px;
+  background: var(--ds-frame);
+  transition:
+    width var(--ds-dur-3) var(--ds-ease),
+    margin var(--ds-dur-4) var(--ds-ease);
+}
+.portal-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 64px;
+  padding: 0 0 0 12px;
+}
+.portal-brand .brand-identity {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  color: var(--ds-brand-purple);
+}
+:root:not([data-theme="light"]) .portal-brand .brand-identity {
+  color: var(--ds-brand-bone);
+}
+.portal-brand .ds-wordmark {
+  width: 132px;
+}
+#sidebar nav {
+  flex: none;
+  padding-top: 8px;
+}
+#sidebar .nav-item {
+  min-height: 46px;
+}
+#sidebar .nav-short {
+  display: none;
+}
+.nav-footer {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+.preferences {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 4px;
+}
+#nav-expand {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 45;
+  display: none;
+}
+
+/* Rail: icons in pills, names on hover. */
+body:is([data-nav="rail"], [data-nav="modal"]) #sidebar {
+  align-items: center;
+  padding-inline: 0;
+}
+body[data-nav="rail"] .portal-brand > *,
+body[data-nav="rail"] #sidebar .nav-label,
+body[data-nav="rail"] .john-dock-copy {
+  display: none;
+}
+body[data-nav="rail"] #nav-expand {
+  display: inline-flex;
+}
+body[data-nav="rail"] #sidebar nav {
+  width: 48px;
+}
+body[data-nav="rail"] #sidebar .nav-item {
+  justify-content: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+body[data-nav="rail"] #sidebar .nav-item::before,
+body[data-nav="rail"] #sidebar .nav-item::after {
+  inset: 8px 0;
+}
+body[data-nav="rail"] .nav-footer {
+  justify-items: center;
+}
+body[data-nav="rail"] .preferences {
+  flex-direction: column;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+body[data-nav="rail"] #lang-toggle {
+  width: 44px;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 4px;
+}
+
+/* Modal drawer: the full navigation over the content, opened from the rail. */
+body[data-nav="modal"] #sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 70;
+  align-items: stretch;
+  width: 280px;
+  padding: 0 12px 12px;
+  background: var(--ds-surface-container-low);
+  border-radius: 0 var(--ds-shape-xl) var(--ds-shape-xl) 0;
+  box-shadow: var(--ds-elev-3);
+  animation: shell-drawer-in var(--ds-dur-3) var(--ds-ease-out);
+}
+body[data-nav="modal"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: var(--ds-scrim);
+  animation: ds-fade-in var(--ds-dur-2) linear;
+}
+body[data-nav="modal"] #stage {
+  margin-left: 72px;
+}
+@keyframes shell-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* Bottom bar with a top app bar: phones and narrow windows. */
+body[data-nav="bar"] {
+  flex-direction: column;
+}
+body[data-nav="bar"] #sidebar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 60;
+  flex-direction: row;
+  width: auto;
+  height: calc(64px + env(safe-area-inset-bottom));
+  padding: 4px 4px env(safe-area-inset-bottom);
+  background: var(--ds-frame);
+  transition: transform var(--ds-dur-4) var(--ds-ease);
+}
+body[data-nav="bar"] #sidebar nav {
+  flex: 1;
+  padding: 0;
+}
+body[data-nav="bar"] #sidebar .nav-label,
+body[data-nav="bar"] #nav-collapse,
+body[data-nav="bar"] .john-dock-copy {
+  display: none;
+}
+body[data-nav="bar"] #sidebar .nav-short {
+  display: block;
+}
+body[data-nav="bar"] #sidebar .nav-item {
+  min-height: 56px;
+}
+body[data-nav="bar"] .portal-brand {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 44;
+  height: 56px;
+  padding: 0 16px;
+  background: var(--ds-frame);
+  transition: transform var(--ds-dur-4) var(--ds-ease);
+}
+body[data-nav="bar"] .nav-footer {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 46;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  transition: transform var(--ds-dur-4) var(--ds-ease);
+}
+body[data-nav="bar"] .preferences {
+  padding: 0;
+}
+html[data-page="portal"] body[data-nav="bar"] #lang-toggle {
+  min-width: 44px;
+  min-height: 44px;
+}
+body[data-nav="bar"] #stage {
+  padding: 56px 0 calc(64px + env(safe-area-inset-bottom));
+}
+/* Before the script has measured the window, a phone must not flash the desktop drawer. */
+@media (max-width: 850px) {
+  body:not([data-nav]) #sidebar {
+    visibility: hidden;
+  }
+}
+
+/* ---------- Stage ---------- */
+/* The content is one sheet set into the window frame; its rounded edge meets the navigation. */
+#stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ds-surface);
+  border-radius: var(--ds-shape-xl) 0 0 var(--ds-shape-xl);
+  transition: border-radius var(--ds-dur-3) var(--ds-ease);
+}
+body[data-nav="bar"] #stage,
+html[data-launch] body.launch-stage #stage {
+  border-radius: 0;
+}
+#frameArea,
+#frameArea iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* Fade through: the incoming view settles in as the old one leaves. */
+#frameArea iframe,
+#overview {
+  animation: ds-fade-through-in var(--ds-dur-3) var(--ds-ease-out);
+}
+#frameLoading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface);
+}
+
+/* ---------- Launch stage: the navigation waits outside the window ---------- */
+html[data-launch] body.launch-stage #sidebar {
+  margin-left: calc(-1 * var(--nav-w));
+}
+html[data-launch] body.launch-stage[data-nav="bar"] #sidebar {
+  margin-left: 0;
+  transform: translateY(110%);
+}
+html[data-launch] body.launch-stage[data-nav="bar"] :is(.portal-brand, .nav-footer) {
+  transform: translateY(-64px);
+}
+html[data-launch] body.launch-stage[data-nav="bar"] #stage {
+  padding: 0;
+}
+html[data-launch] body.launch-stage :is(#nav-expand, .john-return) {
+  display: none;
+}
+/* Phone: the floating Vega button would sit on the stage's own controls. */
+html[data-launch] body.launch-stage[data-nav="bar"] #johnDock {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+  #frameArea iframe,
+  #overview,
+  body[data-nav="modal"] #sidebar,
+  body[data-nav="modal"]::before {
+    animation: none;
+  }
+}
+
+/* ---------- Brand frame: the navigation sits on the template's title-slide backdrop ----------
+   Light: the aurora slide (orchid at the wordmark, cobalt at the foot). Dark: the hero slide
+   (magenta, aubergine, embers). The image is painted on the body, a little wider than the
+   navigation, so it also shows in the two notches of the sheet's rounded edge; the sidebar is
+   clear glass over it. Both images are held under a luminance ceiling (see ds-system.css), so
+   only darkening overlays may be added here. Phones keep plain bars.
+   Role tokens are re-scoped so every control inside the navigation follows. */
+body:not([data-nav="bar"]) {
+  background-color: var(--ds-brand-nav-base);
+  background-image: linear-gradient(180deg, transparent 52%, rgb(10 4 24 / 0.56)), var(--ds-brand-nav);
+  background-position: left top;
+  background-size: calc(var(--nav-w) + 32px) 100%;
+  background-repeat: no-repeat;
+  transition: background-size var(--ds-dur-3) var(--ds-ease);
+}
+body:not([data-nav="bar"]) :is(#sidebar, #nav-expand) {
+  --ds-on-surface: #f7f6f2;
+  --ds-on-surface-variant: #ded7e8;
+  --ds-on-surface-muted: #e0d9e9;
+  --ds-primary: #e8e3d9;
+  --ds-on-primary: #2f1849;
+  --ds-primary-container: #e8e3d9;
+  --ds-on-primary-container: #2f1849;
+  --ds-outline-soft: rgb(255 255 255 / 0.34);
+  --ds-outline-variant: rgb(255 255 255 / 0.16);
+  --ds-focus: #e8e3d9;
+  --ds-link: #e8e3d9;
+  color: var(--ds-on-surface);
+}
+body:not([data-nav="bar"]) #sidebar {
+  background: transparent;
+}
+body:not([data-nav="bar"]) .preferences :is(#theme-toggle, #lang-toggle) {
+  color: #f7f6f2;
+}
+body[data-nav="modal"] #sidebar {
+  background: linear-gradient(180deg, transparent 52%, rgb(10 4 24 / 0.56)), var(--ds-brand-nav-base) var(--ds-brand-nav) center / 100% 100% no-repeat;
+  box-shadow: var(--ds-elev-3);
+}
+body:not([data-nav="bar"]) .portal-brand .brand-identity {
+  color: #f7f6f2;
+}
+/* The hover layer would lift the backdrop past the ceiling for the softer label colour. */
+body:not([data-nav="bar"]) #sidebar .nav-item:not(.active):hover {
+  color: #ffffff;
+}
+body:not([data-nav="bar"]) #sidebar .nav-item.active::after {
+  box-shadow: 0 6px 16px -8px rgb(10 4 24 / 0.7);
+}
+/* One capsule travels through the five destinations; rail/bar keep the icon-sized pill. */
+#sidebar nav[data-ds-sliding] { position:relative;isolation:isolate; }
+#sidebar nav[data-ds-sliding] > .ds-indicator { background:var(--ds-primary-container);box-shadow:0 6px 16px -8px rgb(10 4 24 / .7); }
+#sidebar nav[data-ds-sliding] > .nav-item { position:relative;z-index:1; }
+#sidebar nav[data-ds-sliding] > .nav-item::after { display:none; }
+.equipment-stations[data-ds-sliding] { position:relative;isolation:isolate; }
+.equipment-stations[data-ds-sliding] > .ds-indicator { z-index:3;background:transparent;border:2px solid var(--ds-primary);border-radius:var(--ds-shape-lg);box-shadow:none; }
+/* Keep label geometry while fading it, instead of removing it at the first collapse frame. */
+body:not([data-nav="bar"]) #sidebar { padding-inline:12px;align-items:stretch;overflow-x:clip; }
+body:not([data-nav="bar"]) #sidebar nav { width:100%; }
+body:not([data-nav="bar"]) #sidebar .nav-item { width:100%;min-height:48px;padding:0 16px;justify-content:flex-start;gap:12px;transition:padding 360ms var(--ds-ease),color 180ms linear; }
+body:not([data-nav="bar"]) #sidebar .nav-item > svg { flex:none; }
+body:not([data-nav="bar"]) #sidebar .nav-label { display:inline-block;white-space:nowrap;opacity:1;transform:translateX(0);transition:opacity 180ms linear 100ms,transform 340ms var(--ds-ease); }
+body[data-nav="rail"] #sidebar .nav-item { padding-inline:13px; }
+body[data-nav="rail"] #sidebar .nav-label { opacity:0;transform:translateX(-8px);pointer-events:none;transition-delay:0s; }
+body:not([data-nav="bar"]) .portal-brand .brand-identity { display:flex;opacity:1;transition:opacity 160ms linear; }
+body[data-nav="rail"] .portal-brand .brand-identity { opacity:0;pointer-events:none; }
+body:not([data-nav="bar"]) .john-dock-copy { display:flex;opacity:1;transform:none;transition:opacity 180ms linear 80ms,transform 300ms var(--ds-ease); }
+body[data-nav="rail"] .john-dock-copy { position:absolute;left:58px;opacity:0;transform:translateX(-8px);pointer-events:none;transition-delay:0s; }
+:root[data-theme="light"] body:not([data-nav="bar"]) .preferences :is(#theme-toggle,#lang-toggle) { color:#fff;opacity:1;font-weight:600;background:rgb(255 255 255 / .08); }
+:root:not([data-theme="light"]) body:not([data-nav="bar"]) .john-dock small { color:#f0e9f6;opacity:1; }
+@media(prefers-reduced-motion:reduce) {
+  body:not([data-nav="bar"]) #sidebar :is(.nav-item,.nav-label,.brand-identity,.john-dock-copy) { transition:none!important; }
+}
+/* Vega: dark glass, so its two lines of text never sit on the brightest part of the image. */
+:root body:not([data-nav="bar"]) .john-dock {
+  background: rgb(14 6 30 / 0.38);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+:root body:not([data-nav="bar"]) .john-dock:hover {
+  background: rgb(14 6 30 / 0.5);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), 0 10px 22px -12px rgb(10 4 24 / 0.8);
+}
+#stage {
+  box-shadow: -1px 0 0 rgb(8 3 20 / 0.34), -12px 0 30px -12px rgb(8 3 20 / 0.5);
+}
+body[data-nav="bar"] #stage,
+html[data-launch] body.launch-stage #stage {
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-nav="bar"]) { transition: none; }
+}

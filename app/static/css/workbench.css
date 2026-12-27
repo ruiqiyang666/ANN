@@ -1,0 +1,342 @@
+/* Training workbench (js/pages/workbench.js) and the pieces the plant-history data centre shares
+   with it (site-data.html: .wb, .wb-page, .wb-card, .wb-hero, .wb-kpi, .wb-table, .wb-scroll,
+   .wb-chips, .wb-legend, .wb-sub, .wb-tip, .wb-empty, .wb-seg).
+
+   The workbench is one surface: a list of every model that is always there, and beside it a stage
+   that holds the field of all models or the record of the one that is open. No prose on the page - a term that needs explaining is
+   underlined with dots and explains itself on hover or focus (.wb-term).
+   Colour: surfaces and ink are ds-system roles; hue is spent on data only (--ds-series-1) and on
+   state (success / warning containers, always with a shape and a label).
+   Everything below "the workbench" is scoped to html[data-page="experiments"]. */
+html[data-page="experiments"], html[data-page="experiments"] body { height: 100%; margin: 0; background: var(--ds-surface); color: var(--ds-on-surface); }
+.wb { display: grid; grid-template-rows: 64px minmax(0, 1fr); height: 100vh; min-width: 0; font: var(--ds-type-body); }
+.wb-page { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; max-width: 1480px; margin: 0 auto; }
+.wb p, .wb h2, .wb h3, .wb figure { margin: 0; }
+
+/* ---- card ---- */
+.wb-card { grid-column: span 12; display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px 24px; border: 0; border-radius: var(--ds-shape-xl); background: var(--ds-card); box-shadow: var(--ds-card-shadow); }
+.wb-card > header { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; min-height: 34px; }
+.wb-card h3 { color: var(--ds-on-surface); font: var(--ds-type-title); }
+.wb-sub { color: var(--ds-on-surface-muted); font: var(--ds-type-body-sm); }
+
+/* A word that explains itself: dotted underline, the explanation is the system tooltip. */
+.wb-term { border-bottom: 1px dotted var(--ds-outline); cursor: help; outline-offset: 3px; }
+.wb-term:focus-visible { outline: 2px solid var(--ds-focus); border-radius: 2px; }
+
+/* ---- figures: one tile per key number ---- */
+.wb-kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.wb-kpi { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; padding: 16px 20px 18px; border: 0; border-radius: var(--ds-shape-lg); background: var(--ds-card); box-shadow: var(--ds-card-shadow); }
+.wb-kpi > span { color: var(--ds-on-surface-variant); font: var(--ds-type-label); }
+.wb-kpi strong { font: var(--ds-type-figure-lg); letter-spacing: -0.02em; white-space: nowrap; font-synthesis: none; }
+.wb-kpi strong small { margin-left: 5px; color: var(--ds-on-surface-muted); font: 400 14px/1 var(--ds-font-body); letter-spacing: 0; }
+.wb-kpi em { color: var(--ds-on-surface-muted); font: var(--ds-type-body-sm); font-style: normal; overflow-wrap: anywhere; }
+/* The plant-history page keeps its four figures as a band. The first tile is the page's one
+   feature tile: white figures on the brand backdrop (ds-system.css, --ds-brand-tile), which
+   drifts very slowly behind them. */
+.wb-card.wb-hero { flex-direction: row; align-items: stretch; gap: 16px; padding: 0; background: transparent; box-shadow: none; }
+.wb-hero .wb-kpis { flex: 1; }
+.wb-hero .wb-kpi:first-child { color: #ffffff; background: var(--ds-brand-tile); background-size: 135% 135%; box-shadow: var(--ds-brand-tile-shadow); animation: wb-backdrop-drift 36s ease-in-out infinite alternate; }
+.wb-hero .wb-kpi:first-child :is(span, em, strong small) { color: inherit; opacity: 0.92; }
+@keyframes wb-backdrop-drift { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
+@media (prefers-reduced-motion: reduce) { .wb-hero .wb-kpi:first-child { animation: none; } }
+
+/* ---- shared marks ---- */
+.wb-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--ds-on-surface-variant); font: var(--ds-type-body-sm); font-size: 12px; }
+.wb-legend > span { display: inline-flex; align-items: center; white-space: nowrap; }
+.wb-legend svg { width: 14px; height: 14px; margin-right: 6px; color: var(--ds-on-surface); }
+.wb-legend span > i:not(.wb-ev, .wb-key) { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; }
+.wb-hits { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: middle; }
+.wb-hits i { box-sizing: border-box; width: 11px; height: 11px; border: 1.5px solid var(--ds-outline); border-radius: 50%; }
+.wb-hits i.on { border-color: var(--ds-on-surface); background: var(--ds-on-surface); }
+.wb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wb-chips span { padding: 3px 12px; border-radius: var(--ds-shape-full); background: var(--ds-surface-container-high); color: var(--ds-on-surface-variant); font: var(--ds-type-label-sm); font-weight: 400; line-height: 1.6; white-space: nowrap; }
+.wb-chips span b { color: var(--ds-on-surface); font-weight: 600; }
+.wb-tip { position: fixed; z-index: 50; max-width: 300px; padding: 8px 12px; border: 0; border-radius: var(--ds-shape-sm); background: var(--ds-inverse-surface); box-shadow: var(--ds-elev-2); color: var(--ds-inverse-on-surface); font: 400 12px/1.6 var(--ds-font-body); white-space: pre-line; pointer-events: none; }
+.wb :is(button, [tabindex], select):focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.wb-none { margin: 0; padding: 24px 0; color: var(--ds-on-surface-muted); font: var(--ds-type-body); text-align: center; }
+.wb-seg { display: inline-flex; gap: 2px; max-width: 100%; padding: 3px; border-radius: var(--ds-shape-full); background: var(--ds-surface-container-high); overflow-x: auto; scrollbar-width: none; }
+.wb-seg button { display: inline-flex; align-items: baseline; gap: 6px; flex: none; min-height: 28px; padding: 0 14px; border: 0; border-radius: var(--ds-shape-full); background: transparent; color: var(--ds-on-surface-variant); font: var(--ds-type-label-sm); line-height: 28px; white-space: nowrap; cursor: pointer; transition: color var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-2) var(--ds-ease); }
+.wb-seg button:hover { color: var(--ds-on-surface); }
+.wb-seg[data-ds-sliding] button { position: relative; z-index: 1; }
+.wb-seg button.is-active { background: var(--ds-thumb); box-shadow: var(--ds-elev-1); color: var(--ds-on-surface); font-weight: 600; }
+.wb-seg button small { color: inherit; font-size: 12px; font-weight: 400; }
+
+/* ---- tables ---- */
+.wb-scroll { overflow-x: auto; }
+.wb-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.wb-table th, .wb-table td { padding: 9px 8px; border-top: 1px solid var(--ds-outline-variant); text-align: right; white-space: nowrap; }
+.wb-table thead th { border-top: 0; padding-top: 0; color: var(--ds-on-surface-muted); font-weight: 500; font-size: 12px; vertical-align: bottom; }
+.wb-table :is(th, td):first-child { padding-left: 10px; text-align: left; }
+.wb-table :is(th, td):last-child { padding-right: 10px; }
+.wb-table :is(td, th).text { text-align: left; }
+.wb-table tr.is-off td { color: var(--ds-on-surface-muted); }
+.wb-table tr.is-total td { border-top-color: var(--ds-outline); font-weight: 600; }
+.wb-table tr[tabindex] { cursor: pointer; }
+.wb-table tr[tabindex]:hover td { background: color-mix(in srgb, var(--ds-on-surface) 6%, transparent); }
+.wb-table td.group { vertical-align: top; font-weight: 600; }
+.wb-table td small { color: var(--ds-on-surface-muted); font-size: 12px; }
+.wb-table tr.is-base td { background: var(--ds-surface-container-low); color: var(--ds-on-surface-variant); }
+.wb-ap { display: inline-grid; grid-template-columns: 56px 40px; align-items: center; gap: 8px; }
+.wb-ap i { display: block; height: 6px; border-radius: 3px; background: var(--ds-surface-container-highest); overflow: hidden; }
+.wb-ap i::before { content: ""; display: block; width: var(--v, 0%); height: 100%; border-radius: 3px; background: var(--ds-series-1); }
+.wb-caught { display: inline-flex; align-items: center; gap: 10px; }
+.wb-caught b, .wb-low { font-weight: 600; white-space: nowrap; }
+
+/* ---- states ---- */
+.wb-empty { display: grid; gap: 14px; justify-items: start; max-width: 60ch; margin: 14vh auto; padding: 32px; border-radius: var(--ds-shape-xl); background: var(--ds-card); box-shadow: var(--ds-card-shadow); }
+.wb-empty h2 { font: var(--ds-type-headline-sm); font-synthesis: none; }
+.wb-empty a { color: var(--ds-link); font-size: 13px; }
+.wb-skeleton { min-height: 300px; box-shadow: none; }
+
+@media (max-width: 1180px) {
+  .wb-card.wb-hero { flex-direction: column; }
+}
+@media (max-width: 800px) {
+  .wb { grid-template-rows: 112px minmax(0, 1fr); }
+  .wb-page { gap: 12px; }
+  .wb-card { padding: 16px; border-radius: var(--ds-shape-lg); }
+  .wb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .wb-kpi { padding: 14px 16px; border-radius: var(--ds-shape-md); }
+  .wb-seg button { min-height: 40px; line-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-seg button { transition: none; }
+}
+
+/* ================================================================================================
+   The workbench
+   ================================================================================================ */
+html[data-page="experiments"] .wb {
+  --wb-hue: var(--ds-series-1);
+  --wb-line: color-mix(in srgb, var(--ds-on-surface) 11%, transparent);
+  --wb-panel: color-mix(in srgb, var(--ds-on-surface) 2.5%, var(--ds-card));
+  --wb-lift: var(--wb-edge), -20px 0 44px -28px rgb(0 0 0 / 0.7);
+  --wb-edge: inset 0 0 0 1px var(--wb-line), inset 0 1px 0 color-mix(in srgb, var(--ds-on-surface) 6%, transparent);
+  --wb-glow: color-mix(in srgb, var(--ds-series-1) 60%, transparent);
+  --wb-bed: color-mix(in srgb, var(--ds-on-surface) 5%, transparent);
+  --wb-tint: 0.24;
+  position: relative; isolation: isolate;
+}
+:root[data-theme="light"][data-page="experiments"] .wb { --wb-line: var(--ds-outline-variant); --wb-edge: var(--ds-card-shadow); --wb-panel: var(--ds-card); --wb-lift: var(--ds-card-shadow), -16px 0 36px -26px rgb(38 28 92 / 0.4); --wb-glow: transparent; --wb-bed: var(--ds-inset); --wb-lane: var(--ds-surface-container); --wb-tint: 0.22; }
+/* The room: one soft light from the top left, nothing else. */
+html[data-page="experiments"] .wb::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 56% 44% at 14% -8%, color-mix(in srgb, var(--ds-series-1) 17%, transparent), transparent 70%), radial-gradient(ellipse 40% 30% at 96% -6%, color-mix(in srgb, var(--ds-secondary) 7%, transparent), transparent 70%); }
+/* Light: the page already carries the sheet's own light (ds-system.css). */
+:root[data-theme="light"][data-page="experiments"] .wb::before { background: none; }
+
+html[data-page="experiments"] .studio-content.wb-sheet { position: relative; overflow: hidden; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; container: wb / inline-size; }
+.wb-atlas { display: grid; grid-template-columns: 316px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; box-sizing: border-box; height: 100%; min-height: 0; padding: 4px 28px 24px; }
+.wb-main { grid-area: 1 / 2; display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; margin: -2px -8px -18px; padding: 2px 8px 18px; overflow: hidden auto; container: wbmain / inline-size; }
+.wb-main > * { flex: none; }
+.wb-main > .wb-field { flex: 1 0 auto; }
+.has-model > .wb-main { display: none; }
+
+/* ---- surfaces ---- */
+html[data-page="experiments"] .wb-card { gap: 14px; padding: 18px 22px 20px; border-radius: var(--ds-shape-lg); box-shadow: var(--wb-edge); }
+html[data-page="experiments"] :is(.wb-card, .wb-sec) > header { min-height: 28px; }
+html[data-page="experiments"] :is(.wb-card, .wb-sec) h3 { display: flex; align-items: baseline; color: var(--ds-on-surface); font: 600 13px/1.4 var(--ds-font-body); letter-spacing: 0.04em; }
+html[data-page="experiments"] .wb-card h3 small { margin-left: 10px; color: var(--ds-on-surface-muted); font: 400 13px/1.4 var(--ds-font-body); letter-spacing: 0; }
+/* A model's short tag: its generation, or its kind of network. */
+.wb-gen { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 38px; height: 20px; padding: 0 7px; border-radius: 6px; background: color-mix(in srgb, var(--wb-hue) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wb-hue) 28%, transparent); color: var(--ds-on-surface); font: 600 12px/1 var(--ds-font-body); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---- the list: every model, always beside the rest ---- */
+.wb-rail { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--ds-shape-lg); background: var(--ds-card); box-shadow: var(--wb-edge); }
+.wb-rail-head { flex: none; display: grid; gap: 8px; padding: 12px 12px 6px; box-shadow: 0 1px 0 var(--wb-line); }
+.wb-rail .wb-seg { display: flex; }
+.wb-rail .wb-seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
+/* The model filters use the exact data-centre thumb, pointer highlight and arrival. */
+#wbFilter.studio-nav { position:relative;isolation:isolate;padding:4px;box-shadow:inset 0 1px 2px rgb(var(--ds-shadow-rgb) / .10); }
+#wbFilter.studio-nav .studio-tab { position:relative;z-index:2;min-height:32px;line-height:32px; }
+#wbFilter.studio-nav .studio-tab.is-active { color:var(--ds-on-accent-fill);background:var(--ds-accent-fill);box-shadow:var(--ds-accent-glow); }
+#wbFilter.studio-nav[data-studio-live] .studio-tab.is-active { background:transparent;box-shadow:none; }
+@media(max-width:700px) { #wbFilter.studio-nav .studio-tab { min-height:40px;line-height:40px; } }
+.wb-rail-cols { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 10px 0 8px; color: var(--ds-on-surface-muted); font: 500 12px/1.3 var(--ds-font-body); }
+.wb-rail-cols small { margin-left: 8px; font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.wb-sort { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+.wb-sort:hover { color: var(--ds-on-surface); }
+.wb-sort i { width: 0; height: 0; border-inline: 4px solid transparent; border-top: 5px solid currentColor; opacity: 0.35; }
+.wb-sort:is([data-dir="1"], [data-dir="-1"]) { color: var(--ds-on-surface); font-weight: 600; }
+.wb-sort:is([data-dir="1"], [data-dir="-1"]) i { opacity: 1; }
+.wb-sort[data-dir="-1"] i { transform: rotate(180deg); }
+.wb-list { flex: 1; display: flex; flex-direction: column; gap: 1px; min-height: 0; padding: 6px 6px 10px; overflow: hidden auto; }
+.wb-row { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 32px; margin: 0; padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ds-on-surface); font: 400 13px/1.2 var(--ds-font-body); text-align: left; cursor: pointer; transition: background-color var(--ds-dur-1) var(--ds-ease); }
+.wb-row .wb-gen { min-width: 36px; }
+.wb-row b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.wb-row i { color: var(--ds-on-surface-variant); font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A figure a model does not have is a quiet dash, not a hole. */
+.wb-row i:empty::after { content: "–"; color: var(--ds-outline); opacity: 0.55; }
+.wb-row:is(button:hover, .is-hot) { background: color-mix(in srgb, var(--ds-series-1) 10%, transparent); }
+.wb-row.is-sel { background: color-mix(in srgb, var(--ds-series-1) 18%, transparent); box-shadow: inset 2px 0 0 var(--ds-series-1); }
+.wb-row.is-sel b { font-weight: 600; }
+.wb-row.is-sel i { color: var(--ds-on-surface); }
+.wb-row.is-base { color: var(--ds-on-surface-variant); cursor: default; }
+.wb-row.is-base .wb-gen { background: transparent; box-shadow: inset 0 0 0 1px var(--ds-outline); color: var(--ds-on-surface-variant); }
+
+/* ---- the field ---- */
+.wb-field { position: relative; overflow: hidden; background-image: radial-gradient(90% 130% at 0 0, color-mix(in srgb, var(--ds-series-1) 9%, transparent), transparent 62%); }
+:root[data-theme="light"] .wb-field { background-image: radial-gradient(90% 130% at 0 0, color-mix(in srgb, var(--ds-series-1) 4%, transparent), transparent 62%); }
+.wb-field::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ds-series-1) 70%, transparent) 16%, color-mix(in srgb, var(--ds-secondary) 45%, transparent) 58%, transparent); pointer-events: none; }
+.wb-lanes { position: relative; min-width: 0; }
+.wb-lanes svg { display: block; overflow: visible; }
+.wb-lanes .lane-bed { fill: var(--wb-lane, var(--wb-bed)); }
+.wb-lanes .glow-a { stop-color: var(--ds-series-1); stop-opacity: var(--wb-tint); }
+.wb-lanes .glow-b { stop-color: var(--ds-series-1); stop-opacity: 0; }
+.wb-lanes .lane-glow { pointer-events: none; }
+.wb-lanes .lane-goal { fill: var(--ds-series-1); filter: drop-shadow(0 0 6px var(--wb-glow)); }
+.wb-lanes .lane-track { stroke: color-mix(in srgb, var(--ds-on-surface) 22%, transparent); stroke-width: 1; }
+.wb-lanes .lane-grid { stroke: color-mix(in srgb, var(--ds-on-surface) 7%, transparent); stroke-width: 1; }
+.wb-lanes .lane-tick { stroke: color-mix(in srgb, var(--ds-on-surface) 30%, transparent); stroke-width: 1; }
+.wb-lanes .lane-ref { stroke: var(--ds-on-surface); stroke-width: 1.3; stroke-dasharray: 4 4; }
+.wb-lanes text { fill: var(--ds-on-surface-muted); font: 400 12px var(--ds-font-body); font-variant-numeric: tabular-nums; }
+.wb-lanes text.lane-name { fill: var(--ds-on-surface); font-weight: 600; cursor: help; outline: none; }
+.wb-lanes text.lane-name:focus-visible { text-decoration: underline; }
+.wb-lanes text.lane-num { pointer-events: none; }
+.wb-lanes text.lane-num.is-ref { fill: var(--ds-on-surface); font-weight: 600; }
+.wb-lanes text.tag { fill: var(--ds-on-surface); font-weight: 600; paint-order: stroke; stroke: var(--ds-card); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+/* A point: 8px, ringed with the surface so neighbours stay apart. A diamond is a reference, a chevron sits beyond the axis. */
+.wb-pt { cursor: pointer; transition: opacity var(--ds-dur-2) var(--ds-ease); }
+.wb-pt .hit { fill: transparent; }
+.wb-pt .dot { fill: var(--ds-series-1); stroke: var(--ds-card); stroke-width: 1.5; paint-order: stroke; transition: transform var(--ds-dur-2) var(--ds-ease-out); transform-box: fill-box; transform-origin: center; }
+.wb-pt.is-ref .dot { fill: var(--ds-card); stroke: var(--ds-on-surface-variant); stroke-width: 1.5; paint-order: normal; }
+.wb-pt.is-off .dot { fill: none; stroke: var(--ds-series-1); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; paint-order: normal; }
+.wb-pt .halo { fill: none; stroke: var(--ds-series-1); stroke-width: 1.5; opacity: 0; transform: scale(0.5); transform-box: fill-box; transform-origin: center; transition: opacity var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-3) var(--ds-ease-out); }
+.wb-lanes.has-focus .wb-pt:not(.is-hot, .is-sel) { opacity: 0.3; }
+.wb-pt:is(.is-hot, .is-sel) .dot { transform: scale(1.3); }
+.wb-pt.is-hot:not(.is-ref, .is-off) .dot { fill: var(--ds-on-surface); }
+.wb-pt.is-hot:is(.is-ref, .is-off) .dot { stroke: var(--ds-on-surface); }
+.wb-pt.is-sel .halo { opacity: 0.9; transform: none; }
+.wb-pt.is-sel .dot { filter: drop-shadow(0 0 5px var(--wb-glow)); }
+.wb-lanes .link { fill: none; stroke-linecap: round; stroke-dasharray: 1; pointer-events: none; animation: wb-draw 420ms var(--ds-ease-out) both; }
+.wb-lanes .link.is-sel { stroke: var(--ds-series-1); stroke-width: 2.25; filter: drop-shadow(0 0 6px var(--wb-glow)); }
+.wb-lanes .link.is-hot { stroke: var(--ds-on-surface); stroke-width: 1.25; opacity: 0.75; animation-duration: 260ms; }
+@keyframes wb-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.is-enter .wb-pt { animation: wb-pop 380ms var(--ds-ease-out) var(--d, 0ms) both; }
+@keyframes wb-pop { from { opacity: 0; } }
+.wb-legend .wb-key { display: inline-block; flex: none; box-sizing: border-box; margin-right: 7px; }
+.wb-key.is-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ds-series-1); }
+.wb-key.is-ref { width: 8px; height: 8px; margin-inline: 2px 9px; border: 1.5px solid var(--ds-on-surface-variant); transform: rotate(45deg); }
+.wb-key.is-line { width: 0; height: 14px; margin-inline: 3px 9px; border-left: 1.5px dashed var(--ds-on-surface); }
+.wb-legend .wb-term { border-bottom: 0; }
+.wb-legend .wb-term:hover { color: var(--ds-on-surface); }
+
+/* The headline figures over the field: the lowest on record. Each opens its model. */
+.wb-recs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); min-width: 0; margin-inline: -10px; }
+.wb-rec { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; gap: 1px 10px; min-width: 0; box-sizing: border-box; margin: 0; padding: 6px 14px 8px 16px; border: 0; border-left: 1px solid var(--wb-line); border-radius: 0; background: transparent; color: var(--ds-on-surface); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--ds-dur-2) var(--ds-ease); }
+.wb-rec:first-child { border-left-color: transparent; }
+.wb-rec::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 2px; border-radius: 1px; background: var(--ds-series-1); opacity: 0; transform: scaleY(0.4); transition: opacity var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-3) var(--ds-ease-out); }
+.wb-rec:is(:hover, .is-hot, .is-sel) { background: color-mix(in srgb, var(--ds-series-1) 8%, transparent); }
+.wb-rec:is(:hover, .is-hot, .is-sel)::before { opacity: 1; transform: none; }
+.wb-rec > span { color: var(--ds-on-surface-variant); font: var(--ds-type-label); }
+.wb-rec strong { grid-column: 1 / -1; font: 300 34px/1.12 var(--ds-font-display); letter-spacing: -0.02em; white-space: nowrap; font-synthesis: none; }
+.wb-rec strong small, .wb-out strong small { margin-left: 5px; color: var(--ds-on-surface-muted); font: 400 14px/1 var(--ds-font-body); letter-spacing: 0; }
+.wb-rec strong i, .wb-out strong i { margin: 0 0.16em; color: var(--ds-on-surface-muted); font-style: normal; }
+.wb-rec em { grid-column: 1 / -1; overflow: hidden; color: var(--ds-on-surface-muted); font: var(--ds-type-body-sm); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+/* Against the baseline: lower is better for every figure that carries one, so a drop is green. */
+.wb-delta[data-better="true"] { background: var(--ds-success-container); color: var(--ds-on-success-container); }
+.wb-delta { justify-self: end; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--ds-on-surface) 8%, transparent); color: var(--ds-on-surface); font: 600 12px/1.2 var(--ds-font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.is-enter .wb-rec { animation: ds-shared-y-in var(--ds-dur-4) var(--ds-ease-out) var(--d, 0ms) both; }
+
+/* ---- the record of one model ---- */
+.wb-inspect { grid-area: 1 / 2; position: relative; display: flex; flex-direction: column; gap: 22px; min-width: 0; min-height: 0; box-sizing: border-box; margin: 0; padding: 0 22px 26px; overflow: hidden auto; border-radius: var(--ds-shape-lg); background: var(--wb-panel); box-shadow: var(--wb-lift); container: wbins / inline-size; }
+.wb-inspect[hidden] { display: none; }
+.wb .wb-inspect:focus { outline: none; }
+.wb-inspect > * { flex: none; animation: wb-slide var(--ds-dur-4) var(--ds-ease-out) both; }
+.wb-inspect > :nth-child(2) { animation-delay: 50ms; }
+.wb-inspect > :nth-child(n + 3) { animation-delay: 100ms; }
+@keyframes wb-slide { from { opacity: 0; transform: translateY(10px); } }
+.wb-ins-head { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; margin: 0 -22px; padding: 16px 14px 14px 22px; background: linear-gradient(var(--wb-panel) 82%, transparent); }
+.wb-ins-head::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--ds-series-1) 75%, transparent), color-mix(in srgb, var(--ds-secondary) 40%, transparent) 55%, transparent); }
+.wb-ins-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wb-ins-id .wb-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-ins-head h2 { grid-column: 1 / -1; color: var(--ds-on-surface); font: var(--ds-type-headline); font-synthesis: none; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.wb-ins-tools { display: flex; align-items: center; gap: 2px; }
+.wb-ins-tools .wb-sub { margin-right: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wb-icon { display: inline-grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ds-on-surface-variant); cursor: pointer; transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease); }
+.wb-icon:hover { background: color-mix(in srgb, var(--ds-on-surface) 9%, transparent); color: var(--ds-on-surface); }
+.wb-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.wb-icon.is-prev svg { transform: rotate(180deg); }
+/* Figures: the three of remaining life in one row, the two of the warning in the next; fewer share the row they have. */
+.wb-outs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.wb-out { grid-column: span 2; }
+.wb-outs[data-n="5"] > :nth-child(n + 4), .wb-outs[data-n="2"] > * { grid-column: span 3; }
+.wb-outs[data-n="1"] > * { grid-column: 1 / -1; }
+/* On the wide stage every figure of the model stands in one row. */
+@container wbins (min-width: 700px) { .wb-outs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .wb-outs[data-n] > .wb-out:nth-child(n) { grid-column: auto; } }
+@container wbins (max-width: 399px) { .wb-outs > .wb-out:nth-child(n) { grid-column: span 3; } .wb-outs > .wb-out:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.wb-out { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 14px; border-radius: var(--ds-shape-md); background: var(--wb-bed); box-shadow: inset 0 0 0 1px var(--wb-line); animation: ds-shared-y-in var(--ds-dur-4) var(--ds-ease-out) var(--d, 0ms) both; }
+.wb-out > span { color: var(--ds-on-surface-variant); font: var(--ds-type-label); }
+.wb-out strong { font: var(--ds-type-figure-lg); letter-spacing: -0.02em; white-space: nowrap; font-synthesis: none; }
+.wb-out em { color: var(--ds-on-surface-muted); font: var(--ds-type-body-sm); font-style: normal; overflow-wrap: anywhere; text-wrap: pretty; }
+.wb-out em b { display: block; color: var(--ds-on-surface); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Where the figure falls among every model that has it, on the axis the field uses. */
+.wb-strip { position: relative; height: 18px; margin: 2px 2px 0; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--ds-series-1) calc(var(--wb-tint) * 100%), transparent), transparent 55%); }
+.wb-strip[data-better="high"] { background: linear-gradient(270deg, color-mix(in srgb, var(--ds-series-1) calc(var(--wb-tint) * 100%), transparent), transparent 55%); }
+.wb-strip[data-better="target"] { background: none; }
+.wb-strip::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: color-mix(in srgb, var(--ds-on-surface) 22%, transparent); }
+.wb-strip i { position: absolute; top: 4px; bottom: 4px; width: 1.5px; margin-left: -0.75px; border-radius: 1px; background: color-mix(in srgb, var(--ds-on-surface) 34%, transparent); }
+.wb-strip i.ref { top: 0; bottom: 0; width: 0; margin-left: -0.75px; border-left: 1.5px dashed var(--ds-on-surface); background: none; }
+.wb-strip i.me { top: -1px; bottom: -1px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ds-series-1); box-shadow: 0 0 0 2px var(--wb-panel), 0 0 10px var(--wb-glow); }
+.wb-sec { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 18px; border-top: 1px solid var(--wb-line); }
+.wb-sec > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.wb-seg.is-wrap { flex-wrap: wrap; overflow: visible; border-radius: 16px; }
+.wb-chart { width: 100%; height: 230px; }
+.wb-chart.tall { height: 340px; }
+/* Outcome at each end of life: date, cycle, then on time (minutes ahead) / late / missed. */
+.wb-ends { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.wb-end { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; min-width: 0; box-sizing: border-box; min-height: 52px; margin: 0; padding: 6px 12px 6px 14px; border: 1px solid var(--ds-outline-variant); border-radius: var(--ds-shape-md); background: transparent; color: var(--ds-on-surface); font: 400 13px/1.3 var(--ds-font-body); text-align: left; }
+.wb-end b { font-weight: 600; }
+.wb-end small { grid-column: 1; grid-row: 2; color: var(--ds-on-surface-muted); font-size: 12px; }
+.wb-end .wb-ev { grid-column: 2; grid-row: 1 / 3; }
+button.wb-end { cursor: pointer; transition: background-color var(--ds-dur-2) var(--ds-ease), border-color var(--ds-dur-2) var(--ds-ease); }
+button.wb-end:hover { border-color: var(--ds-outline); }
+button.wb-end.is-active { border-color: transparent; background: var(--ds-secondary-container); box-shadow: 0 0 0 1.5px var(--ds-series-1), 0 0 14px var(--wb-glow); color: var(--ds-on-secondary-container); }
+button.wb-end.is-active small { color: inherit; opacity: 0.86; }
+.wb-ev { display: inline-flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; min-width: 50px; height: 28px; padding: 0 9px; border-radius: var(--ds-shape-full); color: var(--ds-on-surface-muted); font-size: 12px; font-style: normal; }
+.wb-ev > i { box-sizing: border-box; flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.wb-ev b { font-weight: 600; }
+.wb-ev.met { background: var(--ds-success-container); color: var(--ds-on-success-container); }
+.wb-ev.met > i { background: currentColor; }
+.wb-ev.late { box-shadow: inset 0 0 0 1.5px var(--ds-warning); color: var(--ds-warning); }
+.wb-ev.late > i { border: 2px solid currentColor; }
+.wb-ev.missed > i { width: 12px; height: 2px; border-radius: 1px; background: currentColor; }
+.wb-ev.is-in { background: var(--ds-surface-container-high); box-shadow: none; color: var(--ds-on-surface-muted); }
+.wb-legend .wb-ev { min-width: 0; width: 24px; height: 18px; margin-right: 7px; padding: 0; }
+
+.wb-main.is-enter > * { animation: ds-shared-y-in var(--ds-dur-4) var(--ds-ease-out) both; }
+
+/* A narrow sheet: one column - the list in a window of its own height, then the field - and the record covers both. */
+@container wb (max-width: 999px) {
+  .wb-atlas { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; overflow: hidden auto; }
+  .wb-rail { grid-area: 1 / 1; max-height: min(46vh, 430px); }
+  .wb-main { grid-area: 2 / 1; margin: 0; padding: 0; overflow: visible; }
+  .has-model > .wb-main { display: flex; }
+  .has-model > :is(.wb-main, .wb-rail) { visibility: hidden; }
+  .wb-inspect { grid-area: auto; position: absolute; inset: 0; z-index: 4; margin: 0 12px 12px; }
+}
+@media (max-width: 800px) {
+  html[data-page="experiments"] .wb { grid-template-rows: 56px minmax(0, 1fr); }
+  html[data-page="experiments"] .studio-header { height: 56px; grid-template-rows: 44px; }
+  .wb-atlas { gap: 12px; padding: 2px 12px 20px; }
+  html[data-page="experiments"] .wb-card { padding: 16px; }
+  .wb-field::before { left: 16px; right: 16px; }
+  .wb-inspect { margin: 0 8px 8px; padding: 0 16px 20px; gap: 18px; }
+  .wb-ins-head { margin: 0 -16px; padding: 14px 8px 12px 16px; }
+  .wb-ins-head::before { left: 16px; right: 16px; }
+  .wb-ins-head h2 { font: var(--ds-type-headline-sm); }
+  .wb-icon { width: 44px; height: 44px; }
+  .wb-recs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wb-rec:nth-child(odd) { border-left-color: transparent; }
+  .wb-rec strong { font: var(--ds-type-figure-md); }
+  .wb-rec em { white-space: normal; overflow-wrap: anywhere; }
+  .wb-outs { gap: 8px; }
+  .wb-out { padding: 12px 14px; }
+  .wb-chart.tall { height: 300px; }
+  .wb-row { min-height: 44px; }
+  .wb-sort { min-height: 44px; }
+  .wb-ev { min-width: 44px; }
+}
+/* Stillness on request: everything above that moves, in one place, last. */
+@media (prefers-reduced-motion: reduce) {
+  .wb-main.is-enter > *, .is-enter .wb-pt, .is-enter .wb-rec, .wb-inspect > *, .wb-out, .wb-lanes .link { animation: none; }
+  .wb-pt, .wb-pt .dot, .wb-pt .halo, .wb-rec, .wb-rec::before, .wb-icon, .wb-row, button.wb-end { transition: none; }
+}

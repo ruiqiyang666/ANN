@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="zh-CN" data-page="portal" data-theme="light">
+  <head>
+    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/availability.js?v=20261115-ds2"></script>
+    <script defer src="/static/js/shared/i18n.js"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>DePuy Synthes · Equipment care</title>
+    <link rel="icon" type="image/svg+xml" href="/static/img/depuy-synthes-lockup.svg" />
+    <link rel="stylesheet" href="/static/css/tokens.css" />
+    <link rel="stylesheet" href="/static/css/theme.css?v=20261103-priority3" />
+    <link rel="stylesheet" href="/static/css/portal.css?v=20261127-launch-rail" />
+    <link rel="stylesheet" href="/static/css/studio-header.css?v=20261127-nav" />
+    <script defer src="/static/js/shared/ds-motion.js?v=20261127-interaction"></script>
+    <script defer src="/static/js/shared/pressure_time.js?v=20261209-energized"></script>
+    <script defer src="/static/js/components/portal_warning.js?v=20261209-energized"></script>
+    <script defer src="/static/js/shared/live_session.js?v=20261121-model-link1"></script>
+    <script defer src="/static/js/shared/field_session.js?v=20261128-fast"></script>
+    <script defer src="/static/js/components/equipment_state.js?v=20261125-workspace"></script>
+    <script defer src="/static/js/components/equipment_overview.js?v=20261209-energized"></script>
+    <script defer src="/static/js/components/site_startup.js?v=20261203-glass"></script>
+    <script defer src="/static/js/components/role-home.js?v=20261209-energized"></script>
+    <script defer src="/static/js/pages/portal.js?v=20261201-home"></script>
+    <link rel="preload" as="image" href="/static/img/ds-launch-clouds-stream.jpg?v=20261128-cloud-motion" />
+    <link rel="preload" as="image" href="/static/img/ds-launch-petals-stream.jpg?v=20261127-soft" />
+    <link rel="stylesheet" href="/static/css/model-launch.css?v=20261203-glass" />
+    <link rel="stylesheet" href="/static/css/equipment-overview.css?v=20261127-b" />
+    <link rel="stylesheet" href="/static/css/maintenance.css?v=20261126-plc" />
+    <link rel="stylesheet" href="/static/css/john.css?v=20261119-m3" />
+    <script defer src="/static/js/components/briefing.js?v=20261107-brief1"></script>
+    <script defer src="/static/js/components/maintenance.js?v=20261126-plc"></script>
+    <script defer src="/static/js/components/john.js?v=20261127-orbit"></script>
+    <link rel="stylesheet" href="/static/css/depuy-synthes.css?v=20261127-interaction" />
+      <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
+    <link rel="stylesheet" href="/static/css/role-home.css?v=20261201-home" />
+</head>
+  <body>
+    <aside id="sidebar">
+      <div class="portal-brand">
+        <div class="brand-identity">
+          <span class="ds-wordmark" role="img" aria-label="DePuy Synthes"></span>
+        </div>
+        <button id="nav-collapse" class="ds-btn ds-btn--icon" aria-label="收起导航" title="收起导航">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16M19.500 9.500 17 12l2.500 2.500" /></svg>
+        </button>
+      </div>
+      <nav class="ds-nav" id="mainNav" data-ds-slide data-ds-nav="main" aria-label="主导航">
+        <button class="nav-item ds-nav__item active" data-view="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg
+          ><span class="nav-label" data-zh="平台总览" data-en="Overview">平台总览</span
+          ><span class="nav-short" data-zh="总览" data-en="Overview" aria-hidden="true">总览</span>
+        </button>
+        <button class="nav-item ds-nav__item" data-view="realtime" data-src="/workbench/realtime-ann">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-7 5 14 3-7h5" /></svg
+          ><span class="nav-label" data-zh="ANN 实时预测" data-en="Realtime prediction">ANN 实时预测</span
+          ><span class="nav-short" data-zh="实时" data-en="Realtime" aria-hidden="true">实时</span>
+        </button>
+        <button class="nav-item ds-nav__item" data-view="data" data-src="/data/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0" /></svg
+          ><span class="nav-label" data-zh="数据中心" data-en="Data center">数据中心</span
+          ><span class="nav-short" data-zh="数据" data-en="Data" aria-hidden="true">数据</span>
+        </button>
+        <button class="nav-item ds-nav__item" data-view="training" data-src="/workbench/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h17M8 16v-5M13 16V6M18 16v-8" /></svg
+          ><span class="nav-label" data-zh="训练工作台" data-en="Training workbench">训练工作台</span
+          ><span class="nav-short" data-zh="训练" data-en="Training" aria-hidden="true">训练</span>
+        </button>
+        <button class="nav-item ds-nav__item" data-view="chat" data-src="/chat/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg
+          ><span class="nav-label" data-zh="AI 对话" data-en="AI chat">AI 对话</span
+          ><span class="nav-short" data-zh="对话" data-en="Chat" aria-hidden="true">对话</span>
+        </button>
+      </nav>
+      <div class="nav-footer">
+        <button id="johnDock" class="john-dock" aria-haspopup="dialog" data-ds-ripple>
+          <span class="john-portrait"
+            ><img src="/static/img/vega.svg?v=20261127-orbit" alt="" /><span
+              class="john-notification"
+              aria-hidden="true"
+              >!</span
+            ></span
+          ><span class="john-dock-copy"
+            ><strong>Vega</strong
+            ><small data-zh="设备智能助手" data-en="Equipment assistant"
+              >设备智能助手</small
+            ></span
+          >
+        </button>
+        <div class="preferences">
+          <button id="theme-toggle" class="ds-btn ds-btn--icon" aria-label="切换深浅主题"></button
+          ><button id="lang-toggle" class="ds-btn ds-btn--text ds-btn--sm" aria-label="切换语言">EN</button>
+        </div>
+      </div>
+    </aside>
+    <button id="nav-expand" class="ds-btn ds-btn--icon" aria-label="展开导航" title="展开导航">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
+    <main id="stage">
+      <section id="overview" class="equipment-overview">
+        <header class="overview-header">
+          <div class="equipment-title">
+            <h1 data-zh="设备总览" data-en="Equipment overview">设备总览</h1>
+            <div class="equipment-tabs ds-segmented" role="tablist" aria-label="设备工作区" data-ds-slide data-ds-accent>
+              <button
+                id="floorTab"
+                role="tab"
+                aria-selected="true"
+                aria-controls="equipmentFloor"
+                data-equipment-tab="floor"
+                data-zh="设备"
+                data-en="Equipment"
+              >
+                设备</button
+              ><button
+                id="maintenanceTab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="maintenanceView"
+                tabindex="-1"
+                data-equipment-tab="maintenance"
+              >
+                <span data-zh="维护日历" data-en="Maintenance">维护日历</span
+                ><span id="maintenanceCount" hidden></span>
+              </button>
+            </div>
+          </div>
+          <div class="overview-meta">
+            <span id="systemStatus" class="system-status ds-chip ds-chip--status" role="status" hidden>正在连接</span>
+            <button id="equipmentPause" class="ds-btn ds-btn--tonal ds-btn--sm" disabled hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-pause" d="M9 6v12M15 6v12" /><path class="icon-play" d="M8 5.500v13l10.500-6.500z" /></svg
+              ><span id="equipmentPauseLabel">暂停</span>
+            </button>
+          </div>
+        </header>
+        <div id="overviewError" role="status" hidden></div>
+        <div id="equipmentFloor" class="equipment-floor" role="tabpanel" aria-labelledby="floorTab">
+          <div id="roleHome" class="role-home" hidden></div>
+          <div class="equipment-layout">
+            <section
+              id="equipmentDetails"
+              class="equipment-details"
+              tabindex="-1"
+              aria-labelledby="equipmentName"
+            >
+              <header class="equipment-section-head">
+                <div class="equipment-current">
+                  <h2 id="equipmentName">喷涂设备 01</h2>
+                  <span id="equipmentCode">SIM-01</span>
+                </div>
+              </header>
+              <div class="equipment-predictions">
+                <section id="equipmentLifeBlock" class="equipment-life ds-hero">
+                  <div class="equipment-label-row ds-hero__label">
+                    <h3 data-zh="电极剩余带电寿命" data-en="Remaining energized electrode life">
+                      电极剩余带电寿命
+                    </h3>
+                    <span id="equipmentLifeState">—</span>
+                  </div>
+                  <div class="equipment-reading ds-hero__value">
+                    <strong id="equipmentLife" data-ds-tween>—</strong><span id="equipmentLifeUnit" class="ds-hero__unit">小时</span>
+                  </div>
+                  <p id="equipmentLifeRange" class="ds-hero__note"></p>
+                  <svg id="equipmentLifeSpark" class="ds-hero__spark" aria-hidden="true"></svg>
+                </section>
+                <section id="equipmentEtaBlock" class="equipment-eta ds-hero">
+                  <h3 class="ds-hero__label" data-zh="距罐压异常的剩余带电时间" data-en="Energized time to pressure anomaly">距罐压异常的剩余带电时间</h3>
+                  <div class="equipment-reading ds-hero__value">
+                    <strong id="equipmentEta">—</strong><span id="equipmentEtaUnit" class="ds-hero__unit"></span>
+                  </div>
+                  <p id="equipmentEtaHint" class="ds-hero__note"></p>
+                </section>
+              </div>
+              <div class="equipment-evidence" data-pane="readings">
+                <div class="equipment-evidence-tabs" data-ds-slide data-ds-accent role="tablist" aria-label="设备参数视图">
+                  <button
+                    id="evidenceReadings"
+                    role="tab"
+                    aria-selected="true"
+                    aria-controls="equipmentReadings"
+                    data-evidence-pane="readings"
+                    data-zh="关键读数"
+                    data-en="Readings"
+                  >
+                    关键读数
+                  </button>
+                  <button
+                    id="evidenceTrend"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="equipmentTrend"
+                    tabindex="-1"
+                    data-evidence-pane="trend"
+                    data-zh="采样趋势"
+                    data-en="Trend"
+                  >
+                    采样趋势
+                  </button>
+                </div>
+                <section
+                  id="equipmentTrend"
+                  class="equipment-trend"
+                  aria-labelledby="equipmentTrendTitle"
+                >
+                  <header class="equipment-trend-head">
+                    <div>
+                      <h3 id="equipmentTrendTitle" data-zh="采样趋势" data-en="Sample trend">
+                        采样趋势
+                      </h3>
+                      <span id="equipmentTrendWindow"></span>
+                    </div>
+                    <div class="equipment-trend-switch ds-segmented ds-segmented--sm" role="group" aria-label="趋势参数" data-ds-slide data-ds-accent>
+                      <button
+                        data-trend-key="voltage"
+                        aria-pressed="true"
+                        data-zh="电压"
+                        data-en="Voltage"
+                      >
+                        电压
+                      </button>
+                      <button
+                        data-trend-key="pressure"
+                        aria-pressed="false"
+                        data-zh="罐压"
+                        data-en="Pressure"
+                      >
+                        罐压
+                      </button>
+                    </div>
+                  </header>
+                  <div class="equipment-plot">
+                    <svg
+                      id="equipmentTrendSvg"
+                      role="img"
+                      aria-label="模拟采样趋势"
+                      viewBox="0 0 700 220"
+                      preserveAspectRatio="none"
+                    ></svg>
+                    <p id="equipmentTrendEmpty" hidden></p>
+                  </div>
+                </section>
+                <div id="equipmentReadings" class="equipment-observations">
+                  <button data-equipment-action="voltage" class="equipment-parameter" data-ds-ripple disabled>
+                    <span class="equipment-parameter-label"
+                      ><span data-zh="电压" data-en="Voltage">电压</span
+                      ><svg class="tile-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg></span
+                    >
+                    <span class="equipment-reading"
+                      ><strong id="equipmentVoltage" data-ds-tween>—</strong><span>V</span></span
+                    >
+                  </button>
+                  <button data-equipment-action="pressure" class="equipment-parameter" data-ds-ripple disabled>
+                    <span class="equipment-parameter-label"
+                      ><span data-zh="罐压" data-en="Tank pressure">罐压</span
+                      ><span id="equipmentPressureChannel">—</span
+                      ><svg class="tile-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg></span
+                    >
+                    <span class="equipment-reading"
+                      ><strong id="equipmentPressure" data-ds-tween>—</strong><span>mbar</span></span
+                    >
+                  </button>
+                  <section id="equipmentAnomalyBlock" class="equipment-anomaly">
+                    <div class="equipment-label-row">
+                      <h3 data-zh="当前异常" data-en="Current anomaly">当前异常</h3>
+                      <button id="equipmentAnomalyOpen" class="ds-btn ds-btn--text ds-btn--sm" data-equipment-action="anomaly" hidden>
+                        <span data-zh="查看" data-en="Inspect">查看</span
+                        ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+                      </button>
+                    </div>
+                    <p id="equipmentAnomaly">等待预测</p>
+                    <footer class="equipment-sample">
+                      <span id="equipmentModel">—</span><span id="equipmentSample"></span>
+                    </footer>
+                  </section>
+                </div>
+              </div>
+              <div class="equipment-bottom">
+                <div class="equipment-actions">
+                  <button id="equipmentAsk" class="ds-btn ds-btn--text">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.900 5.100L19 10l-5.100 1.900L12 17l-1.900-5.100L5 10l5.100-1.900z" /><path d="M19 16v4M17 18h4" /></svg
+                    ><span data-zh="问问 Vega" data-en="Ask Vega">问问 Vega</span>
+                  </button>
+                  <button id="equipmentPlan" class="ds-btn ds-btn--tonal">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M8 3v4M16 3v4" /></svg
+                    ><span data-zh="安排维护" data-en="Plan maintenance">安排维护</span>
+                  </button>
+                  <button class="equipment-primary ds-btn ds-btn--filled" data-equipment-action="realtime" disabled>
+                    <span data-zh="实时预测" data-en="Realtime prediction">实时预测</span
+                    ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section class="equipment-map" aria-labelledby="equipmentMapTitle">
+              <header class="equipment-section-head">
+                <h2 id="equipmentMapTitle" data-zh="切换设备" data-en="Equipment">切换设备</h2>
+                <dl class="equipment-summary">
+                  <div>
+                    <dt data-zh="设备总数" data-en="Equipment">设备总数</dt>
+                    <dd id="equipmentCount">4</dd>
+                  </div>
+                  <div>
+                    <dt data-zh="正在运行" data-en="Running">运行设备</dt>
+                    <dd id="runningCount">—</dd>
+                  </div>
+                  <div>
+                    <dt data-zh="当前异常" data-en="Active anomalies">当前异常</dt>
+                    <dd id="anomalyCount">—</dd>
+                  </div>
+                  <div>
+                    <dt data-zh="暂无数据" data-en="No data">暂无数据</dt>
+                    <dd id="missingCount">—</dd>
+                  </div>
+                </dl>
+              </header>
+              <div class="equipment-stations" data-ds-slide data-ds-device data-ds-stage="#equipmentDetails">
+                <button
+                  id="equipmentSelect"
+                  class="equipment-station" data-ds-ripple
+                  data-device="sim-spray-01"
+                  aria-pressed="true"
+                  aria-controls="equipmentDetails"
+                >
+                  <span class="station-heading"
+                    ><strong
+                      ><span data-zh="喷涂设备" data-en="Spray unit">喷涂设备</span> 01</strong
+                    ><span class="station-state" data-station-state="sim-spray-01">—</span></span
+                  >
+                  <span class="station-art" aria-hidden="true"
+                    ><svg
+                      viewBox="110 85 475 230"
+                      fill="none"
+                      stroke-linejoin="round"
+                      stroke-linecap="round"
+                    >
+                      <path class="machine-base" d="M69 267 430 267 573 302 204 302Z" />
+                      <path
+                        class="machine-line"
+                        d="M180 249V271M235 249V283M446 229V271M503 243V285"
+                      />
+                      <path class="machine-face" d="M163 145 218 133 251 146 196 158Z" />
+                      <path
+                        class="machine-body"
+                        d="M163 145V225L182 249H234L251 222V146L196 158Z"
+                      />
+                      <path class="machine-side" d="M196 158V231L212 249H234L251 222V146Z" />
+                      <path class="machine-line" d="M164 177 195 190 249 178M182 249V262H234V249" />
+                      <path class="machine-detail" d="M174 154 187 159V173L174 167Z" />
+                      <path
+                        class="machine-pipe"
+                        d="M211 262V277H307Q323 277 323 261V169Q323 154 339 154H374"
+                      />
+                      <path
+                        class="machine-pipe secondary"
+                        d="M212 139V115Q212 99 228 99H341Q358 99 358 115V133H374"
+                      />
+                      <path class="machine-face" d="M394 206 451 195 515 218 459 231Z" />
+                      <path class="machine-body" d="M394 206V230L459 255 515 243V218L459 231Z" />
+                      <path class="machine-side" d="M459 231V255L515 243V218Z" />
+                      <path class="machine-body" d="M430 164V209L451 218 471 211V171Z" />
+                      <path class="machine-face" d="M374 121 460 105 508 128 421 145Z" />
+                      <path class="machine-body" d="M374 121V165L421 190 508 171V128L421 145Z" />
+                      <path class="machine-side" d="M421 145V190L508 171V128Z" />
+                      <path
+                        class="machine-accent"
+                        d="M395 132V176L408 183V139ZM453 138V182L467 179V135Z"
+                      />
+                      <path class="machine-face" d="M508 137 543 144 552 159 526 163 508 157Z" />
+                      <path
+                        class="machine-line"
+                        d="M537 148 541 155M383 133V155M484 144V165M491 142V163M498 140V161"
+                      />
+                      <circle class="machine-detail" cx="404" cy="115" r="5" /></svg
+                  ></span>
+                  <span class="station-caption"
+                    ><span aria-hidden="true"
+                      ><svg class="station-check" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="m3 8 3 3 7-7" /></svg></span
+                  ></span>
+                </button>
+                <button
+                  class="equipment-station" data-ds-ripple
+                  data-device="spray-02"
+                  aria-pressed="false"
+                  aria-controls="equipmentDetails"
+                >
+                  <span class="station-heading"
+                    ><strong
+                      ><span data-zh="喷涂设备" data-en="Spray unit">喷涂设备</span> 02</strong
+                    ><span class="station-state" data-station-state="spray-02">—</span></span
+                  >
+                  <span class="station-art" aria-hidden="true"
+                    ><svg
+                      viewBox="110 85 475 230"
+                      fill="none"
+                      stroke-linejoin="round"
+                      stroke-linecap="round"
+                    >
+                      <path class="machine-base" d="M69 267 430 267 573 302 204 302Z" />
+                      <path
+                        class="machine-line"
+                        d="M180 249V271M235 249V283M446 229V271M503 243V285"
+                      />
+                      <path class="machine-face" d="M163 145 218 133 251 146 196 158Z" />
+                      <path
+                        class="machine-body"
+                        d="M163 145V225L182 249H234L251 222V146L196 158Z"
+                      />
+                      <path class="machine-side" d="M196 158V231L212 249H234L251 222V146Z" />
+                      <path class="machine-line" d="M164 177 195 190 249 178M182 249V262H234V249" />
+                      <path class="machine-detail" d="M174 154 187 159V173L174 167Z" />
+                      <path
+                        class="machine-pipe"
+                        d="M211 262V277H307Q323 277 323 261V169Q323 154 339 154H374"
+                      />
+                      <path
+                        class="machine-pipe secondary"
+                        d="M212 139V115Q212 99 228 99H341Q358 99 358 115V133H374"
+                      />
+                      <path class="machine-face" d="M394 206 451 195 515 218 459 231Z" />
+                      <path class="machine-body" d="M394 206V230L459 255 515 243V218L459 231Z" />
+                      <path class="machine-side" d="M459 231V255L515 243V218Z" />
+                      <path class="machine-body" d="M430 164V209L451 218 471 211V171Z" />
+                      <path class="machine-face" d="M374 121 460 105 508 128 421 145Z" />
+                      <path class="machine-body" d="M374 121V165L421 190 508 171V128L421 145Z" />
+                      <path class="machine-side" d="M421 145V190L508 171V128Z" />
+                      <path
+                        class="machine-accent"
+                        d="M395 132V176L408 183V139ZM453 138V182L467 179V135Z"
+                      />
+                      <path class="machine-face" d="M508 137 543 144 552 159 526 163 508 157Z" />
+                      <path
+                        class="machine-line"
+                        d="M537 148 541 155M383 133V155M484 144V165M491 142V163M498 140V161"
+                      />
+                      <circle class="machine-detail" cx="404" cy="115" r="5" /></svg
+                  ></span>
+                  <span class="station-caption"
+                    ><span aria-hidden="true"
+                      ><svg class="station-check" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="m3 8 3 3 7-7" /></svg></span
+                  ></span>
+                </button>
+                <button
+                  class="equipment-station" data-ds-ripple
+                  data-device="spray-03"
+                  aria-pressed="false"
+                  aria-controls="equipmentDetails"
+                >
+                  <span class="station-heading"
+                    ><strong
+                      ><span data-zh="喷涂设备" data-en="Spray unit">喷涂设备</span> 03</strong
+                    ><span class="station-state" data-station-state="spray-03">—</span></span
+                  >
+                  <span class="station-art" aria-hidden="true"
+                    ><svg
+                      viewBox="110 85 475 230"
+                      fill="none"
+                      stroke-linejoin="round"
+                      stroke-linecap="round"
+                    >
+                      <path class="machine-base" d="M69 267 430 267 573 302 204 302Z" />
+                      <path
+                        class="machine-line"
+                        d="M180 249V271M235 249V283M446 229V271M503 243V285"
+                      />
+                      <path class="machine-face" d="M163 145 218 133 251 146 196 158Z" />
+                      <path
+                        class="machine-body"
+                        d="M163 145V225L182 249H234L251 222V146L196 158Z"
+                      />
+                      <path class="machine-side" d="M196 158V231L212 249H234L251 222V146Z" />
+                      <path class="machine-line" d="M164 177 195 190 249 178M182 249V262H234V249" />
+                      <path class="machine-detail" d="M174 154 187 159V173L174 167Z" />
+                      <path
+                        class="machine-pipe"
+                        d="M211 262V277H307Q323 277 323 261V169Q323 154 339 154H374"
+                      />
+                      <path
+                        class="machine-pipe secondary"
+                        d="M212 139V115Q212 99 228 99H341Q358 99 358 115V133H374"
+                      />
+                      <path class="machine-face" d="M394 206 451 195 515 218 459 231Z" />
+                      <path class="machine-body" d="M394 206V230L459 255 515 243V218L459 231Z" />
+                      <path class="machine-side" d="M459 231V255L515 243V218Z" />
+                      <path class="machine-body" d="M430 164V209L451 218 471 211V171Z" />
+                      <path class="machine-face" d="M374 121 460 105 508 128 421 145Z" />
+                      <path class="machine-body" d="M374 121V165L421 190 508 171V128L421 145Z" />
+                      <path class="machine-side" d="M421 145V190L508 171V128Z" />
+                      <path
+                        class="machine-accent"
+                        d="M395 132V176L408 183V139ZM453 138V182L467 179V135Z"
+                      />
+                      <path class="machine-face" d="M508 137 543 144 552 159 526 163 508 157Z" />
+                      <path
+                        class="machine-line"
+                        d="M537 148 541 155M383 133V155M484 144V165M491 142V163M498 140V161"
+                      />
+                      <circle class="machine-detail" cx="404" cy="115" r="5" /></svg
+                  ></span>
+                  <span class="station-caption"
+                    ><span aria-hidden="true"
+                      ><svg class="station-check" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="m3 8 3 3 7-7" /></svg></span
+                  ></span>
+                </button>
+                <button
+                  class="equipment-station" data-ds-ripple
+                  data-device="spray-04"
+                  aria-pressed="false"
+                  aria-controls="equipmentDetails"
+                >
+                  <span class="station-heading"
+                    ><strong
+                      ><span data-zh="喷涂设备" data-en="Spray unit">喷涂设备</span> 04</strong
+                    ><span class="station-state" data-station-state="spray-04">—</span></span
+                  >
+                  <span class="station-art" aria-hidden="true"
+                    ><svg
+                      viewBox="110 85 475 230"
+                      fill="none"
+                      stroke-linejoin="round"
+                      stroke-linecap="round"
+                    >
+                      <path class="machine-base" d="M69 267 430 267 573 302 204 302Z" />
+                      <path
+                        class="machine-line"
+                        d="M180 249V271M235 249V283M446 229V271M503 243V285"
+                      />
+                      <path class="machine-face" d="M163 145 218 133 251 146 196 158Z" />
+                      <path
+                        class="machine-body"
+                        d="M163 145V225L182 249H234L251 222V146L196 158Z"
+                      />
+                      <path class="machine-side" d="M196 158V231L212 249H234L251 222V146Z" />
+                      <path class="machine-line" d="M164 177 195 190 249 178M182 249V262H234V249" />
+                      <path class="machine-detail" d="M174 154 187 159V173L174 167Z" />
+                      <path
+                        class="machine-pipe"
+                        d="M211 262V277H307Q323 277 323 261V169Q323 154 339 154H374"
+                      />
+                      <path
+                        class="machine-pipe secondary"
+                        d="M212 139V115Q212 99 228 99H341Q358 99 358 115V133H374"
+                      />
+                      <path class="machine-face" d="M394 206 451 195 515 218 459 231Z" />
+                      <path class="machine-body" d="M394 206V230L459 255 515 243V218L459 231Z" />
+                      <path class="machine-side" d="M459 231V255L515 243V218Z" />
+                      <path class="machine-body" d="M430 164V209L451 218 471 211V171Z" />
+                      <path class="machine-face" d="M374 121 460 105 508 128 421 145Z" />
+                      <path class="machine-body" d="M374 121V165L421 190 508 171V128L421 145Z" />
+                      <path class="machine-side" d="M421 145V190L508 171V128Z" />
+                      <path
+                        class="machine-accent"
+                        d="M395 132V176L408 183V139ZM453 138V182L467 179V135Z"
+                      />
+                      <path class="machine-face" d="M508 137 543 144 552 159 526 163 508 157Z" />
+                      <path
+                        class="machine-line"
+                        d="M537 148 541 155M383 133V155M484 144V165M491 142V163M498 140V161"
+                      />
+                      <circle class="machine-detail" cx="404" cy="115" r="5" /></svg
+                  ></span>
+                  <span class="station-caption"
+                    ><span aria-hidden="true"
+                      ><svg class="station-check" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="m3 8 3 3 7-7" /></svg></span
+                  ></span>
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
+        <section
+          id="maintenanceView"
+          class="maintenance-view"
+          role="tabpanel"
+          aria-labelledby="maintenanceTab"
+          hidden
+        ></section>
+      </section>
+      <div id="frameArea" hidden></div>
+      <div id="frameLoading" hidden role="status"><span class="ds-spinner" aria-hidden="true"></span><span data-zh="正在打开工作空间…" data-en="Opening workspace…">正在打开工作空间…</span></div>
+    </main>
+  </body>
+</html>

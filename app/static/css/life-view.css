@@ -1,0 +1,128 @@
+/* Electrode life models on the realtime page: the probability curve that stands where a neural
+   network would show its neurons (components/life_view.js). Colours come from the design-system
+   role tokens; the fallbacks are the older page tokens. */
+.life-curve {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 8px 4px;
+  overflow: hidden;
+}
+.life-curve[hidden] { display: none; }
+
+.life-members {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-height: 20px;
+  align-items: center;
+  padding-left: 30px;
+}
+.life-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ds-on-surface-variant, var(--muted));
+}
+.life-key > i, .life-tip-row > i {
+  flex: none;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--life-slot);
+}
+.life-idle { font-size: 12px; color: var(--ds-on-surface-variant, var(--muted)); }
+[data-slot="0"], .slot-0 { --life-slot: var(--ds-outline, var(--line-strong, #8a8594)); }
+[data-slot="1"], .slot-1 { --life-slot: var(--ds-series-1, var(--chart-1)); }
+[data-slot="2"], .slot-2 { --life-slot: var(--ds-series-2, var(--chart-2)); }
+[data-slot="3"], .slot-3 { --life-slot: var(--ds-series-3, var(--chart-3)); }
+[data-slot="4"], .slot-4 { --life-slot: var(--ds-series-4, var(--chart-4)); }
+
+.life-plot {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: 8px;
+  outline: none;
+}
+.life-plot:focus-visible { box-shadow: 0 0 0 2px var(--ds-primary, var(--accent)); }
+.life-plot > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.life-plot .grid { stroke: var(--ds-outline-variant, var(--line)); stroke-width: 1; }
+.life-plot .tick {
+  fill: var(--ds-on-surface-variant, var(--muted));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.life-plot .value {
+  fill: var(--ds-on-surface, var(--text));
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--ds-card, var(--panel));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.life-plot .line {
+  fill: none;
+  stroke: var(--life-slot);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.life-plot .line.member { stroke-width: 1.5; opacity: 0.85; }
+.life-plot .wash { fill: var(--ds-series-1, var(--chart-1)); opacity: 0.1; }
+.life-plot .band { fill: var(--ds-series-1, var(--chart-1)); opacity: 0.45; }
+.life-plot .dot {
+  fill: var(--ds-series-1, var(--chart-1));
+  stroke: var(--ds-card, var(--panel));
+  stroke-width: 2;
+}
+.life-plot .cross-line { stroke: var(--ds-on-surface-variant, var(--muted)); stroke-width: 1; }
+.life-plot .cross-dot { fill: var(--life-slot); stroke: var(--ds-card, var(--panel)); stroke-width: 2; }
+
+.life-tip {
+  position: absolute;
+  top: 6px;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  min-width: 132px;
+  max-width: 240px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--ds-inverse-surface, var(--text));
+  color: var(--ds-inverse-on-surface, var(--panel));
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+.life-tip[hidden] { display: none; }
+.life-tip > b { font-weight: 500; opacity: 0.8; }
+.life-tip-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.life-tip-row > strong { min-width: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.life-tip-row > em { font-style: normal; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; }
+
+/* The same numbers as a table for readers who do not use the chart. */
+.life-data {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  contain: strict;
+}

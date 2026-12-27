@@ -1,0 +1,729 @@
+/* Equipment overview: a bento of tiles. One hero figure (remaining life), the warning,
+ * two live readings, the sample trend and the current anomaly; equipment cards below.
+ * The grid places grandchildren directly: the old wrapper elements stay in the markup
+ * (scripts address them by id) but take no box of their own.
+ */
+html[data-page="portal"] #overview.equipment-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+  padding: 20px 28px 24px;
+  overflow: auto;
+  scrollbar-gutter: auto;
+}
+html[data-page="portal"] #overview > * {
+  width: 100%;
+  max-width: 1480px;
+  min-height: 0;
+  margin-inline: auto;
+}
+.equipment-overview :is(button, h1, h2, h3, p, dl, dd) {
+  margin: 0;
+}
+.equipment-overview button:disabled {
+  cursor: default;
+}
+
+/* ---------- Header ---------- */
+.overview-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+}
+.equipment-title {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+}
+html[data-page="portal"] .equipment-title h1 {
+  font: var(--ds-type-headline);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  font-synthesis: none;
+}
+.overview-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#maintenanceCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+  border-radius: var(--ds-shape-full);
+  font: 600 12px / 1 var(--ds-font-body);
+}
+.system-status[data-state="ok"] { color: var(--ds-on-success-container); background: var(--ds-success-container); }
+.system-status[data-state="partial"] { color: var(--ds-on-secondary-container); background: var(--ds-secondary-container); }
+.system-status[data-state="error"] { color: var(--ds-on-error-container); background: var(--ds-error-container); }
+.system-status[data-state="partial"]::before { animation: overview-pulse 1.8s ease-in-out infinite; }
+#equipmentPause .icon-play,
+#equipmentPause[data-state="paused"] .icon-pause,
+#equipmentPause[data-state="reconnect"] .icon-pause {
+  display: none;
+}
+#equipmentPause:is([data-state="paused"], [data-state="reconnect"]) .icon-play {
+  display: inline;
+}
+#overviewError {
+  flex: none;
+  padding: 12px 16px;
+  color: var(--ds-on-error-container);
+  background: var(--ds-error-container);
+  border-radius: var(--ds-shape-md);
+}
+@keyframes overview-pulse {
+  50% { opacity: 0.35; }
+}
+
+/* ---------- Layout ---------- */
+.equipment-floor {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.equipment-layout {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  min-height: 0;
+}
+.equipment-details {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
+  grid-template-rows: auto minmax(152px, auto) auto minmax(180px, 1fr);
+  grid-template-areas:
+    "head head actions actions"
+    "life eta volt press"
+    "anomaly anomaly anomaly anomaly"
+    "trend trend trend trend";
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  scroll-margin-top: 16px;
+}
+.equipment-details:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 6px;
+  border-radius: var(--ds-shape-lg);
+}
+.equipment-predictions,
+.equipment-evidence,
+.equipment-observations,
+.equipment-bottom {
+  display: contents;
+}
+.equipment-evidence-tabs {
+  display: none;
+}
+.equipment-details > .equipment-section-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 40px;
+}
+.equipment-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.equipment-current h2 {
+  font: var(--ds-type-title-lg);
+  white-space: nowrap;
+}
+#equipmentCode {
+  padding: 3px 10px;
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface-container-high);
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label-sm);
+}
+.equipment-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+/* Model and sample time close the status banner. */
+.equipment-sample {
+  order: 2;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 8px 0 auto;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.equipment-sample > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.equipment-sample > #equipmentSample {
+  flex: none;
+}
+.equipment-sample > :empty {
+  display: none;
+}
+.equipment-anomaly[data-level="critical"] .equipment-sample {
+  color: inherit;
+  opacity: 0.86;
+}
+
+/* ---------- Hero tiles ---------- */
+/* The life figure is the overview's feature tile: white on the brand backdrop of the theme. */
+#equipmentLifeBlock {
+  grid-area: life;
+  color: #ffffff;
+  background: var(--ds-brand-tile);
+  box-shadow: var(--ds-brand-tile-shadow);
+}
+#equipmentEtaBlock {
+  grid-area: eta;
+  color: var(--ds-on-secondary-container);
+  background: var(--ds-secondary-container);
+}
+.equipment-overview .ds-hero {
+  transition: background-color var(--ds-dur-3) var(--ds-ease), color var(--ds-dur-3) var(--ds-ease);
+}
+.equipment-overview .ds-hero h3 {
+  color: inherit;
+  font: var(--ds-type-title-sm);
+}
+.equipment-overview .ds-hero .ds-hero__label {
+  justify-content: flex-start;
+  gap: 10px;
+  opacity: 0.92;
+}
+.equipment-overview .ds-hero .equipment-reading {
+  flex-wrap: wrap;
+}
+.equipment-overview .ds-hero .equipment-reading strong {
+  font: var(--ds-type-display);
+  font-size: clamp(44px, 4.6vw, 64px);
+  letter-spacing: -0.03em;
+  font-synthesis: none;
+}
+#equipmentEtaBlock .equipment-reading strong {
+  font-size: clamp(32px, 3vw, 44px);
+  line-height: 1.15;
+}
+.equipment-overview .ds-hero .ds-hero__unit {
+  font: var(--ds-type-title);
+  opacity: 0.86;
+}
+.equipment-overview .ds-hero .ds-hero__note {
+  min-height: 1.5em;
+  font: var(--ds-type-body-sm);
+  opacity: 0.86;
+}
+#equipmentLifeState {
+  padding: 3px 10px;
+  color: inherit;
+  background: rgb(255 255 255 / 0.16);
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label-sm);
+}
+#equipmentLifeState:empty,
+#equipmentLifeRange:empty {
+  display: none;
+}
+#equipmentLifeBlock .ds-hero__spark {
+  width: 34%;
+  height: 52px;
+}
+/* States: a warning turns the tile, the figure stays readable on every tone. */
+#equipmentLifeBlock:is([data-level="warning"], [data-level="watch"]) {
+  color: var(--ds-on-warning-container);
+  background: var(--ds-warning-container);
+}
+#equipmentLifeBlock[data-level="critical"],
+#equipmentEtaBlock:is([data-level="critical"], [data-level="warning"]) {
+  color: var(--ds-on-error-container);
+  background: var(--ds-error-container);
+}
+/* The backdrop's glow belongs to the backdrop; a tile that has changed tone drops it. */
+#equipmentLifeBlock:is([data-level="warning"], [data-level="watch"], [data-level="critical"], [data-level="unknown"]) {
+  box-shadow: none;
+}
+#equipmentLifeBlock:is([data-level="warning"], [data-level="watch"], [data-level="critical"]) #equipmentLifeState {
+  background: rgb(0 0 0 / 0.08);
+}
+:is(#equipmentLifeBlock, #equipmentEtaBlock)[data-level="unknown"] {
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface-container);
+}
+:is(#equipmentLifeBlock, #equipmentEtaBlock)[data-level="unknown"] .equipment-reading strong {
+  font-size: 36px;
+}
+
+/* ---------- Reading tiles ---------- */
+.equipment-parameter,
+.equipment-anomaly,
+.equipment-trend {
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 20px;
+  color: var(--ds-on-surface);
+  text-align: left;
+  background: var(--ds-card);
+  border: 0;
+  border-radius: var(--ds-shape-xl);
+  box-shadow: var(--ds-card-shadow);
+}
+.equipment-parameter {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  transition: transform var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease);
+}
+.equipment-parameter[data-equipment-action="voltage"] { grid-area: volt; }
+.equipment-parameter[data-equipment-action="pressure"] { grid-area: press; }
+.equipment-parameter:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ds-elev-2);
+}
+.equipment-parameter-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  color: var(--ds-on-surface-variant);
+  font: var(--ds-type-title-sm);
+}
+.equipment-parameter-label .tile-open {
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+  transition: transform var(--ds-dur-2) var(--ds-ease);
+}
+.equipment-parameter:not(:disabled):hover .tile-open {
+  transform: translate(2px, -2px);
+}
+.equipment-parameter:disabled .tile-open {
+  visibility: hidden;
+}
+#equipmentPressureChannel {
+  padding: 2px 8px;
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface-container-high);
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label-sm);
+  white-space: nowrap;
+}
+.equipment-reading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.equipment-parameter .equipment-reading strong {
+  font: 300 clamp(30px, 2.8vw, 40px) / 1.1 var(--ds-font-display);
+  letter-spacing: -0.02em;
+  font-synthesis: none;
+}
+.equipment-parameter .equipment-reading > span {
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-title-sm);
+}
+/* The anomaly is a banner: quiet when normal, a red container when a product failed. */
+.equipment-anomaly {
+  grid-area: anomaly;
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 10px 12px 10px 20px;
+  background: var(--ds-surface-container);
+  border-radius: var(--ds-shape-lg);
+  box-shadow: none;
+  transition: background-color var(--ds-dur-3) var(--ds-ease), color var(--ds-dur-3) var(--ds-ease);
+}
+.equipment-anomaly .equipment-label-row {
+  display: contents;
+}
+.equipment-anomaly #equipmentAnomalyOpen {
+  order: 3;
+}
+.equipment-anomaly h3 {
+  flex: none;
+}
+.equipment-anomaly h3 {
+  color: var(--ds-on-surface-variant);
+  font: var(--ds-type-title-sm);
+}
+.equipment-anomaly p {
+  order: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  font: var(--ds-type-title-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.equipment-anomaly[data-level="critical"] {
+  color: var(--ds-on-error-container);
+  background: var(--ds-error-container);
+  box-shadow: none;
+}
+.equipment-anomaly[data-level="critical"] :is(h3, #equipmentAnomalyOpen) {
+  color: inherit;
+}
+.equipment-anomaly[data-level="unknown"] p {
+  color: var(--ds-on-surface-muted);
+}
+
+/* ---------- Trend ---------- */
+.equipment-trend {
+  grid-area: trend;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.equipment-trend-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+.equipment-trend-head > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.equipment-trend-head h3 {
+  color: var(--ds-on-surface);
+  font: var(--ds-type-title);
+}
+#equipmentTrendWindow {
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+}
+.equipment-plot {
+  position: relative;
+  flex: 1;
+  min-height: 110px;
+}
+#equipmentTrendSvg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.trend-grid {
+  stroke: var(--ds-outline-variant);
+  stroke-width: 1;
+}
+.trend-line {
+  fill: none;
+  stroke: var(--ds-series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.trend-current {
+  fill: var(--ds-series-1);
+  stroke: var(--ds-card);
+  stroke-width: 2;
+}
+.trend-axis {
+  fill: var(--ds-on-surface-muted);
+  font: 12px var(--ds-font-body);
+  font-variant-numeric: tabular-nums;
+}
+#equipmentTrendEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--ds-on-surface-muted);
+}
+
+/* ---------- Equipment cards ---------- */
+.equipment-map {
+  flex: none;
+  min-width: 0;
+}
+.equipment-map > .equipment-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 4px 10px;
+}
+.equipment-map h2 {
+  color: var(--ds-on-surface-variant);
+  font: var(--ds-type-title-sm);
+  white-space: nowrap;
+}
+.equipment-summary {
+  display: flex;
+  gap: 18px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+}
+.equipment-summary > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.equipment-summary dd {
+  color: var(--ds-on-surface);
+  font-weight: 600;
+}
+#anomalyCount[data-active="true"] {
+  color: var(--ds-error);
+}
+.equipment-stations {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.equipment-station {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 12px 16px;
+  color: var(--ds-on-surface);
+  text-align: left;
+  background: var(--ds-surface-container);
+  border: 0;
+  border-radius: var(--ds-shape-lg);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease);
+}
+.equipment-station:hover {
+  background: var(--ds-surface-container-high);
+  transform: translateY(-1px);
+}
+.equipment-station[aria-pressed="true"] {
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+}
+.station-art svg {
+  display: block;
+  width: 100%;
+  height: 48px;
+}
+.machine-base { fill: color-mix(in srgb, currentColor 10%, transparent); }
+.machine-body { fill: var(--ds-card); stroke: var(--ds-outline); stroke-width: 1.5; }
+.machine-face,
+.machine-side { fill: var(--ds-surface-container-high); stroke: var(--ds-outline); stroke-width: 1.5; }
+.machine-line { stroke: var(--ds-outline); stroke-width: 2; }
+.machine-detail { fill: var(--ds-on-surface-variant); }
+.machine-pipe { stroke: var(--ds-on-surface-variant); stroke-width: 5; }
+.machine-pipe.secondary { stroke: var(--ds-outline); stroke-width: 3; }
+.machine-accent { fill: var(--ds-secondary); }
+.equipment-station[data-state="unconfigured"] .machine-accent { fill: var(--ds-outline-soft); }
+.equipment-station[data-state="unconfigured"] .station-art { opacity: 0.7; }
+.station-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.station-heading strong {
+  font: var(--ds-type-title-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.station-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+  font-size: 12px;
+}
+.station-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.equipment-station[aria-pressed="true"] .station-state {
+  color: inherit;
+  opacity: 0.86;
+}
+.equipment-station[data-state="running"]:not([aria-pressed="true"]) .station-state {
+  color: var(--ds-success);
+}
+.station-caption {
+  display: grid;
+  place-items: center;
+}
+.station-check {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-2) var(--ds-ease);
+}
+.equipment-station[aria-pressed="true"] .station-check {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Sizes ---------- */
+@media (max-height: 760px) and (min-width: 851px) {
+  html[data-page="portal"] #overview.equipment-overview {
+    gap: 14px;
+    padding: 12px 24px 16px;
+  }
+  .equipment-layout { gap: 14px; }
+  .equipment-details {
+    grid-template-rows: auto minmax(124px, auto) auto minmax(140px, 1fr);
+    gap: 12px;
+  }
+  .equipment-anomaly { min-height: 44px; padding-block: 4px; }
+  .equipment-overview .ds-hero { padding: 14px 20px 12px; }
+  .equipment-overview .ds-hero .equipment-reading strong { font-size: 44px; }
+  #equipmentEtaBlock .equipment-reading strong { font-size: 32px; }
+  .equipment-parameter,
+  .equipment-trend { padding: 14px 18px; }
+  .equipment-station { min-height: 68px; padding-block: 8px; }
+  .station-art svg { height: 40px; }
+}
+@media (max-width: 1250px) {
+  .equipment-details {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(140px, auto) minmax(120px, auto) auto minmax(200px, 1fr) auto;
+    grid-template-areas:
+      "head actions"
+      "life eta"
+      "volt press"
+      "anomaly anomaly"
+      "trend trend";
+  }
+  .equipment-stations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+  html[data-page="portal"] #overview.equipment-overview {
+    gap: 16px;
+    padding: 8px 16px 24px;
+  }
+  .overview-header {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .equipment-title {
+    flex-wrap: wrap;
+    gap: 12px;
+    width: 100%;
+  }
+  .overview-meta {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .equipment-details {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "head head"
+      "life life"
+      "eta eta"
+      "volt press"
+      "anomaly anomaly"
+      "trend trend"
+      "actions actions";
+    gap: 12px;
+  }
+  .equipment-trend { min-height: 280px; }
+  .equipment-actions {
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
+  .equipment-actions .ds-btn {
+    flex: 1 1 auto;
+    min-height: 48px;
+  }
+  .equipment-summary { display: none; }
+  .equipment-stations { grid-template-columns: minmax(0, 1fr); }
+  .equipment-parameter,
+  .equipment-trend { padding: 16px; }
+  .equipment-anomaly { flex-wrap: wrap; padding: 12px 16px; }
+  .equipment-sample { flex: 1 0 100%; margin: 0; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .system-status::before { animation: none !important; }
+}
+
+/* ---------- Light theme: depth on the overview ----------
+   Selectable stations are white cards on the sheet (the chosen one keeps its purple tone and
+   lifts a little); the status banner is a recessed strip, so it reads below the cards. */
+:root[data-theme="light"] .equipment-station {
+  background: var(--ds-card);
+  box-shadow: var(--ds-card-shadow);
+}
+:root[data-theme="light"] .equipment-station:hover {
+  background: var(--ds-card);
+  box-shadow: var(--ds-elev-2);
+}
+:root[data-theme="light"] .equipment-station[aria-pressed="true"] {
+  background: var(--ds-primary-container);
+  box-shadow: 0 0 0 1.5px rgb(100 38 198 / 0.28), 0 6px 16px -6px rgb(47 24 73 / 0.22);
+}
+:root[data-theme="light"] .equipment-station[data-state="unconfigured"]:not([aria-pressed="true"]) {
+  background: var(--ds-surface-container-low);
+}
+:root[data-theme="light"] .equipment-anomaly:not([data-level="critical"]) {
+  background: var(--ds-surface-container);
+  box-shadow: inset 0 1px 2px rgb(47 24 73 / 0.06);
+}
+:root[data-theme="light"] .equipment-overview .ds-hero[data-tone] {
+  box-shadow: 0 10px 24px -12px rgb(47 24 73 / 0.42);
+}
+:root[data-theme="light"] .equipment-tabs.ds-segmented {
+  box-shadow: inset 0 1px 2px rgb(47 24 73 / 0.08);
+}
+
+/* Trend: the area under the line, and the read-out that follows the pointer. */
+.trend-area { fill: url(#equipmentTrendFade); pointer-events: none; }
+.trend-fade-a { stop-color: var(--ds-series-1); stop-opacity: 0.24; }
+.trend-fade-b { stop-color: var(--ds-series-1); stop-opacity: 0; }
+.trend-probe { pointer-events: none; }
+.trend-probe line { stroke: var(--ds-outline); stroke-width: 1; stroke-dasharray: 3 3; }
+.trend-probe circle { fill: var(--ds-card); stroke: var(--ds-series-1); stroke-width: 2.5; }
+.trend-probe text { fill: var(--ds-on-surface); font: 600 12px var(--ds-font-body); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--ds-card); stroke-width: 4px; stroke-linejoin: round; }

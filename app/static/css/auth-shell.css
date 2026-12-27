@@ -1,0 +1,12 @@
+.auth-account-entry { display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;border-radius:10px;color:var(--ds-on-surface);text-decoration:none;font:500 13px/1.4 var(--ds-font-body); }
+.auth-account-entry:hover { background:var(--ds-surface-container-high); }
+.auth-account-entry svg { width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.5;fill:none; }
+.auth-account-entry span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.auth-account-copy { display:flex;flex-direction:column;min-width:0;gap:2px; }
+.auth-account-role { font-size:11px;font-weight:400;color:var(--ds-on-surface-variant); }
+body[data-nav="rail"] .auth-account-entry { justify-content:center;padding:8px; }
+body[data-nav="rail"] .auth-account-entry span { display:none; }
+body[data-nav="bar"] .auth-account-entry { position:fixed;right:8px;top:8px;z-index:90;background:var(--ds-surface); }
+body[data-nav="bar"] .auth-account-entry span { display:none; }
+html[data-auth-export="denied"] a[href*="/api/site/export"],html[data-auth-export="denied"] a[href*="/api/real/export"],html[data-auth-export="denied"] a[href*="/api/download/"] { display:none!important; }
+#mainNav [hidden] { display:none!important; }

@@ -1,0 +1,790 @@
+/* Realtime page: Material layer in DePuy Synthes colours.
+ * Loaded after depuy-synthes.css (which keeps the rules that fit the three columns into the
+ * window). This file changes surfaces, shape, type and controls; it does not change the
+ * column widths or the row budget, and it never animates the panels themselves, so the
+ * launch stage and the neuron figure keep their own choreography.
+ *
+ * Every id and hook written by realtime.js / real28_view.js / electrode_view.js / life_view.js
+ * is kept. Some legacy rules carry !important; the matching rules here need it too.
+ */
+html[data-page="realtime"] body {
+  color: var(--ds-on-surface);
+  background: var(--ds-surface);
+}
+
+/* ---------- App bar ---------- */
+html[data-page="realtime"] body .topbar {
+  padding: 0 4px 0 14px;
+  background: transparent !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none !important;
+}
+html[data-page="realtime"] body .topbar h1 {
+  font-size: 24px !important;
+  line-height: 1.2 !important;
+}
+html[data-page="realtime"] body .run-state {
+  gap: 8px;
+  overflow: visible;
+  color: var(--ds-on-surface-variant);
+}
+html[data-page="realtime"] body .demo-controls {
+  gap: 2px;
+}
+/* Icon buttons and the standalone page's text buttons share one quiet shape. */
+html[data-page="realtime"] body .topbar :is(button.model-select, a.backlink) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 40px;
+  min-height: 40px;
+  max-width: none;
+  padding: 0 12px;
+  color: var(--ds-on-surface-variant);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease);
+}
+html[data-page="realtime"] body .topbar :is(button.model-select, a.backlink):hover {
+  color: var(--ds-on-surface);
+  background: color-mix(in srgb, var(--ds-on-surface) 8%, transparent);
+}
+html[data-page="realtime"] body .topbar .demo-button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.5;
+}
+html[data-page="realtime"] body .topbar .demo-button[aria-pressed="true"] {
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+}
+html[data-page="realtime"] body .topbar .ds-select {
+  min-width: 0;
+  max-width: min(360px, 44vw);
+}
+html[data-page="realtime"] body .topbar .ds-select__button {
+  max-width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+/* ---------- Panels ---------- */
+html[data-page="realtime"] body .panel {
+  background: var(--ds-card) !important;
+  border: 0;
+  border-radius: var(--ds-shape-lg);
+  box-shadow: var(--ds-card-shadow) !important;
+}
+html[data-page="realtime"] body .panel-head {
+  padding-inline: 16px 12px;
+  background: transparent !important;
+  border: 0;
+  border-radius: 0;
+}
+html[data-page="realtime"] body .panel .panel-head h2 {
+  color: var(--ds-on-surface);
+  font: 600 14px / 1.4 var(--ds-font-body);
+  white-space: nowrap;
+}
+/* Status chips: a tone, no outline. */
+html[data-page="realtime"] body .status-pill {
+  min-width: 0;
+  padding: 4px 10px;
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface-container-high) !important;
+  border: 0 !important;
+  border-radius: var(--ds-shape-full);
+  font: 500 12px / 1.3 var(--ds-font-body);
+  white-space: nowrap;
+  transition: background-color var(--ds-dur-3) var(--ds-ease), color var(--ds-dur-3) var(--ds-ease);
+}
+html[data-page="realtime"] body .status-pill.normal { color: var(--ds-on-success-container); background: var(--ds-success-container) !important; }
+html[data-page="realtime"] body .status-pill.warning { color: var(--ds-on-warning-container); background: var(--ds-warning-container) !important; }
+html[data-page="realtime"] body .status-pill.danger { color: var(--ds-on-error-container); background: var(--ds-error-container) !important; }
+/* Expand / close: round icon buttons. */
+html[data-page="realtime"] body :is(.panel, .inspection-modal) .zoom-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  color: var(--ds-on-surface-variant);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  font-size: 0;
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease);
+}
+html[data-page="realtime"] body :is(.panel, .inspection-modal) .zoom-btn:hover {
+  color: var(--ds-on-surface);
+  background: color-mix(in srgb, var(--ds-on-surface) 8%, transparent);
+  border: 0;
+}
+html[data-page="realtime"] body .zoom-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html[data-page="realtime"] body .inspection-modal .zoom-btn {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+}
+html[data-page="realtime"] body .inspection-modal .zoom-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- Readings ---------- */
+html[data-page="realtime"] body .parameter-list {
+  padding: 0 8px 8px;
+}
+html[data-page="realtime"] body .real-input-row {
+  padding: 0 4px;
+  border-radius: var(--ds-shape-xs);
+  box-shadow: none;
+  transition: background-color var(--ds-dur-1) linear;
+}
+html[data-page="realtime"] body .real-input-row:hover {
+  background: color-mix(in srgb, var(--ds-on-surface) 6%, transparent) !important;
+}
+html[data-page="realtime"] body .real-input-row.is-selected {
+  background: var(--ds-primary-container) !important;
+}
+html[data-page="realtime"] body .real-input-row.is-selected :is(.real-input-name, .real-reading, .real-input-unit) {
+  color: var(--ds-on-primary-container);
+}
+html[data-page="realtime"] body .real-input-row:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: -2px;
+}
+html[data-page="realtime"] body .real-input-head {
+  padding: 0 4px;
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+}
+html[data-page="realtime"] body .real-input-head > :first-child {
+  color: var(--ds-on-surface-variant);
+  font-weight: 600;
+}
+html[data-page="realtime"] body :is(.real-input-head small, .real-input-unit) {
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+}
+html[data-page="realtime"] body .real-input-name {
+  color: var(--ds-on-surface-variant);
+}
+html[data-page="realtime"] body .real-reading {
+  color: var(--ds-on-surface);
+  font-weight: 500;
+}
+html[data-page="realtime"] body .real-reading:is(.is-zero, .is-missing) {
+  color: var(--ds-on-surface-muted);
+  font-weight: 400;
+}
+
+/* ---------- Inference flow ---------- */
+html[data-page="realtime"] body .window-stage {
+  padding-inline: 14px;
+  border: 0;
+}
+html[data-page="realtime"] body .stage-title strong {
+  color: var(--ds-on-surface-variant);
+  font: 500 13px / 1.4 var(--ds-font-body);
+}
+html[data-page="realtime"] body .pipeline-details {
+  border: 0;
+}
+html[data-page="realtime"] body .pipeline-heading {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  color: var(--ds-on-surface);
+  font: 600 14px / 1.4 var(--ds-font-body);
+}
+/* The three steps are inset tiles on the card: a tone instead of an outline. */
+html[data-page="realtime"] body .pipeline-grid .pipeline-card {
+  background: var(--ds-inset) !important;
+  border: 0;
+  border-radius: var(--ds-shape-md);
+  box-shadow: none !important;
+}
+html[data-page="realtime"] body .pipeline-grid .pipeline-head {
+  padding: 6px 6px 2px 12px;
+  background: transparent !important;
+  border: 0;
+  border-radius: 0;
+}
+html[data-page="realtime"] body .pipeline-head strong {
+  color: var(--ds-on-surface);
+  font: 600 13px / 1.4 var(--ds-font-body);
+}
+html[data-page="realtime"] body .neural-connection {
+  padding: 2px 8px;
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface-container-high);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font-size: 12px;
+}
+html[data-page="realtime"] body .neural-connection:empty {
+  display: none;
+}
+html[data-page="realtime"] body .pipeline-grid .pipeline-summary {
+  padding: 4px 12px 8px;
+}
+html[data-page="realtime"] body :is(.trend-summary-note, .trend-summary-row small, .risk-score-row small) {
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+}
+html[data-page="realtime"] body .trend-summary-note {
+  margin-bottom: 2px;
+  line-height: 1.3;
+}
+html[data-page="realtime"] body :is(.trend-summary-row, .risk-score-row) {
+  border-top: 1px solid var(--ds-outline-variant);
+}
+html[data-page="realtime"] body .trend-summary-row > span {
+  margin-bottom: 1px;
+  color: var(--ds-on-surface-variant);
+  line-height: 1.3;
+}
+/* 18px keeps a value with its unit ("-1.02 V/h") on one line in the 96px column. */
+html[data-page="realtime"] body .trend-summary-row strong {
+  font: 300 18px / 1.25 var(--ds-font-display);
+  font-synthesis: none;
+}
+html[data-page="realtime"] body .trend-summary-row.is-dual strong,
+html[data-page="realtime"] body .trend-summary-row.is-empty strong {
+  font: 500 13px / 1.35 var(--ds-font-body);
+}
+html[data-page="realtime"] body #riskSummary .summary-count .risk-word {
+  font-family: var(--ds-font-display);
+  font-weight: 300;
+  font-synthesis: none;
+}
+html[data-page="realtime"] body .risk-score-row strong {
+  font-weight: 600;
+}
+/* Neuron figure captions: 12px, with the spaces around the slash drawn tighter so the
+   four captions of the compact figure keep clear of each other. */
+html[data-page="realtime"] body .nn-cap {
+  color: var(--ds-on-surface-variant);
+  font-size: 12px;
+  line-height: 1.3;
+}
+html[data-page="realtime"] body .nn-cap span {
+  color: var(--ds-on-surface-muted);
+  word-spacing: -0.22em;
+}
+/* Compact figure: four captions share about 160px, so their letters sit a little closer. */
+html[data-page="realtime"] body .neural-overlay:not([data-view="detail"]) .nn-cap {
+  letter-spacing: -0.03em;
+}
+html[data-page="realtime"] body .neural-overlay:not([data-view="detail"]) .nn-cap:first-child {
+  margin-left: 2px;
+}
+html[data-page="realtime"] body .nn-head b {
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+  letter-spacing: -0.02em;
+}
+html[data-page="realtime"] body .nn-head small {
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+}
+html[data-page="realtime"] body .p2-note {
+  font-size: 12px;
+}
+html[data-page="realtime"] body .nn-empty {
+  color: var(--ds-on-surface-muted);
+  background: var(--ds-card);
+  border: 0;
+  border-radius: var(--ds-shape-sm);
+  font-size: 12px;
+}
+
+/* ---------- Model output ---------- */
+html[data-page="realtime"] body .rul-card {
+  border: 0;
+}
+html[data-page="realtime"] body .rul-readout > span {
+  color: var(--ds-on-surface-muted);
+  font: 500 12px / 1.3 var(--ds-font-body);
+}
+html[data-page="realtime"] body #rulValue {
+  letter-spacing: -0.02em;
+}
+html[data-page="realtime"] body .alert-feed .feed-head {
+  padding: 0 4px;
+  margin-bottom: 6px;
+}
+html[data-page="realtime"] body .alert-feed .feed-title {
+  color: var(--ds-on-surface-variant);
+  font: 600 13px / 20px var(--ds-font-body) !important;
+}
+/* Current state: a tonal banner. Red is spent only when an alarm is active. */
+html[data-page="realtime"] body .alert-feed .alert-summary {
+  padding: 8px 14px;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container-high);
+  border: 0;
+  border-radius: var(--ds-shape-sm);
+  transition: background-color var(--ds-dur-3) var(--ds-ease), color var(--ds-dur-3) var(--ds-ease);
+}
+html[data-page="realtime"] body .alert-feed .alert-summary.normal { color: var(--ds-on-success-container); background: var(--ds-success-container); }
+html[data-page="realtime"] body .alert-feed .alert-summary.warning { color: var(--ds-on-warning-container); background: var(--ds-warning-container); }
+html[data-page="realtime"] body .alert-feed .alert-summary.danger { color: var(--ds-on-error-container); background: var(--ds-error-container); }
+html[data-page="realtime"] body .alert-summary > strong {
+  color: inherit;
+  font: 600 14px / 20px var(--ds-font-body);
+}
+html[data-page="realtime"] body .alert-feed .warning-brief {
+  padding: 0 4px;
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+html[data-page="realtime"] body .output-panel .metric-tile {
+  padding-inline: 12px;
+  background: var(--ds-inset) !important;
+  border: 0;
+  border-radius: var(--ds-shape-sm);
+  box-shadow: none !important;
+}
+html[data-page="realtime"] body .metric-tile > span {
+  color: var(--ds-on-surface-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+html[data-page="realtime"] body .metric-tile strong {
+  color: var(--ds-on-surface);
+  font-family: var(--ds-font-body);
+  font-weight: 600;
+}
+html[data-page="realtime"] body .output-secondary {
+  border: 0;
+}
+html[data-page="realtime"] body .output-heading {
+  padding-inline: 16px;
+  color: var(--ds-on-surface-variant);
+  font: 600 13px / 1.4 var(--ds-font-body);
+}
+html[data-page="realtime"] body .prediction-quick {
+  padding-inline: 16px;
+  border: 0;
+}
+html[data-page="realtime"] body .prediction-quick .p2-kv {
+  border-bottom: 1px solid var(--ds-outline-variant);
+  font-size: 12px;
+}
+html[data-page="realtime"] body .prediction-quick .p2-kv:last-child {
+  border-bottom: 0;
+}
+html[data-page="realtime"] body .prediction-quick .p2-kv span {
+  color: var(--ds-on-surface-variant);
+  font-size: 12px;
+}
+html[data-page="realtime"] body .prediction-quick .p2-kv strong {
+  color: var(--ds-on-surface);
+  font-weight: 600;
+}
+html[data-page="realtime"] body .output-detail-button {
+  position: relative;
+  justify-content: center;
+  gap: 8px;
+  margin-inline: 12px;
+  padding: 0 16px;
+  color: var(--ds-on-primary-container);
+  background: var(--ds-primary-container);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+  transition: box-shadow var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-1) var(--ds-ease);
+}
+html[data-page="realtime"] body .output-detail-button:hover {
+  box-shadow: var(--ds-elev-1);
+}
+html[data-page="realtime"] body .output-detail-button:active {
+  transform: scale(0.98);
+}
+html[data-page="realtime"] body .output-detail-button svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html[data-page="realtime"] body .output-detail-button span {
+  font-size: inherit;
+}
+
+/* ---------- Detail views: dialogs on desktop, bottom sheets on phones ---------- */
+html[data-page="realtime"] body dialog.inspection-modal.ds-sheet {
+  color: var(--ds-on-surface);
+  background: var(--ds-card);
+}
+html[data-page="realtime"] body dialog.inspection-modal.ds-sheet::backdrop {
+  background: var(--ds-scrim);
+  backdrop-filter: none;
+}
+@media (min-width: 701px) {
+  html[data-page="realtime"] body dialog.inspection-modal.ds-sheet {
+    max-width: 96vw;
+    max-height: 90dvh;
+  }
+}
+html[data-page="realtime"] body .inspection-head {
+  padding: 16px 16px 8px 24px;
+  border: 0;
+}
+html[data-page="realtime"] body .inspection-head h2 {
+  font: var(--ds-type-headline-sm);
+  letter-spacing: -0.01em;
+  font-synthesis: none;
+}
+html[data-page="realtime"] body .inspection-body h3 {
+  color: var(--ds-on-surface);
+  font: var(--ds-type-title-sm);
+  font-weight: 600;
+}
+html[data-page="realtime"] body .status-explanations article {
+  background: var(--ds-inset);
+  border: 0;
+  border-radius: var(--ds-shape-md);
+}
+html[data-page="realtime"] body .status-explanations article > span {
+  color: var(--ds-on-surface-muted);
+}
+html[data-page="realtime"] body .status-explanations article > strong {
+  font: 300 22px / 1.3 var(--ds-font-display);
+  font-synthesis: none;
+}
+html[data-page="realtime"] body .status-explanations strong.normal { color: var(--ds-on-success-container); }
+html[data-page="realtime"] body .status-explanations strong.warning { color: var(--ds-warning); }
+html[data-page="realtime"] body .status-explanations strong.danger { color: var(--ds-error); }
+/* Output views: a segmented control. */
+html[data-page="realtime"] body .output-tabs {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 4px;
+  background: var(--ds-surface-container-high);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+}
+html[data-page="realtime"] body .output-tabs button {
+  position: relative;
+  min-height: 32px;
+  padding: 0 18px;
+  color: var(--ds-on-surface-variant);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+  cursor: pointer;
+  transition: color var(--ds-dur-2) var(--ds-ease), background-color var(--ds-dur-2) var(--ds-ease);
+}
+html[data-page="realtime"] body .output-tabs button.active {
+  color: var(--ds-on-surface);
+  background: var(--ds-thumb);
+  box-shadow: var(--ds-elev-1);
+}
+html[data-page="realtime"] body .trend-detail-card {
+  border-radius: var(--ds-shape-md);
+}
+html[data-page="realtime"] body :is(.trend-detail-card th, .trend-detail-card td, .risk-decision-row) {
+  border-color: var(--ds-outline-variant);
+}
+html[data-page="realtime"] body :is(.trend-detail-card thead, .trend-detail-card th small, .trend-detail-card header > span, .trend-channel) {
+  font-size: 12px;
+}
+html[data-page="realtime"] body .trend-channel-switch button {
+  color: var(--ds-on-surface-variant);
+  background: var(--ds-surface-container-high);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  cursor: pointer;
+}
+html[data-page="realtime"] body .trend-channel-switch button[aria-pressed="true"] {
+  color: var(--ds-on-secondary-container);
+  background: var(--ds-secondary-container);
+}
+html[data-page="realtime"] body .inspection-body .p2-kv {
+  border-color: var(--ds-outline-variant);
+}
+html[data-page="realtime"] body :is(.network-input-rail .network-feature-name, .network-feature-value) {
+  font-size: 12px;
+}
+
+/* ---------- Standalone controls (shown outside the suite) ---------- */
+html[data-page="realtime"] body .source-controls {
+  background: transparent;
+  border: 0;
+}
+html[data-page="realtime"] body .source-controls button {
+  min-height: 36px;
+  padding: 0 16px;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container-high);
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+}
+html[data-page="realtime"] body .source-controls #playButton {
+  color: var(--ds-on-primary);
+  background: var(--ds-primary);
+}
+html[data-page="realtime"] body .source-badge {
+  color: var(--ds-on-surface-variant);
+}
+
+/* ---------- Short laptop windows: 12px captions inside the same row budget ---------- */
+@media (min-width: 1000px) {
+  html[data-page="realtime"] body :is(.real-input-row, .real-input-head) {
+    grid-template-columns: minmax(0, 1fr) 46px 46px 36px;
+    gap: 5px;
+  }
+  html[data-page="realtime"] body .output-panel > .panel-head h2 {
+    font-size: 14px;
+  }
+  html[data-page="realtime"] body .output-panel .status-pill {
+    font-size: 12px;
+  }
+  html[data-page="realtime"] body :is(#featureSummary .summary-label, #featureSummary .summary-count span, #riskSummary .summary-label) {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  html[data-page="realtime"] body .output-detail-button {
+    min-height: 36px;
+  }
+}
+@media (min-width: 1000px) and (max-height: 760px) {
+  html[data-page="realtime"] body .metric-tile {
+    min-height: 42px;
+    padding-block: 3px;
+    gap: 1px;
+  }
+  html[data-page="realtime"] body .alert-feed {
+    padding-block: 2px 6px;
+  }
+  html[data-page="realtime"] body .output-detail-button {
+    min-height: 34px;
+    margin-block: 2px 8px;
+  }
+  html[data-page="realtime"] body .trend-summary-row {
+    padding-block: 4px;
+  }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 700px) {
+  /* Title and the two icon buttons share the first row; the model picker takes the second. */
+  html[data-page="realtime"] body .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 4px 4px 8px 12px;
+  }
+  html[data-page="realtime"] body .topbar .brand-block {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  html[data-page="realtime"] body .topbar .run-state {
+    display: contents;
+  }
+  html[data-page="realtime"] body .topbar .demo-controls {
+    flex: none;
+  }
+  /* The readings have room for a wider trace on a phone. */
+  html[data-page="realtime"] body .real-input-name {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+  html[data-page="realtime"] body .real-input-spark {
+    width: 72px;
+    height: 20px;
+  }
+  html[data-page="realtime"] body .topbar :is(button.model-select, a.backlink) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html[data-page="realtime"] body .topbar .ds-select {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  html[data-page="realtime"] body .topbar .ds-select__button {
+    width: 100%;
+    min-height: 48px;
+    justify-content: space-between;
+  }
+  html[data-page="realtime"] body :is(.panel, .inspection-modal) .zoom-btn {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+  html[data-page="realtime"] body .output-detail-button {
+    min-height: 48px;
+  }
+  html[data-page="realtime"] body .output-tabs button {
+    min-height: 40px;
+  }
+  html[data-page="realtime"] body .trend-channel-switch button {
+    min-height: 40px;
+  }
+  /* Sheet title and its close button share one row in every detail view. */
+  html[data-page="realtime"] body .inspection-head {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 4px 20px;
+  }
+  html[data-page="realtime"] body .inspection-head h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 22px;
+  }
+  html[data-page="realtime"] body .inspection-head > div {
+    display: flex;
+    align-items: center;
+    flex: none;
+    width: auto;
+  }
+  /* The trend sheet keeps the full phone width like every other sheet. */
+  html[data-page="realtime"] body #inspectionModal.ds-sheet:has([data-detail="features"]:not([hidden])) {
+    width: 100%;
+    max-width: none;
+  }
+  /* Neuron sheet: full channel names instead of 48px traces, and a figure wide enough for its
+     fixed label margins (150px + 124px in the renderer); it pans sideways inside the sheet. */
+  html[data-page="realtime"] body .network-input-rail .network-feature-label {
+    grid-template-columns: minmax(0, 1fr) auto 6px;
+  }
+  html[data-page="realtime"] body .network-input-rail .network-feature-spark {
+    display: none;
+  }
+  html[data-page="realtime"] body .network-input-rail .network-feature-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html[data-page="realtime"] body .neural-detail-body .neural-detail-surface {
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    scrollbar-width: thin;
+  }
+  html[data-page="realtime"] body .neural-detail-surface > :is(#networkDetailCanvas, #networkOverlay) {
+    right: auto;
+    width: max(100%, 600px);
+  }
+}
+/* Narrow summary columns (96px at 1366): two-line English captions and three read-outs still fit. */
+@media (min-width: 1000px) and (max-width: 1439px) {
+  html[data-page="realtime"] body .pipeline-grid .trend-summary-row {
+    padding-block: 2px;
+  }
+  html[data-page="realtime"] body .pipeline-grid .trend-summary-row strong {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  html[data-page="realtime"] body .pipeline-grid .trend-summary-row.is-dual strong,
+  html[data-page="realtime"] body .pipeline-grid .trend-summary-row.is-empty strong {
+    font-size: 13px;
+  }
+  html[data-page="realtime"] body .pipeline-grid .trend-summary-note {
+    margin-bottom: 0;
+  }
+  /* Life models write longer English captions ("Thermal efficiency − baseline"): a wider text
+     column and tighter leading keep the note and three read-outs inside the card without scroll. */
+  html[data-page="realtime"] body .pipeline-grid .pipeline-summary {
+    padding: 2px 8px 4px;
+  }
+  html[data-page="realtime"] body .pipeline-grid :is(.trend-summary-note, .trend-summary-row > span) {
+    line-height: 1.2;
+  }
+  html[data-page="realtime"] body .pipeline-grid .trend-summary-row {
+    padding-block: 1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-page="realtime"] body :is(.status-pill, .zoom-btn, .real-input-row, .alert-summary, .output-detail-button, .output-tabs button, .model-select) {
+    transition: none !important;
+  }
+}
+
+/* Keep the compact research-method descriptors on one line in the model menu. */
+html[data-page="realtime"] .ds-menu__item:is([data-value^="v5_"], [data-value^="v6_"]) .ds-menu__note {
+  white-space: nowrap;
+}
+
+/* ---------- Inference details: the left summary card breathes ----------
+   The note and its read-outs share the card's full height instead of stacking at the top;
+   in a short window the rows fall back to their own height, so nothing scrolls. */
+html[data-page="realtime"] body .pipeline-grid #featureSummary {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 14px 10px;
+}
+html[data-page="realtime"] body .pipeline-grid #featureSummary .trend-summary-note {
+  flex: none;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  letter-spacing: 0.01em;
+}
+html[data-page="realtime"] body .pipeline-grid #featureSummary .trend-summary-row {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 0;
+  max-height: 68px;
+  padding-block: 4px;
+}
+html[data-page="realtime"] body .pipeline-grid #featureSummary .trend-summary-row > span {
+  margin: 0;
+}
+html[data-page="realtime"] body .pipeline-grid #featureSummary .trend-summary-row strong small {
+  margin-left: 3px;
+}
+@media (min-width: 1000px) and (max-width: 1439px) {
+  html[data-page="realtime"] body .pipeline-grid #featureSummary {
+    padding: 4px 10px 6px;
+  }
+  html[data-page="realtime"] body .pipeline-grid #featureSummary .trend-summary-row {
+    gap: 1px;
+    padding-block: 2px;
+  }
+  html[data-page="realtime"] body .pipeline-grid #featureSummary .trend-summary-note {
+    margin-bottom: 1px;
+    padding-bottom: 1px;
+  }
+}
+
+/* Field waiting state belongs to the neural renderer; no placeholder nodes or stale labels. */
+html[data-field-live="true"] .neural-overlay[data-state="waiting"] { display:grid;place-items:center;padding:20px; }
+html[data-field-live="true"] .neural-overlay[data-state="waiting"] .nn-empty { position:static;transform:none;padding:0;border:0;background:transparent;color:var(--ds-on-surface-variant);font-size:13px;line-height:1.7;max-width:22em;text-align:center; }
+html[data-field-live="true"] #riskSummary[data-tone="normal"] .risk-word { color:var(--ds-on-surface); }
+html[data-field-live="true"] #riskSummary[data-tone="watch"] .risk-word { color:var(--ds-warning); }
+html[data-field-live="true"] #riskSummary[data-tone="alarm"] .risk-word { color:var(--ds-error); }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html data-page="experiments" data-theme="light" lang="zh-CN">
+  <head>
+    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/i18n.js"></script>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>HA 训练工作台</title>
+    <link href="/static/css/tokens.css" rel="stylesheet" />
+    <link href="/static/css/phase2.css" rel="stylesheet" />
+    <script>
+      window.__wbRecord = fetch("/api/real/experiments").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      window.__wbResearch = fetch("/static/research/life-research.json?v=20261123-v10").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    </script>
+    <link as="style" href="/static/css/ds-system.css?v=20261127-interaction" rel="preload" />
+    <link as="font" crossorigin href="/static/fonts/DSBodyCopy-Regular.woff2" rel="preload" type="font/woff2" />
+    <link as="font" crossorigin href="/static/fonts/DSBodyHeadline-Thin.woff2" rel="preload" type="font/woff2" />
+    <link as="script" href="/static/vendor/plotly.min.js" rel="preload" />
+    <script defer src="/static/js/shared/translations.js"></script>
+    <script defer src="/static/js/shared/common.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/ds-motion.js?v=20261127-interaction"></script>
+    <script defer src="/static/js/shared/stable_dom.js?v=20261127-orbit"></script>
+    <script defer src="/static/js/components/studio_nav.js?v=20261127-orbit"></script>
+    <script defer src="/static/js/pages/workbench.js?v=20261128-chart-restore"></script>
+    <link href="/static/css/theme.css" rel="stylesheet" />
+    <link href="/static/css/studio-header.css?v=20261127-nav" rel="stylesheet" />
+    <link href="/static/css/depuy-synthes.css?v=20261127-interaction" rel="stylesheet" />
+    <link href="/static/css/workbench.css?v=20261127-orbit" rel="stylesheet" />
+      <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
+</head>
+  <body>
+    <div hidden id="phase2Error" role="status"></div>
+    <main class="wb" data-ds-ripple-all>
+      <header aria-label="工作台导航" class="studio-header">
+        <h1 class="studio-title" id="wbTitle">训练工作台</h1>
+        <span></span>
+        <div class="studio-actions">
+          <details class="studio-more" id="workbenchMore">
+            <summary aria-label="更多操作" title="更多操作"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg></summary>
+            <div class="studio-menu">
+              <a href="/workbench/realtime-ann" id="wbMenuRealtime">实时预测</a>
+              <button id="languageToggle" type="button">English</button>
+              <button id="themeToggle" type="button">浅色</button>
+            </div>
+          </details>
+        </div>
+      </header>
+      <section class="studio-content wb-sheet" id="wbSheet" aria-live="polite"></section>
+    </main>
+  </body>
+</html>

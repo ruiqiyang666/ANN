@@ -1,0 +1,1052 @@
+(() => {
+  "use strict";
+  const { $, api, guard, escape: e } = P2;
+  const MODEL_KEY = "phase2ChatModel";
+  const THINK_KEY = "phase2ChatThink";
+  const say = (zh, en) => (window.HAi18n?.get() === "en" ? en : zh);
+  let connected = false,
+    companyLive = false,
+    busy = false,
+    models = [],
+    messages = [],
+    pending = null,
+    controller = null,
+    paintQueued = false,
+    timer = 0;
+
+  let equipmentScope = null,
+    queuedContext = null;
+  const conversations = new Map();
+  const scopeKey = () => equipmentScope || "real";
+  const ICONS = {
+    overview:
+      '<ellipse cx="10" cy="5" rx="6" ry="2.5"/><path d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/>',
+    day: '<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v4M13 2v4M7 12h2"/>',
+    threshold:
+      '<path d="M2 14h16M2 6h16" stroke-dasharray="2 2"/><path d="M3 12l4-5 3 3 3-6 4 9"/>',
+    sample: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>',
+    life: '<path d="M10 3a7 7 0 1 0 7 7"/><path d="M10 6v4h4M14 3h3v3"/>',
+    status: '<path d="M2 10h3l2-5 3 10 2-5h6"/>',
+    plan: '<path d="M4 4h12v13H4zM7 8h6M7 11h6M7 14h3"/>',
+  };
+  // Questions span the whole dataset; only the last one is about the page sample.
+  const REAL_PROMPTS = [
+    {
+      icon: "overview",
+      title: ["数据概况", "Data overview"],
+      desc: ["覆盖日期、记录时长与运行最久的日子", "Coverage, recorded hours, busiest days"],
+      prompt: [
+        "现在一共有哪些实测数据？覆盖哪些日期，哪几天带电运行最久？",
+        "What instrument data is available? Which dates are covered and which days ran longest?",
+      ],
+    },
+    {
+      icon: "day",
+      title: ["最新一天巡检", "Latest day check"],
+      desc: ["带电时长、阈值越界与数据质量", "Energized time, exceedances, data quality"],
+      prompt: [
+        "检查数据中最新一天的运行情况：带电时长、阈值越界和数据质量，列出最需要关注的问题。",
+        "Review the latest day in the data: energized time, threshold exceedances and data quality. List what needs attention most.",
+      ],
+    },
+    {
+      icon: "threshold",
+      title: ["越界排查", "Threshold review"],
+      desc: ["最近一周越界最多的参数与最长片段", "Most-exceeded inputs and longest episodes"],
+      prompt: [
+        "数据最后一周里哪些参数越界最多？最长的越界片段是什么时候、持续多久？",
+        "In the last week of data, which inputs exceeded thresholds most, and when was the longest episode?",
+      ],
+    },
+    {
+      icon: "sample",
+      title: ["检查当前样本", "Review this sample"],
+      desc: ["页面所选这一秒的 28 项读数", "The 28 readings of the selected second"],
+      prompt: [
+        "检查当前样本的 28 项读数，指出超出阈值的参数，区分瞬时越界与尚未确认的故障。",
+        "Review the 28 readings of the current sample. Point out exceedances without treating them as confirmed faults.",
+      ],
+    },
+  ];
+  const EQUIPMENT_PROMPTS = [
+    {
+      icon: "life",
+      title: ["理解剩余时间", "Understand remaining life"],
+      desc: ["剩余带电时间与预测范围", "Remaining energized life and range"],
+      prompt: [
+        "解释这台设备的剩余带电时间及预测范围；若无数据请说明，不推算日历故障日期。",
+        "Explain this equipment’s remaining energized life and range. State if data is missing; do not infer a calendar failure date.",
+      ],
+    },
+    {
+      icon: "status",
+      title: ["检查设备状态", "Review equipment status"],
+      desc: ["读数与预测中需要关注的参数", "Readings and predictions that need attention"],
+      prompt: [
+        "结合这台设备的读数与预测，指出需要关注的参数，区分异常证据与推测。没有读数时给出接入检查项。",
+        "Review this equipment’s readings and predictions. Separate anomaly evidence from hypotheses. If data is missing, suggest connection checks.",
+      ],
+    },
+    {
+      icon: "plan",
+      title: ["梳理维护计划", "Review maintenance plans"],
+      desc: ["结合已录入的计划建议下一步", "Next checks from the recorded plans"],
+      prompt: [
+        "结合这台设备的维护计划，建议下一步检查。手动计划不代表已执行维护。",
+        "Suggest next checks using this equipment’s maintenance plans. Manual plans are not proof of completed maintenance.",
+      ],
+    },
+    {
+      icon: "overview",
+      title: ["改看实测数据", "Look at instrument data"],
+      desc: ["实测数据的覆盖范围与概况", "Coverage of the instrument data"],
+      prompt: [
+        "实测数据覆盖哪些日期？哪几天带电运行最久？",
+        "Which dates does the instrument data cover, and which days ran longest?",
+      ],
+    },
+  ];
+  const icon = (name) =>
+    `<svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[name] || ICONS.overview}</svg>`;
+  function replay() {
+    return equipmentScope
+      ? window.parent.HAportal.getChatEquipmentContext(equipmentScope)
+      : P2RealContext.read();
+  }
+  function openContext(context = {}) {
+    const next = context.deviceId || null;
+    if (next && !["sim-spray-01", "spray-02", "spray-03", "spray-04"].includes(next)) return false;
+    if (busy) {
+      queuedContext = { deviceId: next, prompt: context.prompt || "" };
+      drawContext();
+      return true;
+    }
+    conversations.set(scopeKey(), { messages, draft: $("questionInput").value });
+    equipmentScope = next;
+    const saved = conversations.get(scopeKey());
+    messages = saved?.messages || [];
+    const draft = saved?.draft || "";
+    const prompt = String(context.prompt || "").slice(0, 6000);
+    $("questionInput").value =
+      prompt && prompt !== draft
+        ? [draft, prompt].filter(Boolean).join("\n").slice(0, 6000)
+        : draft;
+    queuedContext = null;
+    render();
+    drawContext();
+    updateComposer();
+    autosize();
+    $("questionInput").focus({ preventScroll: true });
+    return true;
+  }
+  window.P2Chat = { openContext, isBusy: () => busy, getScope: () => equipmentScope };
+
+  // Escape first, then apply the small Markdown subset local models usually emit.
+  function inline(text) {
+    return text
+      .split(/(`[^`\n]+`)/g)
+      .map((part) =>
+        /^`[^`\n]+`$/.test(part)
+          ? `<code>${part.slice(1, -1)}</code>`
+          : part
+              .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+              .replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, "$1<em>$2</em>"),
+      )
+      .join("");
+  }
+
+  // One HTML string per top-level block, so a streaming answer can update only its last block.
+  function blocks(source) {
+    const lines = e(source).replace(/\r\n?/g, "\n").split("\n");
+    const item = /^\s*([-*+]|\d+[.)])\s+/;
+    const html = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^\s*```/.test(line)) {
+        const code = [];
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+        i++;
+        html.push(`<pre><code>${code.join("\n")}</code></pre>`);
+        continue;
+      }
+      const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (heading) {
+        const level = Math.min(5, heading[1].length + 2);
+        html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+        i++;
+        continue;
+      }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+        html.push("<hr>");
+        i++;
+        continue;
+      }
+      if (
+        /^\s*\|.*\|\s*$/.test(line) &&
+        i + 1 < lines.length &&
+        /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])
+      ) {
+        const cells = (text) =>
+          text
+            .trim()
+            .replace(/^\||\|$/g, "")
+            .split("|")
+            .map((cell) => inline(cell.trim()));
+        const head = cells(line);
+        const body = [];
+        i += 2;
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) body.push(cells(lines[i++]));
+        html.push(
+          `<div class="md-table"><table><thead><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`,
+        );
+        continue;
+      }
+      if (item.test(line)) {
+        const ordered = /^\s*\d/.test(line),
+          first = parseInt(line, 10);
+        const entries = [];
+        while (i < lines.length && item.test(lines[i])) {
+          entries.push(lines[i++].replace(item, ""));
+          while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !item.test(lines[i]))
+            entries[entries.length - 1] += " " + lines[i++].trim();
+        }
+        const start = ordered && first > 1 ? ` start="${first}"` : "";
+        const tag = ordered ? "ol" : "ul";
+        html.push(
+          `<${tag}${start}>${entries.map((entry) => `<li>${inline(entry)}</li>`).join("")}</${tag}>`,
+        );
+        continue;
+      }
+      if (/^&gt;\s?/.test(line)) {
+        const quote = [];
+        while (i < lines.length && /^&gt;\s?/.test(lines[i]))
+          quote.push(lines[i++].replace(/^&gt;\s?/, ""));
+        html.push(`<blockquote>${inline(quote.join("<br>"))}</blockquote>`);
+        continue;
+      }
+      if (!line.trim()) {
+        i++;
+        continue;
+      }
+      const paragraph = [line];
+      i++;
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !/^\s*(```|#{1,6}\s|&gt;|\|)/.test(lines[i]) &&
+        !item.test(lines[i])
+      )
+        paragraph.push(lines[i++]);
+      html.push(`<p>${inline(paragraph.join("<br>"))}</p>`);
+    }
+    return html;
+  }
+  const markdown = (source) => blocks(source).join("");
+
+  // Keep source IDs in the raw conversation for server verification, but hide
+  // protocol markup in the answer, streaming preview and copied text alike.
+  function displayAnswer(content, partial = false) {
+    let text = String(content || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "");
+    text = text.replace(/[ \t]*\[E\d+(?:\s*[,，]\s*E?\d+)*\](?!\()/g, "");
+    if (partial) text = text.replace(/(?:<t(?:h(?:i(?:n(?:k>?)?)?)?)?|[ \t]*\[(?:E\d*(?:\s*[,，]\s*E?\d*)*)?)$/i, "");
+    return text;
+  }
+  function answer(content) {
+    return markdown(displayAnswer(content).trim());
+  }
+
+  const TOOL_LABELS = {
+    get_data_coverage: ["数据覆盖范围", "Data coverage"],
+    get_instrument_snapshot: ["样本读数", "Sample readings"],
+    get_parameter_statistics: ["参数统计", "Parameter statistics"],
+    get_parameter_trend: ["参数趋势", "Parameter trend"],
+    find_threshold_events: ["阈值越界", "Threshold events"],
+    get_data_quality: ["数据质量", "Data quality"],
+    get_threshold_rules: ["阈值规则", "Threshold rules"],
+    get_equipment_status: ["设备状态", "Equipment status"],
+    find_gun_change_candidates: ["换枪推断", "Gun-change candidates"],
+    get_gun_usage_periods: ["喷枪使用时段", "Gun usage periods"],
+    get_day_summary: ["单日运行概况", "Day summary"],
+    compare_periods: ["时段对比", "Period comparison"],
+    rank_parameter_days: ["按天参数排名", "Daily parameter ranking"],
+    compare_event_context: ["异常前后对比", "Event context"],
+  };
+  const short = (t) => (typeof t === "string" ? t.replace("T", " ").slice(5, 16) : "");
+  function toolLine(step) {
+    const [zh, en] = TOOL_LABELS[step.name] || [step.name, step.name];
+    const a = step.arguments || {};
+    const fields = [].concat(a.fields || a.field || []).filter((f) => f && f !== "all");
+    const range = a.start ? `${short(a.start)} → ${short(a.end)}` : a.time ? short(a.time) : "";
+    const day = a.date ? a.date : "";
+    const detail = [fields.join(", "), range || day].filter(Boolean).join(" · ");
+    return `<li class="${step.ok ? "is-done" : "is-failed"}"><i aria-hidden="true"></i><span>${e(say(zh, en))}</span>${detail ? `<small>${e(detail)}</small>` : ""}${step.ok ? "" : `<small class="step-error">${e(step.error || "")}</small>`}</li>`;
+  }
+  function steps(list, live, activity) {
+    if (!list?.length && !live) return "";
+    const ok = (list || []).filter((s) => s.ok).length;
+    const seconds = (list || []).reduce((sum, s) => sum + (s.seconds || 0), 0);
+    const summary = live
+      ? say("查询过程", "Query steps")
+      : say(
+          `查询了 ${ok} 项数据 · ${seconds.toFixed(1)} 秒`,
+          `Queried ${ok} source${ok === 1 ? "" : "s"} · ${seconds.toFixed(1)}s`,
+        );
+    const current =
+      live && activity
+        ? `<li class="is-active"><i aria-hidden="true"></i><span>${e(activity)}</span></li>`
+        : "";
+    return `<details class="agent-steps"${live ? " open" : ""}><summary><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>${e(summary)}</summary><ol>${(list || []).map(toolLine).join("")}${current}</ol></details>`;
+  }
+  function verifyBadge(m) {
+    const v = m.stats?.verification;
+    if (!v || (!v.checked && !v.unverified?.length && !v.causal?.length)) return "";
+    const revised = m.stats.revised ? say(" · 已自动修正", " · auto-corrected") : "";
+    const warn = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6v5M10 14v.5"/></svg>`;
+    const causal = v.causal?.length
+      ? `<span class="verify-badge is-warn" title="${e(
+          say(
+            `这些句子把原因或故障判断写成了确定事实：${v.causal.join("；")}。实测数据只显示同一时段的变化，请作为推测并现场核实。`,
+            `These sentences state a cause or fault verdict as fact: ${v.causal.join("; ")}. Instrument data only show co-occurring changes; treat them as hypotheses to verify on site.`,
+          ),
+        )}">${warn}${e(say(`${v.causal.length} 处原因判断未经数据证实`, `${v.causal.length} unproven cause statement${v.causal.length === 1 ? "" : "s"}`))}</span>`
+      : "";
+    if (!v.unverified.length) {
+      if (!v.checked) return causal;
+      const title = say(
+        `已检查 ${v.checked} 处数值与本轮查询的一致性，并检查原因是否写成确定事实；自动检查不能证明推测本身正确。`,
+        `Checked ${v.checked} figures against this turn's query results and looked for causes stated as fact. This does not prove any hypothesis.`,
+      );
+      return `<span class="verify-badge is-ok" title="${e(title)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3 3 7-7"/></svg>${e(say(`已核对 ${v.checked} 处数字`, `${v.checked} figures checked`))}${revised}</span>${causal}`;
+    }
+    const title = say(
+      "这些数字没有在查询结果中找到，可能是模型换算或记错，请用跳转按钮核对原始数据。",
+      "These figures were not found in the query results; the model may have converted or misremembered them. Check the raw data via the links.",
+    );
+    return `<span class="verify-badge is-warn" title="${e(title)}">${warn}${e(say(`${v.unverified.length} 处未找到出处：`, `${v.unverified.length} unsourced: `))}${e(v.unverified.join("、"))}${revised}</span>${causal}`;
+  }
+  function links(list, index) {
+    if (!list?.length) return "";
+    return `<div class="agent-links">${list
+      .map(
+        (l, i) =>
+          `<button type="button" data-message="${index}" data-link="${i}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15l4-5 3 3 4-6 3 4"/></svg>${e(l.label)}</button>`,
+      )
+      .join("")}</div>`;
+  }
+  function statsLine(m) {
+    const s = m.stats;
+    if (!s) return "";
+    const title = s.tokens_per_second ? `${s.tokens_per_second} tok/s` : "";
+    return `<small class="agent-stats" title="${e(title)}">${e(`${s.seconds} ${say("秒", "s")}`)}</small>`;
+  }
+  function openLink(link) {
+    if (!link?.start) return;
+    const portal = window.parent !== window ? window.parent.HAportal : null;
+    if (portal?.exploreData) return portal.exploreData(link.start, link.end, link.fields || []);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("phase2SimpleDataView")) || {};
+      const fieldKeys = link.fields?.length ? link.fields : ["Voltage", "Current"];
+      sessionStorage.setItem(
+        "phase2SimpleDataView",
+        JSON.stringify({ ...saved, start: link.start, end: link.end, fieldKeys, tab: "trends" }),
+      );
+    } catch {}
+    location.href = "/data/?view=trends";
+  }
+
+  const clock = (time) =>
+    new Date(time).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+
+  function pendingLabel() {
+    const seconds = Math.round((Date.now() - pending.started) / 1000);
+    if (pending.queued) return say(`等待模型空闲 · ${seconds} 秒`, `Waiting for the model · ${seconds}s`);
+    if (pending.revising && !pending.text)
+      return say(
+        `正在核对数字与结论并修正 · ${seconds} 秒`,
+        `Checking figures and conclusions · ${seconds}s`,
+      );
+    if (pending.text) return say(`正在生成 · ${seconds} 秒`, `Generating · ${seconds}s`);
+    if (pending.reasoning) return say(`正在分析结果 · ${seconds} 秒`, `Analyzing results · ${seconds}s`);
+    return pending.tools.length
+      ? say(`正在查询数据 · ${seconds} 秒`, `Querying data · ${seconds}s`)
+      : say(`正在分析问题 · ${seconds} 秒`, `Reading the question · ${seconds}s`);
+  }
+  function pendingActivity() {
+    if (pending.text) return "";
+    if (pending.revising)
+      return say("核对数字与原因表述，重新组织回答", "Checking figures and causes, revising the answer");
+    return pending.tools.length
+      ? say("根据结果继续查询或组织回答", "Reading results")
+      : say("理解问题，选择要查询的数据", "Choosing what to query");
+  }
+  // ---- Streaming -----------------------------------------------------------------------
+  // A small text reserve smooths token bursts, with the reveal rate following
+  // arrivals. Completed Markdown blocks are cached; only the current block grows.
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let flowing = false,
+    flowAt = 0;
+  function queueToken(text) {
+    if (!pending) return;
+    const now = performance.now();
+    pending.text += text;
+    pending.lastTokenAt = now;
+    pending.releaseAt ??= now + 180;
+    if (pending.arrivalAt == null) {
+      pending.arrivalAt = now;
+      pending.arrivalChars = pending.text.length;
+    } else if (now - pending.arrivalAt >= 180) {
+      const rate = (pending.text.length - pending.arrivalChars) * 1000 / (now - pending.arrivalAt);
+      pending.arrivalRate = (pending.arrivalRate ?? 45) * 0.6 + Math.min(260, Math.max(12, rate)) * 0.4;
+      pending.arrivalAt = now;
+      pending.arrivalChars = pending.text.length;
+    }
+    paint();
+  }
+  function resetReveal() {
+    Object.assign(pending, { text: "", shown: 0, renderedShown: -1, releaseAt: null,
+      arrivalAt: null, arrivalChars: 0, arrivalRate: undefined, displayRate: undefined,
+      lastTokenAt: undefined, metaDirty: true });
+  }
+  function paint() {
+    if (flowing || !pending) return;
+    flowing = true;
+    flowAt = performance.now();
+    requestAnimationFrame(flow);
+  }
+  function flow(now) {
+    flowing = false;
+    if (!pending) return;
+    const seconds = Math.min(0.05, Math.max(0.001, (now - flowAt) / 1000));
+    flowAt = now;
+    const waiting = pending.text.length - pending.shown;
+    if (waiting < 0) pending.shown = pending.text.length;
+    else if (waiting > 0) {
+      if (calm.matches) pending.shown = pending.text.length;
+      else if (now >= (pending.releaseAt ?? 0)) {
+        // Keep a small reserve instead of draining each token faster than the
+        // model produces it. The rate follows arrivals; a genuine upstream pause
+        // releases the reserve, and completion drains the remaining text.
+        const rate = pending.arrivalRate ?? 45;
+        const reserve = !pending.complete && now - pending.lastTokenAt < 350
+          ? Math.min(48, Math.max(4, rate * 0.28)) : 0;
+        const available = waiting;
+        const target = pending.complete ? Math.min(320, Math.max(60, waiting / 0.7))
+          : Math.min(260, Math.max(10, rate * 0.94 + (waiting - reserve) * 0.8));
+        pending.displayRate ??= 45;
+        pending.displayRate += (target - pending.displayRate) * Math.min(1, seconds * 5);
+        pending.shown += Math.min(available, pending.displayRate * seconds);
+      }
+    }
+    const shown = Math.floor(pending.shown);
+    if (shown !== pending.renderedShown || pending.metaDirty) {
+      const box = $("chatScroll");
+      const pinned = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      updatePending();
+      pending.renderedShown = shown;
+      pending.metaDirty = false;
+      if (pinned) box.scrollTop = box.scrollHeight;
+    }
+    if (pending.shown < pending.text.length || (!pending.complete && now - pending.lastTokenAt < 450)) {
+      flowing = true;
+      requestAnimationFrame(flow);
+    } else pending.settle?.();
+  }
+  // The answer is complete: let the reveal finish (briefly) before the final markup replaces it.
+  function settled() {
+    if (pending) pending.complete = true;
+    if (!pending || pending.shown >= pending.text.length) return Promise.resolve();
+    return new Promise((done) => {
+      const reply = pending;
+      let timer;
+      const finish = () => { clearTimeout(timer); done(); };
+      reply.settle = finish;
+      const hidden = () => {
+        if (pending !== reply || document.visibilityState === "hidden") {
+          reply.shown = reply.text.length;
+          finish();
+        } else timer = setTimeout(hidden, 500);
+      };
+      timer = setTimeout(hidden, 500);
+      paint();
+    });
+  }
+  // What is shown so far. A surrogate pair is never split, and emphasis or code that is still
+  // open is closed for display, so its markers do not flash as literal characters.
+  function shownText() {
+    let end = Math.floor(pending.shown);
+    const code = pending.text.charCodeAt(end - 1);
+    if (code >= 0xd800 && code <= 0xdbff) end++;
+    let text = pending.text.slice(0, end);
+    text = text.replace(/[*`]+$/, "");
+    // A table shows once its header and rule have arrived, then row by row; a heading once its
+    // text starts. Until then the raw pipes and hashes stay out of sight.
+    const rows = text.split("\n");
+    if (rows.length > 1 && rows.at(-1) === "") rows.pop(); // the line break after the latest row
+    let first = rows.length;
+    while (first > 0 && /^\s*\|/.test(rows[first - 1])) first--;
+    const run = rows.length - first;
+    if (run) {
+      const ruled = run >= 2 && /^\s*\|?\s*:?-{2,}/.test(rows[first + 1]) && (run > 2 || /\|\s*$/.test(rows[first + 1]));
+      if (!ruled) rows.length = first;
+      else if (!/^\s*\|.*\|\s*$/.test(rows.at(-1))) rows.pop();
+      text = rows.join("\n");
+    } else if (/^#{1,6}\s*$/.test(rows.at(-1))) text = rows.slice(0, -1).join("\n");
+    const line = text.slice(text.lastIndexOf("\n") + 1);
+    if (!/^\s*```/.test(line)) {
+      if ((line.match(/`/g) || []).length % 2) text += "`";
+      else if ((line.match(/\*\*/g) || []).length % 2) text += "**";
+    }
+    return displayAnswer(text, true);
+  }
+  function closedPrefix(source) {
+    let offset = 0, closed = 0, fenced = false;
+    for (const line of source.split("\n")) {
+      const next = offset + line.length + 1;
+      if (/^\s*```/.test(line)) fenced = !fenced;
+      else if (!fenced && !line.trim() && next <= source.length) closed = next;
+      offset = next;
+    }
+    return closed;
+  }
+  function syncBlock(node, next) {
+    if (node.nodeType === 3 && next.nodeType === 3) {
+      if (next.data.startsWith(node.data)) node.appendData(next.data.slice(node.data.length));
+      else node.data = next.data;
+      return;
+    }
+    if (node.nodeType !== next.nodeType || node.nodeName !== next.nodeName) {
+      node.replaceWith(next.cloneNode(true));
+      return;
+    }
+    if (node.nodeName === "OL") {
+      const start = next.getAttribute("start");
+      if (start == null) node.removeAttribute("start"); else node.setAttribute("start", start);
+    }
+    const children = [...next.childNodes];
+    children.forEach((child, index) => {
+      const existing = node.childNodes[index];
+      if (existing) syncBlock(existing, child); else node.append(child.cloneNode(true));
+    });
+    while (node.childNodes.length > children.length) node.lastChild.remove();
+  }
+  function streamInto(host, source) {
+    let cache = host._stream;
+    if (!cache || !source.startsWith(cache.prefix)) cache = host._stream = { prefix: "", frozen: [] };
+    if (cache.source === source) return;
+    cache.source = source;
+    let tail = source.slice(cache.prefix.length);
+    const boundary = closedPrefix(tail);
+    if (boundary) {
+      cache.frozen.push(...blocks(tail.slice(0, boundary)));
+      cache.prefix += tail.slice(0, boundary);
+      tail = tail.slice(boundary);
+    }
+    const list = [...cache.frozen, ...blocks(tail)];
+    const nodes = host.children;
+    for (let i = 0; i < list.length; i++) {
+      const node = nodes[i];
+      if (node && node._src === list[i]) continue;
+      const holder = document.createElement("template");
+      holder.innerHTML = list[i];
+      const next = holder.content.firstElementChild;
+      if (!next) continue;
+      if (node && node.tagName === next.tagName) {
+        // Paragraphs, emphasis, list items and table rows keep their DOM nodes.
+        syncBlock(node, next);
+        node._src = list[i];
+      } else {
+        next._src = list[i];
+        if (node) node.replaceWith(next);
+        else {
+          next.classList.add("md-in");
+          host.append(next);
+        }
+      }
+    }
+    while (host.children.length > list.length) host.lastElementChild.remove();
+  }
+
+  function updatePending() {
+    if (!pending) return;
+    const body = document.querySelector(".chat-message.is-pending .message-body");
+    if (!body) return;
+    tick();
+    // Keep message and details nodes mounted: replacing them restarts entry
+    // animations on every token and discards the reader's collapsed sections.
+    const updateHTML = (node, html) => {
+      if (node._streamHTML === html) return;
+      node.innerHTML = html;
+      node._streamHTML = html;
+    };
+    const activity = pendingActivity();
+    updateHTML(
+      body.querySelector(".agent-steps ol"),
+      pending.tools.map(toolLine).join("") +
+        (activity ? `<li class="is-active"><i aria-hidden="true"></i><span>${e(activity)}</span></li>` : ""),
+    );
+    let reply = body.querySelector(".markdown");
+    const typing = body.querySelector(".typing");
+    const text = pending.text ? shownText() : "";
+    if (text) {
+      typing?.remove();
+      if (!reply) {
+        reply = document.createElement("div");
+        reply.className = "markdown is-streaming";
+        body.append(reply);
+      }
+      streamInto(reply, text);
+    } else {
+      reply?.remove();
+      if (!typing) body.insertAdjacentHTML("beforeend", '<div class="typing" aria-label="正在生成回答"><i></i><i></i><i></i></div>');
+    }
+  }
+
+  const johnAvatar =
+    '<span class="avatar" aria-hidden="true"><img src="/static/img/vega.svg?v=20261127-orbit" alt="" /></span>';
+  // `from`: messages from this index on are new and animate in; so does the pending answer
+  // when `arriving`. Everything else is redrawn in place without replaying its entrance.
+  function render({ from = Infinity, arriving = false } = {}) {
+    const empty = messages.length === 0 && !pending;
+    $("chatWelcome").hidden = !empty;
+    $("chatMain").classList.toggle("is-empty", empty);
+    const waiting = pending
+      ? `<article class="chat-message assistant is-pending${arriving ? " is-new" : ""}">${johnAvatar}<div class="message-body"><header><strong>Vega</strong><span class="model-tag">${e(pending.model)}</span><small id="pendingTimer">${e(pendingLabel())}</small></header>${steps(pending.tools, true, pendingActivity())}<div class="typing" aria-label="正在生成回答"><i></i><i></i><i></i></div></div></article>`
+      : "";
+    const last = messages.length - 1;
+    $("conversation").innerHTML =
+      messages
+        .map((m, index) => {
+          if (pending?.retryIndex === index) return waiting;
+          if (m.role === "user")
+            return `<article class="chat-message user${index >= from ? " is-new" : ""}"><div class="bubble">${e(m.content)}</div><small>${clock(m.time)}</small></article>`;
+          if (m.error)
+            return `<article class="chat-message assistant is-error"><span class="avatar" aria-hidden="true">!</span><div class="message-body"><header><strong>${e(say("未能生成回答", "No answer"))}</strong><small>${clock(m.time)}</small></header><p>${e(m.content)}</p><div class="message-actions"><button type="button" data-retry="${index}">${e(say("重试", "Retry"))}</button></div></div></article>`;
+          const regenerate =
+            index === last && !pending
+              ? `<button type="button" data-retry="${index}">${e(say("重新生成", "Regenerate"))}</button>`
+              : "";
+          return `<article class="chat-message assistant">${johnAvatar}<div class="message-body"><header><strong>Vega</strong><span class="model-tag">${e(m.model)}</span><small>${clock(m.time)}</small>${statsLine(m)}</header>${steps(m.tools, false)}<div class="markdown">${answer(m.content)}</div>${links(m.links, index)}<footer class="message-footer">${verifyBadge(m)}<div class="message-actions"><button type="button" data-copy="${index}">${e(say("复制", "Copy"))}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
+        })
+        .join("") + (pending?.retryIndex == null ? waiting : "");
+  }
+
+  function scrollToEnd() {
+    const box = $("chatScroll");
+    requestAnimationFrame(() => box.scrollTo({ top: box.scrollHeight, behavior: "smooth" }));
+  }
+
+  function autosize() {
+    const input = $("questionInput");
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 200) + "px";
+  }
+
+  function updateComposer() {
+    const input = $("questionInput");
+    input.disabled = false;
+    input.placeholder = say("输入你的问题…", "Ask a question…");
+    $("sendMessage").hidden = busy;
+    $("stopMessage").hidden = !busy;
+    $("sendMessage").disabled = !connected || busy || !input.value.trim();
+    $("chatModel").disabled = !connected || busy;
+    $("newChat").disabled = busy;
+    document.querySelectorAll("[data-prompt]").forEach((b) => {
+      b.disabled = busy;
+      b.setAttribute("aria-disabled", String(busy));
+    });
+  }
+
+  function drawContext() {
+    const equipment = !!equipmentScope;
+    const simulated = equipmentScope === "sim-spray-01";
+    const deviceName = equipment ? say("喷涂设备 ", "Spray unit ") + equipmentScope.slice(-2) : "";
+    $("contextScope").textContent = equipment ? deviceName : say("实测数据", "Instrument data");
+    // Keep equipment availability visible without a dataset-summary line.
+    $("contextDescription").hidden = !equipment;
+    $("contextDescription").textContent = equipment
+      ? simulated
+        ? (companyLive ? say("公司现场", "Company live data") : say("模拟数据", "Simulation"))
+        : say("暂无数据", "No readings")
+      : "";
+    $("contextToReal").hidden = !equipment;
+    $("contextToReal").disabled = busy;
+    $("contextToReal").textContent = say("切换到实测数据", "Use instrument data");
+    $("contextQueued").hidden = !queuedContext;
+    $("contextQueued").textContent = queuedContext
+      ? say("当前回答完成后切换对话范围", "Switching context after the current answer")
+      : "";
+    const pick = (pair) => say(pair[0], pair[1]);
+    $("starterPrompts").innerHTML = (equipment ? EQUIPMENT_PROMPTS : REAL_PROMPTS)
+      .map(
+        (p) =>
+          `<button type="button" data-prompt="${e(p.prompt[0])}" data-prompt-en="${e(p.prompt[1])}"${busy ? " disabled" : ""}><span class="prompt-icon">${icon(p.icon)}</span><strong>${e(pick(p.title))}</strong><small>${e(pick(p.desc))}</small></button>`,
+      )
+      .join("");
+  }
+
+  function welcomeLabels() {
+    const en = window.HAi18n?.get() === "en";
+    document.querySelectorAll("[data-zh]").forEach((el) => {
+      el.textContent = el.dataset[en ? "en" : "zh"];
+    });
+    drawContext();
+    updateComposer();
+    $("connectionState").textContent =
+      $("connectionPill").dataset.state === "checking"
+        ? say("正在检查本地模型", "Checking model")
+        : connected
+          ? say("已连接", "Connected")
+          : say("未连接", "Offline");
+  }
+
+  async function check() {
+    $("connectionPill").dataset.state = "checking";
+    $("connectionState").textContent = say("正在检查本地模型", "Checking model");
+    let s;
+    try {
+      s = await api("/api/agent/status");
+    } catch {
+      s = { connected: false, service_running: false, models: [], message: "无法读取连接状态" };
+    }
+    connected = !!s.connected;
+    companyLive = s.mode === 'company_live';
+    models = s.models || [];
+    $("connectionPill").dataset.state = connected
+      ? "online"
+      : s.service_running
+        ? "partial"
+        : "offline";
+    $("connectionState").textContent = connected
+      ? say("已连接", "Connected")
+      : say("未连接", "Offline");
+    $("connectionPill").title = s.message || (connected ? "本地模型已连接" : "本地模型未连接");
+    $("connectionDetail").textContent =
+      s.message ||
+      (connected ? `${models.length} 个本地模型可用` : "请启动本地 Ollama 后重新检查。");
+    const current = $("chatModel").value,
+      preferred = localStorage.getItem(MODEL_KEY);
+    $("chatModel").innerHTML = models.length
+      ? models.map((m) => `<option value="${e(m)}">${e(m)}</option>`).join("")
+      : "<option>等待连接本地模型</option>";
+    for (const choice of [current, preferred, s.default_model])
+      if (models.includes(choice)) {
+        $("chatModel").value = choice;
+        break;
+      }
+    updateComposer();
+    drawContext();
+  }
+
+  function tick() {
+    const label = $("pendingTimer");
+    if (label && pending) label.textContent = pendingLabel();
+  }
+
+  // Page context tells the agent what "this sample" or "this range" means.
+  function agentContext(context) {
+    const out = {};
+    if (context?.data_source === "equipment") {
+      for (const key of ["device_id", "session_id", "simulation_model", "maintenance_plans"])
+        out[key] = context[key];
+    } else if (context?.source) {
+      out.source = context.source;
+      out.time = context.time;
+    }
+    try {
+      const view = window.parent !== window ? window.parent.HAportal?.getDataView?.() : null;
+      if (view) out.data_view = view;
+    } catch {}
+    return out;
+  }
+
+  async function stream(body, onEvent, signal) {
+    const r = await fetch("/api/agent/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Phase2-Request": "1" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!r.ok) {
+      let t = await r.text();
+      try {
+        t = JSON.parse(t).detail || t;
+      } catch {}
+      throw Error(t);
+    }
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        for (const line of lines) if (line.trim()) onEvent(JSON.parse(line));
+        if (done) break;
+      }
+      if (buffer.trim()) onEvent(JSON.parse(buffer));
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  async function ask(retryIndex = null) {
+    const retrying = retryIndex != null;
+    const userIndex = retrying ? retryIndex - 1 : messages.length - 1;
+    if (messages[userIndex]?.role !== "user") return;
+    const model = $("chatModel").value;
+    const record = (reply) => {
+      if (retrying) messages[retryIndex] = reply;
+      else messages.push(reply);
+    };
+    busy = true;
+    controller = new AbortController();
+    pending = {
+      model,
+      requestId: Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, "0")).join(""),
+      started: Date.now(),
+      retryIndex,
+      tools: [],
+      links: [],
+      text: "",
+      shown: 0,
+      reasoning: false,
+    };
+    updateComposer();
+    render({ from: retrying ? Infinity : userIndex, arriving: true });
+    if (!retrying) scrollToEnd();
+    clearInterval(timer);
+    timer = setInterval(tick, 1000);
+    const context = messages[userIndex].context || replay();
+    let failure = null,
+      stats = null;
+    try {
+      // The sample travels in `context`; prefixing it to messages made models treat
+      // the sample's source folder as the whole dataset.
+      const history = messages
+        .slice(0, userIndex + 1)
+        .filter((m, index, turns) => !m.error && !m.stopped && !(m.role === "user" && (turns[index + 1]?.error || turns[index + 1]?.stopped)))
+        .map(({ role, content }) => ({ role, content: content.slice(0, 6000) }))
+        .slice(-23);
+      await stream(
+        {
+          model,
+          language: say("zh", "en"),
+          think: localStorage.getItem(THINK_KEY) === "1",
+          messages: history,
+          context: agentContext(context),
+          request_id: pending.requestId,
+          continuation: messages[userIndex].continuation,
+        },
+        (event) => {
+          if (event.type === "queued") pending.queued = true;
+          else if (event.type === "running") pending.queued = false;
+          else if (event.type === "token") queueToken(event.text);
+          else if (event.type === "retract") {
+            resetReveal();
+          } else if (event.type === "revise") {
+            resetReveal();
+            pending.revising = true;
+          } else if (event.type === "thinking") {
+            // A provider may emit reasoning even with its switch off. Keep one
+            // activity state; do not paint the same draft in two separate areas.
+            if (pending.reasoning) return;
+            pending.reasoning = true;
+          }
+          else if (event.type === "tool") pending.tools.push(event);
+          else if (event.type === "link") {
+            const identity = (link) => JSON.stringify([link.start, link.end, link.fields, link.view]);
+            if (!pending.links.some((link) => identity(link) === identity(event)) && pending.links.length < 4)
+              pending.links.push(event);
+          } else if (event.type === "done") stats = event;
+          else if (event.type === "error") failure = event.message;
+          if (event.type !== "token") pending.metaDirty = true;
+          paint();
+        },
+        controller.signal,
+      );
+    } catch (error) {
+      if (error.name !== "AbortError")
+        failure = error.message || "本地模型未返回结果，请检查连接后重试。";
+    }
+    const stopped = controller.signal.aborted;
+    if (!stopped && !failure) await settled();
+    if (!stopped && !failure && !stats)
+      failure = say("回答传输中断，请重试。", "The answer was interrupted. Please retry.");
+    if (pending.text.trim() && (!failure || stopped)) {
+      record({
+        role: "assistant",
+        content: pending.text,
+        tools: pending.tools,
+        links: pending.links,
+        stats,
+        stopped,
+        model,
+        time: Date.now(),
+      });
+    } else {
+      record({
+        role: "assistant",
+        error: true,
+        content: stopped
+          ? say("已停止生成。", "Generation stopped.")
+          : failure || say("模型没有给出回答。", "The model returned no answer."),
+        time: Date.now(),
+      });
+    }
+    clearInterval(timer);
+    controller = null;
+    pending = null;
+    busy = false;
+    const box = $("chatScroll");
+    const pinned = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    render();
+    if (pinned) box.scrollTop = box.scrollHeight;
+    updateComposer();
+    if (queuedContext) openContext(queuedContext);
+  }
+
+  async function send(text) {
+    const question = (text ?? $("questionInput").value).trim();
+    if (!connected || busy || !question) return;
+    busy = true;
+    updateComposer();
+    // Resolve the selected context before sending, so retries retain this exact sample.
+    let context;
+    try {
+      if (equipmentScope) context = replay();
+      else {
+        const sample = await api(`/api/real/monitor?${P2RealContext.query()}`);
+        context = P2RealContext.write(sample.source.id, sample.timestamp);
+      }
+      drawContext();
+    } catch (error) {
+      busy = false;
+      updateComposer();
+      P2.fail(error);
+      if (queuedContext) openContext(queuedContext);
+      return;
+    }
+    messages.push({
+      role: "user",
+      content: question.slice(0, 6000),
+      time: Date.now(),
+      context,
+      continuation: [...messages].reverse().find((m) => m.stats?.continuation)?.stats.continuation,
+    });
+    $("questionInput").value = "";
+    autosize();
+    await ask();
+  }
+
+  async function copy(text, button) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      document.body.append(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    button.textContent = "已复制";
+    setTimeout(() => (button.textContent = "复制"), 1500);
+  }
+
+  guard(async () => {
+    $("contextToReal").onclick = () => openContext();
+    $("refreshConnection").onclick = guard(check);
+    $("newChat").onclick = () => {
+      if (busy) return;
+      messages = [];
+      render();
+      $("questionInput").value = "";
+      autosize();
+      updateComposer();
+      $("questionInput").focus();
+    };
+    $("chatModel").onchange = () => localStorage.setItem(MODEL_KEY, $("chatModel").value);
+    $("chatThink").checked = localStorage.getItem(THINK_KEY) === "1";
+    $("chatThink").onchange = () =>
+      localStorage.setItem(THINK_KEY, $("chatThink").checked ? "1" : "0");
+    const stop = () => {
+      if (!pending) return;
+      fetch("/api/agent/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Phase2-Request": "1" },
+        body: JSON.stringify({ request_id: pending.requestId }),
+        keepalive: true,
+      }).catch(() => {});
+      controller?.abort();
+    };
+    $("stopMessage").onclick = stop;
+    window.addEventListener("pagehide", stop);
+    $("chatForm").onsubmit = (ev) => {
+      ev.preventDefault();
+      guard(send)();
+    };
+    $("questionInput").oninput = () => {
+      autosize();
+      updateComposer();
+    };
+    $("questionInput").onkeydown = (ev) => {
+      // Enter also confirms IME candidates; only a plain Enter sends.
+      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing && ev.keyCode !== 229) {
+        ev.preventDefault();
+        guard(send)();
+      }
+    };
+    $("conversation").onclick = guard(async (ev) => {
+      const linkButton = ev.target.closest("[data-link]");
+      if (linkButton)
+        return openLink(
+          messages[Number(linkButton.dataset.message)]?.links?.[Number(linkButton.dataset.link)],
+        );
+      const copyButton = ev.target.closest("[data-copy]");
+      if (copyButton) return copy(displayAnswer(messages[Number(copyButton.dataset.copy)].content).trim(), copyButton);
+      const retry = ev.target.closest("[data-retry]");
+      if (retry && !busy && connected) {
+        const index = Number(retry.dataset.retry);
+        if (
+          Number.isInteger(index) &&
+          (messages[index]?.error || index === messages.length - 1) &&
+          messages[index - 1]?.role === "user"
+        )
+          await ask(index);
+      }
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!event.target.closest("#chatSettings")) $("chatSettings").open = false;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") $("chatSettings").open = false;
+    });
+    // Starter cards are re-rendered per scope, so listen on their container.
+    $("starterPrompts").onclick = (event) => {
+      const button = event.target.closest("[data-prompt]");
+      if (!button || busy) return;
+      $("questionInput").value =
+        window.HAi18n?.get() === "en" ? button.dataset.promptEn : button.dataset.prompt;
+      autosize();
+      updateComposer();
+      $("questionInput").focus();
+    };
+    P2.bindPrefs(welcomeLabels);
+    welcomeLabels();
+    window.addEventListener("phase2:visible", () => {
+      drawContext();
+      autosize();
+    });
+    window.addEventListener("phase2:real-context", drawContext);
+    window.addEventListener("resize", autosize);
+    setInterval(() => {
+      if (!connected && !busy && !document.hidden && !window.__haPortalHidden) guard(check)();
+    }, 15000);
+    render();
+    await check();
+  })();
+})();

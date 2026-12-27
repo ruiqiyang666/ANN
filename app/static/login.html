@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN" data-page="access" data-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>登录 · DePuy Synthes</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('haTheme')==='dark'?'dark':'light';document.documentElement.lang=localStorage.getItem('haLang')==='en'?'en':'zh-CN';}catch{}</script>
+  <link rel="icon" href="/static/img/depuy-synthes-lockup.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/ds-system.css">
+  <link rel="stylesheet" href="/static/css/accounts.css?v=20261201-v6">
+  <script src="/static/js/pages/accounts.js?v=20261201-v11" defer></script>
+</head>
+<body data-access="login">
+  <header class="access-top"><span class="access-brand" role="img" aria-label="DePuy Synthes"></span><div class="access-tools"><button type="button" id="accessTheme">深色</button><button type="button" id="accessLanguage">EN</button></div></header>
+  <main class="login-layout">
+    <aside class="access-visual" aria-label="Equipment care">
+      <div class="access-visual-copy"><span class="access-eyebrow">Equipment care</span><h2 data-t="platform">设备运维平台</h2><p data-t="platform_note">从现场数据到提前预警，让设备状态清晰可见。</p></div>
+      <div class="access-visual-foot"><span data-t="data_label">现场数据与历史追溯</span><span data-t="prediction_label">模型预测与提前预警</span><span data-t="trace_label">协作管理与操作记录</span></div>
+    </aside>
+    <section class="login-panel">
+      <div class="login-heading"><span class="access-eyebrow" data-t="workspace">团队工作区</span><h1 data-t="sign_in">登录工作区</h1></div>
+      <form id="loginForm" class="account-form">
+        <label><span data-t="username">账号</span><input id="loginUsername" name="username" autocomplete="username" required maxlength="48" spellcheck="false" autocapitalize="none"></label>
+        <label><span data-t="password">密码</span><span class="password-field"><input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="128"><button type="button" class="reveal" data-reveal="loginPassword" data-t="show">显示</button></span></label>
+        <p id="loginMessage" class="form-message" role="status" hidden></p>
+        <button class="primary-button" id="loginSubmit" type="submit" data-t="sign_in">登录工作区</button>
+      </form>
+      <button type="button" class="text-button" id="loginHelp" data-t="need_access">需要开通账号或重置密码？</button>
+      <p id="accessHelp" class="access-help" data-t="contact_admin" hidden>请联系管理者或开发者开通账号、重置密码。</p>
+      <div class="login-footer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-t="access_note">按工作职责分配访问权限。</span></div>
+    </section>
+  </main>
+  <footer class="access-bottom"><span>DePuy Synthes</span><span data-t="equipment_workspace">设备监测与预测工作区</span></footer>
+</body></html>

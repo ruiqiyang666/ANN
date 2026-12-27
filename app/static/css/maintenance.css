@@ -1,0 +1,510 @@
+/* Maintenance calendar: a month sheet with event chips, a daily agenda beside it,
+ * and the plan form as a dialog (bottom sheet on phones). Built by components/maintenance.js. */
+.maintenance-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+.maintenance-view :is(h2, h3, p) {
+  margin: 0;
+}
+
+/* ---------- Toolbar ---------- */
+.maintenance-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.maintenance-month-heading {
+  min-width: 0;
+  margin-right: auto;
+}
+.maintenance-toolbar h2 {
+  font: var(--ds-type-headline);
+  letter-spacing: -0.02em;
+  font-synthesis: none;
+}
+.maintenance-toolbar p {
+  margin-top: 2px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+}
+.maintenance-month-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--ds-surface-container-high);
+  border-radius: var(--ds-shape-full);
+}
+.maintenance-month-controls #monthToday {
+  color: var(--ds-on-surface);
+}
+.suggestion-jump.ds-chip {
+  color: var(--ds-on-secondary-container);
+  background: var(--ds-secondary-container);
+  border-color: transparent;
+}
+#planNotice {
+  flex: none;
+  padding: 10px 16px;
+  color: var(--ds-on-error-container);
+  background: var(--ds-error-container);
+  border-radius: var(--ds-shape-md);
+  font: var(--ds-type-body-sm);
+}
+
+/* ---------- Month ---------- */
+.maintenance-layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  min-height: 0;
+}
+.maintenance-calendar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ds-card);
+  border-radius: var(--ds-shape-xl);
+  box-shadow: var(--ds-card-shadow);
+}
+.calendar-weekdays {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 14px 0 10px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+  text-align: center;
+}
+/* Hairlines are the gaps of the grid: one pixel of the outline colour between the cells. */
+.calendar-days {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  min-height: 0;
+  background: var(--ds-outline-variant);
+  border-top: 1px solid var(--ds-outline-variant);
+}
+.calendar-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px;
+  overflow: hidden;
+  container-type: size;
+  color: var(--ds-on-surface);
+  background: var(--ds-card);
+  border: 0;
+  border-radius: 0;
+  transition: background-color var(--ds-dur-1) linear;
+}
+.calendar-day:hover {
+  background: color-mix(in srgb, var(--ds-on-surface) 6%, var(--ds-card));
+}
+.calendar-day[data-outside="true"] {
+  color: var(--ds-on-surface-muted);
+  background: var(--ds-surface-container-low);
+}
+:root[data-theme="light"] .calendar-day[data-outside="true"] {
+  background: var(--ds-inset);
+}
+.calendar-day[aria-pressed="true"] {
+  background: var(--ds-primary-container);
+}
+.calendar-day:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--ds-focus);
+  outline-offset: -3px;
+}
+.calendar-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font: var(--ds-type-label);
+  transition: background-color var(--ds-dur-2) var(--ds-ease), color var(--ds-dur-2) var(--ds-ease);
+}
+.calendar-day[aria-pressed="true"] .calendar-number {
+  color: var(--ds-on-primary-container);
+  font-weight: 600;
+}
+.calendar-day[data-today="true"] .calendar-number {
+  color: var(--ds-on-primary);
+  background: var(--ds-primary);
+  font-weight: 600;
+}
+/* Event chip. */
+.calendar-caption {
+  flex: none;
+  width: 100%;
+  padding: 2px 8px;
+  overflow: hidden;
+  color: var(--ds-on-secondary-container);
+  background: var(--ds-secondary-container);
+  border-radius: var(--ds-shape-xs);
+  font: var(--ds-type-label-sm);
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.calendar-caption[data-status="urgent"] {
+  color: var(--ds-on-error-container);
+  background: var(--ds-error-container);
+}
+.calendar-caption[data-status="complete"] {
+  color: var(--ds-on-success-container);
+  background: var(--ds-success-container);
+}
+.calendar-caption.is-suggested {
+  color: var(--ds-on-surface-variant);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ds-outline);
+}
+.calendar-day small {
+  position: absolute;
+  top: 12px;
+  right: 22px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+}
+.calendar-markers {
+  position: absolute;
+  top: 17px;
+  right: 8px;
+  display: flex;
+  gap: 3px;
+}
+.calendar-markers i,
+.calendar-legend i {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--ds-on-surface-muted);
+  border-radius: 50%;
+}
+i[data-status="urgent"] { background: var(--ds-error); }
+i[data-status="planned"] { background: var(--ds-secondary); }
+i[data-status="complete"] { background: transparent; border: 2px solid var(--ds-success); }
+i[data-status="suggested"] { background: transparent; border: 1.5px dashed var(--ds-on-surface-variant); }
+.calendar-legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 12px 20px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+  font-weight: 400;
+  border-top: 1px solid var(--ds-outline-variant);
+}
+.calendar-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Agenda ---------- */
+.maintenance-agenda {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  padding: 20px;
+  background: var(--ds-surface-container);
+  border-radius: var(--ds-shape-xl);
+}
+.maintenance-agenda > header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+}
+.maintenance-agenda > header > div {
+  min-width: 0;
+  margin-right: auto;
+}
+.agenda-kicker {
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+}
+.maintenance-agenda h2 {
+  margin-top: 4px;
+  font: var(--ds-type-headline-sm);
+  font-synthesis: none;
+}
+#agendaCount {
+  display: block;
+  margin-top: 4px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+}
+.maintenance-agenda .ds-select__button {
+  min-height: 36px;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container-highest);
+  font-size: 13px;
+}
+#calendarBack {
+  display: none;
+}
+#agendaList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin-top: 16px;
+  overflow: auto;
+}
+.agenda-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+.agenda-empty h3 {
+  font: var(--ds-type-title);
+}
+.agenda-empty p {
+  max-width: 30ch;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+  line-height: 1.7;
+}
+.agenda-empty .ds-btn {
+  margin-top: 8px;
+}
+.agenda-item {
+  flex: none;
+  min-height: 0;
+  padding: 14px 16px;
+  background: var(--ds-card);
+  border-radius: var(--ds-shape-md);
+}
+:root:not([data-theme="light"]) .agenda-item {
+  background: var(--ds-surface-container-high);
+}
+.agenda-item h3 {
+  overflow: hidden;
+  color: var(--ds-on-surface);
+  font: var(--ds-type-title-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agenda-item[data-status="urgent"] h3 { color: var(--ds-error); }
+.agenda-item[data-status="cancelled"] h3 { color: var(--ds-on-surface-muted); text-decoration: line-through; }
+.agenda-meta {
+  margin-top: 4px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-body-sm);
+  font-size: 12px;
+}
+.agenda-note {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--ds-on-surface-variant);
+  font: var(--ds-type-body-sm);
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.agenda-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 -4px -10px;
+}
+.agenda-actions button:not(.ds-btn) {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--ds-link);
+  background: none;
+  border: 0;
+  border-radius: var(--ds-shape-full);
+  font: var(--ds-type-label);
+  transition: background-color var(--ds-dur-1) linear;
+}
+.agenda-actions button:not(.ds-btn):hover {
+  background: color-mix(in srgb, var(--ds-link) 10%, transparent);
+}
+.agenda-actions .proposal-confirm {
+  margin-left: 10px;
+}
+/* A proposal is a draft: outlined, not filled, until someone confirms it. */
+:root .agenda-proposal {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ds-outline);
+}
+.proposal-kicker {
+  margin-bottom: 4px;
+  color: var(--ds-on-surface-variant);
+  font: var(--ds-type-label-sm);
+}
+.agenda-proposal .agenda-note {
+  -webkit-line-clamp: 3;
+}
+.plc-evidence { margin-top: 8px; color: var(--ds-on-surface-variant); font: var(--ds-type-body-sm); overflow-wrap: anywhere; }
+.plc-evidence summary { cursor: pointer; color: var(--ds-link); padding: 4px 0; }
+.plc-evidence summary:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.plc-evidence p { margin: 6px 0 0; line-height: 1.6; }
+#agendaPages {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  color: var(--ds-on-surface-muted);
+  font: var(--ds-type-label-sm);
+}
+
+/* ---------- Plan form ---------- */
+:root dialog.plan-dialog.ds-sheet {
+  width: min(520px, calc(100vw - 32px));
+  padding: 8px 24px 20px;
+  overflow: auto;
+}
+.plan-dialog form {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.plan-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  margin-right: -12px;
+}
+.plan-dialog h2 {
+  margin: 0;
+  font: var(--ds-type-headline-sm);
+  font-synthesis: none;
+}
+.plan-dialog label {
+  display: block;
+  margin: 14px 0 6px;
+  color: var(--ds-on-surface-variant);
+  font: var(--ds-type-label);
+}
+.plan-dialog :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  color: var(--ds-on-surface);
+  background: var(--ds-surface-container-lowest);
+  border: 1px solid var(--ds-outline-soft);
+  border-radius: var(--ds-shape-md);
+  font: var(--ds-type-body);
+  transition: border-color var(--ds-dur-2) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease);
+}
+:root:not([data-theme="light"]) .plan-dialog :is(input, select, textarea) {
+  background: var(--ds-surface-container-high);
+}
+.plan-dialog :is(input, select, textarea):hover {
+  border-color: var(--ds-outline);
+}
+.plan-dialog :is(input, select, textarea):focus {
+  border-color: var(--ds-focus);
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--ds-focus);
+}
+.plan-dialog textarea {
+  resize: vertical;
+}
+.plan-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.plan-form-row > div {
+  min-width: 0;
+}
+.plan-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+#planFormError {
+  margin: 12px 0 0;
+  color: var(--ds-error);
+  font: var(--ds-type-body-sm);
+}
+
+/* ---------- Sizes ---------- */
+@media (max-width: 1100px) {
+  .maintenance-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  .maintenance-agenda { padding: 16px; }
+}
+@media (max-width: 850px) {
+  .maintenance-layout { display: flex; }
+  .maintenance-calendar { flex: 1; min-height: 400px; }
+  .maintenance-agenda { display: none; flex: 1; align-self: stretch; }
+  .maintenance-view[data-mobile-pane="agenda"] .maintenance-calendar { display: none; }
+  .maintenance-view[data-mobile-pane="agenda"] .maintenance-agenda { display: flex; }
+  #calendarBack { display: inline-flex; margin: -4px 0 0 -8px; }
+  .maintenance-toolbar { flex-wrap: wrap; }
+  .maintenance-month-heading { flex: 1 0 100%; }
+  .maintenance-toolbar h2 { font: var(--ds-type-headline-sm); }
+  .maintenance-month-controls .ds-btn { min-width: 44px; min-height: 44px; }
+  #planAdd { min-height: 48px; margin-left: auto; }
+  .suggestion-jump { order: 3; min-height: 40px; }
+  .calendar-day { padding: 4px 2px; }
+  .calendar-number { width: 26px; height: 26px; }
+  .calendar-day small { top: 9px; right: 4px; }
+  .calendar-markers { position: static; height: 7px; margin: 2px 0 0 6px; }
+  .calendar-caption { padding: 1px 4px; }
+  .agenda-actions button { min-height: 44px !important; }
+  .maintenance-agenda .ds-select__button { min-height: 44px; }
+  .plan-dialog footer .ds-btn { flex: 1; min-height: 48px; }
+}
+@media (max-width: 700px) {
+  :root dialog.plan-dialog.ds-sheet { width: 100%; padding-inline: 20px; }
+}
+@media (max-height: 740px) and (min-width: 851px) {
+  .maintenance-view { gap: 10px; }
+  .maintenance-toolbar { min-height: 48px; }
+  .maintenance-toolbar h2 { font: var(--ds-type-headline-sm); }
+  .calendar-weekdays { padding: 8px 0 6px; }
+  .calendar-day { padding: 3px 6px; gap: 1px; }
+  .calendar-number { width: 24px; height: 24px; }
+  .calendar-markers { top: 12px; }
+  .calendar-day small { top: 7px; }
+  .calendar-caption { padding-block: 0; }
+  .calendar-legend { padding-block: 8px; }
+}
+/* Date, task and count must not compete for the six-row calendar's height. */
+@container (max-height: 62px) {
+  .calendar-number { width: 22px; height: 22px; }
+  .calendar-caption { padding-block: 0; line-height: 1.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-day,
+  .calendar-number { transition: none; }
+}
