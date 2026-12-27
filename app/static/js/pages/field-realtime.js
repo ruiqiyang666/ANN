@@ -10,6 +10,7 @@
   let connected = false;
   let busy = false;
   let pollTimer = 0, closed = false;
+  let stream = null, sseBlockedUntil = 0;
   const POLL_MS = 500;
   let initialized = false;
   let inference = {};
@@ -155,39 +156,91 @@
     }
   }
 
+  function applyReply(reply, requestedModel) {
+    if (requestedModel !== selectedModel) return;
+    readings = reply.values;
+    connected = reply.connected;
+    inference = reply.inference || {};
+    historyRows = reply.window?.rows || [];
+    observationStamp = reply.window?.timestamp || reply.generated_at;
+    if (!connected) {
+      if (inference.status !== 'stalled') inference = {status:'offline',reason:'采集服务不可用'};
+      historyRows = [];
+    }
+    render();
+  }
+
+  function closeStream() {
+    if (stream) {
+      stream.close();
+      stream = null;
+    }
+  }
+
+  function openStream() {
+    if (closed || document.hidden || window.__haPortalHidden || typeof EventSource === 'undefined' || Date.now() < sseBlockedUntil) {
+      return false;
+    }
+    closeStream();
+    clearTimeout(pollTimer);
+    const requestedModel = selectedModel;
+    const url = '/api/real/stream?model=' + encodeURIComponent(requestedModel) + '&interval=0.5';
+    try {
+      const es = new EventSource(url);
+      stream = es;
+      es.addEventListener('snapshot', event => {
+        if (stream !== es || closed) return;
+        try {
+          applyReply(JSON.parse(event.data), requestedModel);
+        } catch {}
+      });
+      es.onerror = () => {
+        if (stream !== es) return;
+        closeStream();
+        sseBlockedUntil = Date.now() + 10000;
+        if (!closed) poll();
+      };
+      return true;
+    } catch {
+      sseBlockedUntil = Date.now() + 10000;
+      return false;
+    }
+  }
+
   async function poll() {
     if (busy || closed) return;
     clearTimeout(pollTimer);
-    if (document.hidden || window.__haPortalHidden) { pollTimer = setTimeout(poll, POLL_MS); return; }
+    if (document.hidden || window.__haPortalHidden) { closeStream(); pollTimer = setTimeout(poll, POLL_MS); return; }
     busy = true;
     const began = performance.now();
     await loadModelConfig();
+    if (!closed && !stream && Date.now() >= sseBlockedUntil && openStream()) {
+      busy = false;
+      return;
+    }
     const requestedModel = selectedModel;
     try {
       const reply = await P2.api("/api/real/field-snapshot?model=" + encodeURIComponent(requestedModel), {signal:AbortSignal.timeout(8000)});
-      if (requestedModel !== selectedModel) return;
-      readings = reply.values;
-      connected = reply.connected;
-      inference = reply.inference || {};
-      historyRows = reply.window?.rows || [];
-      observationStamp = reply.window?.timestamp || reply.generated_at;
-      if (!connected) {
-        if (inference.status !== 'stalled') inference = {status:'offline',reason:'采集服务不可用'};
-        historyRows = [];
-      }
+      applyReply(reply, requestedModel);
     } catch (error) {
       if (requestedModel !== selectedModel) return;
       connected = false;historyRows=[];
       inference = {status: "connection_error", reason: "看板连接中断，正在重试"};
+      render();
     } finally {
       busy = false;
-      if (requestedModel === selectedModel) render();
-      if (!closed) pollTimer = setTimeout(poll, requestedModel !== selectedModel ? 0 : Math.max(50, POLL_MS - (performance.now() - began)));
+      if (!closed && !stream) {
+        pollTimer = setTimeout(poll, requestedModel !== selectedModel ? 0 : Math.max(50, POLL_MS - (performance.now() - began)));
+      }
     }
   }
   model.options[0].value = "active";
   model.disabled = true;
-  model.onchange = () => { selectedModel=model.value;remember();inference={status:'warming_up',reason:'正在切换模型'};render();poll(); };
+  model.onchange = () => {
+    selectedModel=model.value;remember();inference={status:'warming_up',reason:'正在切换模型'};render();
+    closeStream();
+    if (!openStream()) poll();
+  };
   for (const button of document.querySelectorAll("[data-inspect]")) {
     button.onclick = () => {
       const kind = button.dataset.inspect;
@@ -235,8 +288,8 @@
   P2.bindPrefs(render);
   render();
   poll();
-  window.addEventListener('phase2:visible', poll);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-  window.addEventListener('pagehide', () => { closed = true; clearTimeout(pollTimer); });
+  window.addEventListener('phase2:visible', () => { if (!stream) poll(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeStream(); else if (!stream) poll(); });
+  window.addEventListener('pagehide', () => { closed = true; closeStream(); clearTimeout(pollTimer); });
   window.addEventListener('pageshow', event => { if (event.persisted) { closed = false; poll(); } });
 })();

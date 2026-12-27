@@ -1,13 +1,16 @@
 """Application assembly; page and legacy static URLs remain compatible."""
 
+import asyncio
+import json
 import os
 import sys
 
 sys.dont_write_bytecode = True
 import torch  # noqa: F401 -- initialize native libraries before NumPy/PyArrow
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, Response, JSONResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from domain.contract import ROOT
 from domain.portal_assets import PortalAssets
 from api.runtime import create_runtime
@@ -154,6 +157,38 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
                 raise HTTPException(422, "Invalid replay speed")
             return mock_observer.control(playing=body.playing, speed=body.speed)
 
+        @app.get("/api/real/stream")
+        async def mock_real_stream(
+            request: Request,
+            model: str = "booth2_display",
+            interval: float = Query(1.0, ge=0.5, le=5.0),
+            max_events: int | None = Query(default=None, ge=1, le=100),
+        ):
+            if model not in ("active", "booth2_display", "unconfigured"):
+                raise HTTPException(422, "Unknown model")
+
+            async def event_generator():
+                sent = 0
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    payload = await run_in_threadpool(mock_observer.snapshot, model)
+                    yield f"event: snapshot\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                    sent += 1
+                    if max_events is not None and sent >= max_events:
+                        break
+                    await asyncio.sleep(interval)
+
+            return StreamingResponse(
+                event_generator(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "X-Accel-Buffering": "no",
+                },
+            )
+
     elif field_live:
         from api.field_inference import FieldObserver
 
@@ -168,6 +203,35 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
         app.router.add_event_handler("startup", observer.start)
         app.router.add_event_handler("shutdown", observer.close)
         app.add_api_route("/api/real/field-snapshot", observer.snapshot, methods=["GET"])
+
+        @app.get("/api/real/stream")
+        async def live_real_stream(
+            request: Request,
+            model: str = "active",
+            interval: float = Query(1.0, ge=0.5, le=5.0),
+            max_events: int | None = Query(default=None, ge=1, le=100),
+        ):
+            async def event_generator():
+                sent = 0
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    payload = await run_in_threadpool(observer.snapshot, model)
+                    yield f"event: snapshot\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                    sent += 1
+                    if max_events is not None and sent >= max_events:
+                        break
+                    await asyncio.sleep(interval)
+
+            return StreamingResponse(
+                event_generator(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "X-Accel-Buffering": "no",
+                },
+            )
 
     def demo_page():
         if local_mock:

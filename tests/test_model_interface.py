@@ -1,10 +1,12 @@
-"""Stage 1 contract, unified-app, and RBAC tests for the Phase2 Dashboard."""
+"""Backend contract, SSE streaming, isolated timeout guard, storage bounds, and RBAC tests."""
 
 from datetime import datetime
+import json
 import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "app"))
@@ -13,17 +15,34 @@ sys.path.insert(0, str(REPO_ROOT / "local"))
 from fastapi.testclient import TestClient
 
 from api.application import create_app
+from domain.real_data import RealDataStore
 from inference.model_interface import (
     BEIJING_TZ,
     FEED_TARGET,
     VOLTAGE_TARGET,
     DualForecastPredictor,
+    IsolatedPredictorRunner,
     MockDualPredictor,
     UnconfiguredPredictor,
     environment_meta,
     load_predictor,
 )
 import local_server
+
+
+class _SlowPredictor:
+    model_name = "slow_test_adapter"
+
+    def predict(self, *, cycle_id, as_of, recent_rows, completed_products=None):
+        time.sleep(1.5)
+        return MockDualPredictor().predict(cycle_id=cycle_id, as_of=as_of, recent_rows=recent_rows)
+
+
+class _BrokenPredictor:
+    model_name = "broken_test_adapter"
+
+    def predict(self, *, cycle_id, as_of, recent_rows, completed_products=None):
+        raise RuntimeError("simulated model crash")
 
 
 def test_predictor_protocol_and_loader() -> None:
@@ -60,7 +79,65 @@ def test_predictor_protocol_and_loader() -> None:
     assert meta["model"]["real_weights"] is False
 
 
-def test_unified_local_mock_routes_zero_404_503() -> None:
+def test_isolated_runner_timeout_and_crash_protection() -> None:
+    now = datetime(2026, 12, 27, 23, 50, 0, tzinfo=BEIJING_TZ)
+
+    # 1. Fast adapter returns ok quickly
+    fast = IsolatedPredictorRunner(MockDualPredictor(), timeout_seconds=1.0, min_interval_seconds=0.1)
+    try:
+        res = fast.evaluate(cycle_id="L018", as_of=now, recent_rows=[], cold_wait_seconds=0.5)
+        assert res["status"] == "ok"
+        assert fast.diagnostics()["last_latency_ms"] is not None
+    finally:
+        fast.close()
+
+    # 2. Slow adapter never blocks caller and triggers timeout guard
+    slow = IsolatedPredictorRunner(_SlowPredictor(), timeout_seconds=0.15, min_interval_seconds=0.1)
+    try:
+        t0 = time.monotonic()
+        first = slow.evaluate(cycle_id="L018", as_of=now, recent_rows=[], cold_wait_seconds=0.02)
+        assert time.monotonic() - t0 < 0.25
+        assert first["status"] == "waiting_history"
+        time.sleep(0.22)
+        timed_out = slow.evaluate(cycle_id="L018", as_of=now, recent_rows=[], cold_wait_seconds=0.0)
+        assert timed_out["status"] == "error"
+        assert "超时" in timed_out["reason"]
+        assert slow.diagnostics()["timeouts"] >= 1
+    finally:
+        slow.close()
+
+    # 3. Crashing adapter is contained cleanly
+    broken = IsolatedPredictorRunner(_BrokenPredictor(), timeout_seconds=1.0, min_interval_seconds=0.1)
+    try:
+        res = broken.evaluate(cycle_id="L018", as_of=now, recent_rows=[], cold_wait_seconds=0.3)
+        assert res["status"] == "error"
+        assert broken.diagnostics()["errors"] >= 1
+    finally:
+        broken.close()
+
+
+def test_index_storage_bounds_and_pruning() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        cache = Path(tmp) / "real_data"
+        (cache / "old_fingerprint_1").mkdir(parents=True)
+        (cache / "old_fingerprint_1" / "stale.bin").write_bytes(b"x" * 4096)
+        (cache / "active_fingerprint").mkdir(parents=True)
+        (cache / "active_fingerprint" / "keep.bin").write_bytes(b"y" * 2048)
+
+        store = RealDataStore(source=None, cache=cache)
+        info_before = store.storage_info()
+        assert info_before["files"] == 2
+        assert info_before["limit_mb"] >= 64.0
+        assert info_before["over_budget"] is False
+
+        removed = store.prune_stale_cache("active_fingerprint")
+        assert removed == 1
+        assert not (cache / "old_fingerprint_1").exists()
+        assert (cache / "active_fingerprint" / "keep.bin").exists()
+        assert store.storage_info()["files"] == 1
+
+
+def test_unified_local_mock_routes_and_sse_stream() -> None:
     client = TestClient(local_server.app, base_url="http://127.0.0.1:18925")
 
     health = client.get("/api/health")
@@ -73,6 +150,7 @@ def test_unified_local_mock_routes_zero_404_503() -> None:
     assert body["environment"]["id"] == "local_mock"
     assert body["model"]["real_weights"] is False
     assert set(body["subsystems"].keys()) == {"collector", "data_index", "model", "auth"}
+    assert "storage" in body["subsystems"]["data_index"]
 
     site_status = client.get("/api/site/status")
     assert site_status.status_code == 200
@@ -89,6 +167,18 @@ def test_unified_local_mock_routes_zero_404_503() -> None:
     assert cfg_data["prediction_ready"] is True
     assert cfg_data["booth2_display"] is True
     assert cfg_data["environment"]["id"] == "local_mock"
+
+    # SSE stream verification
+    with client.stream(
+        "GET", "/api/real/stream?model=booth2_display&interval=0.5&max_events=2"
+    ) as stream_resp:
+        assert stream_resp.status_code == 200
+        assert "text/event-stream" in stream_resp.headers.get("content-type", "")
+        raw_lines = [line for line in stream_resp.iter_lines() if line]
+    data_events = [json.loads(line[6:]) for line in raw_lines if line.startswith("data: ")]
+    assert len(data_events) == 2
+    assert len(data_events[0]["values"]) == 28
+    assert data_events[0]["inference"]["booth2"]["clock_unit"] == "working_min"
 
     snap = client.get("/api/real/field-snapshot?model=booth2_display")
     assert snap.status_code == 200
@@ -126,6 +216,7 @@ def test_optional_rbac_auth_guard() -> None:
             client = TestClient(auth_app, base_url="http://127.0.0.1:18925")
             assert client.get("/auth/health").status_code == 200
             assert client.get("/api/real/field-snapshot").status_code == 401
+            assert client.get("/api/real/stream").status_code == 401
             root_resp = client.get("/", follow_redirects=False)
             assert root_resp.status_code in (302, 303, 307)
             assert "/login" in root_resp.headers.get("location", "")
@@ -143,6 +234,8 @@ def test_optional_rbac_auth_guard() -> None:
 
 if __name__ == "__main__":
     test_predictor_protocol_and_loader()
-    test_unified_local_mock_routes_zero_404_503()
+    test_isolated_runner_timeout_and_crash_protection()
+    test_index_storage_bounds_and_pruning()
+    test_unified_local_mock_routes_and_sse_stream()
     test_optional_rbac_auth_guard()
-    print("ALL STAGE 1 TESTS PASSED")
+    print("ALL BACKEND & SSE TESTS PASSED")

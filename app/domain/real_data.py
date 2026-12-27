@@ -3,7 +3,9 @@
 import hashlib
 import json
 import math
+import os
 import re
+import shutil
 import threading
 from collections import defaultdict
 from functools import lru_cache
@@ -86,10 +88,48 @@ class RealDataStore:
         )
         self.manifest = None
         self.events = None
+        self.max_cache_mb = max(
+            64.0, float(os.getenv("PHASE2_INDEX_MAX_MB", "2048"))
+        )
+
+    def storage_info(self):
+        total_bytes = 0
+        file_count = 0
+        if self.cache_root.exists():
+            for p in self.cache_root.rglob("*"):
+                if p.is_file():
+                    try:
+                        total_bytes += p.stat().st_size
+                        file_count += 1
+                    except OSError:
+                        pass
+        usage_mb = round(total_bytes / (1024 * 1024), 2)
+        over_budget = usage_mb > self.max_cache_mb
+        warning = over_budget or usage_mb >= self.max_cache_mb * 0.85
+        return {
+            "usage_mb": usage_mb,
+            "limit_mb": self.max_cache_mb,
+            "files": file_count,
+            "over_budget": over_budget,
+            "warning": warning,
+        }
+
+    def prune_stale_cache(self, keep_digest: str):
+        """Remove superseded index fingerprint directories to bound 7x24 disk growth."""
+        if not self.cache_root.is_dir():
+            return 0
+        removed = 0
+        for child in self.cache_root.iterdir():
+            if child.is_dir() and child.name != keep_digest:
+                shutil.rmtree(child, ignore_errors=True)
+                removed += 1
+        return removed
 
     def status(self):
         with self._lock:
-            return dict(self._status, ready=self._status["state"] == "ready")
+            base = dict(self._status, ready=self._status["state"] == "ready")
+        base["storage"] = self.storage_info()
+        return base
 
     def start(self):
         with self._lock:
@@ -128,6 +168,7 @@ class RealDataStore:
         ).hexdigest()[:24]
         self.cache = self.cache_root / digest
         self.cache.mkdir(parents=True, exist_ok=True)
+        self.prune_stale_cache(digest)
         self._status.update(total=len(paths))
         saved = self.cache / "manifest.json"
         if saved.exists() and (self.cache / "events.parquet").exists():

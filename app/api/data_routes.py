@@ -58,7 +58,7 @@ def register_data_routes(app, runtime):
                 **meta,
                 subsystems=dict(
                     collector={"mode": "mock", "connected": False, "healthy": True},
-                    data_index={"ready": bool(data.get("ready")), "state": data.get("state")},
+                    data_index={"ready": bool(data.get("ready")), "state": data.get("state"), "storage": data.get("storage")},
                     model=meta["model"],
                     auth={"enabled": auth_enabled},
                 ),
@@ -66,7 +66,9 @@ def register_data_routes(app, runtime):
         if getattr(app.state, 'field_observer', None) is not None:
             current = app.state.field_observer.snapshot()
             loaded = app.state.real28 is not None
-            booth2_enabled = bool(getattr(getattr(app.state.field_observer, "booth2", None), "enabled", False))
+            booth2 = getattr(app.state.field_observer, "booth2", None)
+            booth2_enabled = bool(getattr(booth2, "enabled", False))
+            adapter_diag = booth2.adapter_runner.diagnostics() if getattr(booth2, "adapter_runner", None) is not None else None
             meta = environment_meta("company", model_ready=loaded or booth2_enabled, model_name="booth2_live" if booth2_enabled else "real28")
             return dict(
                 status='ok', local_only=True, mode='company_live', company_connected=True,
@@ -81,8 +83,8 @@ def register_data_routes(app, runtime):
                 **meta,
                 subsystems=dict(
                     collector={"mode": "company_live", "connected": bool(current['connected']), "healthy": bool(current.get('observer', {}).get('healthy'))},
-                    data_index={"ready": bool(data.get("ready")), "state": data.get("state")},
-                    model=meta["model"],
+                    data_index={"ready": bool(data.get("ready")), "state": data.get("state"), "storage": data.get("storage")},
+                    model={**meta["model"], **({"runner": adapter_diag} if adapter_diag else {})},
                     auth={"enabled": auth_enabled},
                 ),
             )

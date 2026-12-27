@@ -15,7 +15,7 @@ READ_PATHS = {
     '/api/real/sources', '/api/real/monitor', '/api/real/status', '/api/real/overview',
     '/api/real/series', '/api/real/analysis', '/api/real/anomalies', '/api/real/highlights',
     '/api/real/events', '/api/real/data-quality', '/api/real/annotation-rules',
-    '/api/real/annotated-events', '/api/real/files', '/api/real/sample', '/api/real/field-snapshot',
+    '/api/real/annotated-events', '/api/real/files', '/api/real/sample', '/api/real/field-snapshot', '/api/real/stream',
     '/api/site/status', '/api/site/gun-records', '/api/site/overview', '/api/site/series',
     '/api/site/events', '/api/site/quality', '/api/site/sources', '/api/simulation/config',
     '/api/agent/status', '/api/agent/readiness', '/api/agent/briefing', '/api/chat/status',

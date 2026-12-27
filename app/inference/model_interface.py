@@ -14,11 +14,15 @@ Primary dual outputs (both measured in energized working minutes):
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone, timedelta
 import importlib
+import logging
 import math
 import os
+import threading
+import time
 from typing import Any, Literal, Protocol, runtime_checkable
 
 BEIJING_TZ = timezone(timedelta(hours=8))
@@ -270,6 +274,172 @@ def load_predictor(spec: str | None = None) -> DualForecastPredictor:
     if not isinstance(instance, DualForecastPredictor):
         raise TypeError(f"{chosen} does not implement DualForecastPredictor")
     return instance
+
+
+class IsolatedPredictorRunner:
+    """Non-blocking background runner with timeout guard & circuit breaker for any predictor.
+
+    Ensures slow or failing external model adapters (e.g. PyTorch / V7.2 / V8)
+    never block FastAPI request handling or stall dashboard telemetry.
+    """
+
+    def __init__(
+        self,
+        predictor: DualForecastPredictor,
+        *,
+        timeout_seconds: float | None = None,
+        min_interval_seconds: float | None = None,
+    ) -> None:
+        self.predictor = predictor
+        self.timeout_seconds = float(
+            timeout_seconds
+            if timeout_seconds is not None
+            else os.getenv("PHASE2_MODEL_TIMEOUT_SECONDS", "5.0")
+        )
+        self.min_interval_seconds = float(
+            min_interval_seconds
+            if min_interval_seconds is not None
+            else os.getenv("PHASE2_MODEL_INTERVAL_SECONDS", "1.0")
+        )
+        self._lock = threading.Lock()
+        self._executor: ThreadPoolExecutor | None = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="phase2-model"
+        )
+        self._future = None
+        self._submitted_at: float = 0.0
+        self._next_run_at: float = 0.0
+        self._last_response: dict[str, Any] | None = None
+        self._last_latency_ms: float | None = None
+        self._timeouts: int = 0
+        self._errors: int = 0
+
+    def _run_once(
+        self,
+        cycle_id: str,
+        as_of: datetime,
+        recent_rows: list[dict[str, Any]],
+        completed_products: list[dict[str, Any]] | None,
+    ) -> tuple[dict[str, Any], float]:
+        started = time.perf_counter()
+        result = self.predictor.predict(
+            cycle_id=cycle_id,
+            as_of=as_of,
+            recent_rows=recent_rows,
+            completed_products=completed_products,
+        )
+        latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
+        return result.to_inference_response(), latency_ms
+
+    def _harvest_locked(self, now: float) -> None:
+        if self._future is None:
+            return
+        if self._future.done():
+            try:
+                response, latency_ms = self._future.result()
+                self._last_response = response
+                self._last_latency_ms = latency_ms
+            except Exception:
+                logging.getLogger(__name__).exception("Isolated model adapter failed")
+                self._errors += 1
+                self._last_response = {
+                    "model_id": "booth2_display",
+                    "status": "error",
+                    "reason": "模型适配器推理异常，已触发保护",
+                    "outputs": None,
+                    "neural": None,
+                    "features": [],
+                }
+            finally:
+                self._future = None
+                self._next_run_at = now + self.min_interval_seconds
+            return
+
+        if now - self._submitted_at > self.timeout_seconds:
+            logging.getLogger(__name__).warning(
+                "Model adapter '%s' exceeded %.2fs timeout; recycling worker",
+                self.predictor.model_name,
+                self.timeout_seconds,
+            )
+            self._timeouts += 1
+            self._future.cancel()
+            self._future = None
+            if self._executor is not None:
+                self._executor.shutdown(wait=False, cancel_futures=True)
+            self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="phase2-model")
+            self._next_run_at = now + max(self.min_interval_seconds, 2.0)
+            self._last_response = {
+                "model_id": "booth2_display",
+                "status": "error",
+                "reason": f"模型推理超时（>{self.timeout_seconds:.1f}s），已触发保护",
+                "outputs": None,
+                "neural": None,
+                "features": [],
+            }
+
+    def evaluate(
+        self,
+        *,
+        cycle_id: str,
+        as_of: datetime,
+        recent_rows: list[dict[str, Any]],
+        completed_products: list[dict[str, Any]] | None = None,
+        cold_wait_seconds: float = 0.05,
+    ) -> dict[str, Any]:
+        """Return latest response without blocking the event loop beyond ``cold_wait_seconds``."""
+        future_to_wait = None
+        with self._lock:
+            now = time.monotonic()
+            self._harvest_locked(now)
+            if self._future is None and now >= self._next_run_at:
+                if self._executor is None:
+                    self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="phase2-model")
+                self._submitted_at = now
+                self._future = self._executor.submit(
+                    self._run_once, cycle_id, as_of, list(recent_rows), completed_products
+                )
+                if self._last_response is None and cold_wait_seconds > 0:
+                    future_to_wait = self._future
+
+        if future_to_wait is not None:
+            try:
+                future_to_wait.result(timeout=min(cold_wait_seconds, self.timeout_seconds))
+            except (FutureTimeout, Exception):
+                pass
+            with self._lock:
+                self._harvest_locked(time.monotonic())
+
+        with self._lock:
+            if self._last_response is not None:
+                return dict(self._last_response)
+            return {
+                "model_id": "booth2_display",
+                "status": "waiting_history",
+                "reason": "模型正在后台计算首帧预测",
+                "outputs": None,
+                "neural": None,
+                "features": [],
+            }
+
+    def diagnostics(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "model_name": self.predictor.model_name,
+                "timeout_seconds": self.timeout_seconds,
+                "min_interval_seconds": self.min_interval_seconds,
+                "in_flight": self._future is not None,
+                "last_latency_ms": self._last_latency_ms,
+                "timeouts": self._timeouts,
+                "errors": self._errors,
+            }
+
+    def close(self) -> None:
+        with self._lock:
+            if self._future is not None:
+                self._future.cancel()
+                self._future = None
+            if self._executor is not None:
+                self._executor.shutdown(wait=False, cancel_futures=True)
+                self._executor = None
 
 
 def environment_meta(
