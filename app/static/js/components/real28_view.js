@@ -101,8 +101,8 @@
     // warning (one model) and the electrode life models (any number, described by the server).
     const extra = [];
     if (d.booth2_display && document.documentElement.dataset.fieldLive === 'true') {
-      extra.push({id:'booth2_display', label:say('Booth2 电压与送粉 · 研究展示','Booth2 voltage and feed · Research'),
-        desc:say('两个事件的预计剩余自然分钟','Estimated calendar minutes to each event'), group:say('研究模型','Research models')});
+      extra.push({id:'booth2_display', label:say('Booth2 电压与送粉 · 双剩余工作时间','Booth2 voltage & feed · Working min'),
+        desc:say('距下一件低压与送粉越界产品开工的剩余带电工作分钟','Remaining working minutes to next low-voltage and feed anomaly'), group:say('双输出模型接口','Dual-output interface')});
     }
     if (d.electrode && window.P2Electrode) {
       window.P2Electrode.setup(d);

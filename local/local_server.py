@@ -215,9 +215,26 @@ def field_snapshot(model: str = "booth2_display"):
     return stream.snapshot(model)
 
 
+@app.get("/api/agent/briefing")
+def agent_briefing():
+    return {
+        "available": False,
+        "reason": "本地 Mock 测试模式未启用历史简报索引",
+        "mode": f"local_{MODE}",
+    }
+
+
 @app.get("/api/simulation/config")
 def simulation_config():
     return {
+        "model_kind": "real28",
+        "booth2_display": True,
+        "real28": {
+            "version": "dual_working_min_v1",
+            "period": "Local Mock",
+            "neural": False,
+            "algorithms": {"voltage": "DualForecastPredictor", "feed": "DualForecastPredictor"},
+        },
         "local_replay": True,
         "input_mode": "kepware_live",
         "instrument_fields": REAL_FIELDS,
@@ -240,6 +257,12 @@ def _render_page(name: str) -> HTMLResponse:
         html = html.replace(
             'data-page="portal"',
             'data-page="portal" data-field-live="true" data-demo="true" data-local-replay="true"',
+            1,
+        )
+    elif name == "field-realtime.html":
+        html = html.replace(
+            'data-page="realtime"',
+            'data-page="realtime" data-field-live="true" data-local-replay="true"',
             1,
         )
     return HTMLResponse(html)
