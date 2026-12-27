@@ -53,6 +53,8 @@
   function draw(s, reason = '') {
     last = s; lastReason = reason;
     const v = values(s), alert = riskKeys.some(v.alarm);
+    const rulCard = document.querySelector('.rul-card');
+    if (rulCard) rulCard.dataset.alert = String(v.alarm('voltage'));
     const caption = document.querySelector('.rul-readout > span');
     if (caption) caption.textContent = say('电极剩余带电时间', 'Electrode working life');
     P2Display.readout($('rulValue'), hoursStr(v.vHours));

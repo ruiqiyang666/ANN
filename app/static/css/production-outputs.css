@@ -57,3 +57,74 @@ html[data-booth2-view] body #fieldInferenceState { display:none!important; }
 #booth2Results summary { cursor:pointer; padding:3px 0; }
 #booth2Results[data-retained] .booth2-status { font-weight:600; }
 #booth2Results [data-alert="true"] [data-value="alarm_latched"] { color:var(--ds-error); }
+
+/* Cohesive translucent alert breathing animation matching Overview (Light & Dark) */
+html[data-production-view] body .output-panel > .rul-card[data-alert="true"],
+.pressure-time-card[data-alert="true"],
+#booth2Results section[data-alert="true"] {
+  border-radius:16px;
+  border:1.5px solid color-mix(in srgb, #e0314b 52%, transparent);
+  background:linear-gradient(150deg, color-mix(in srgb, #e0314b 11%, var(--ds-card, #ffffff)) 0%, color-mix(in srgb, #e0314b 4%, var(--ds-card, #ffffff)) 60%, var(--ds-card, #ffffff) 100%);
+  box-shadow:0 0 0 0 color-mix(in srgb, #e0314b 24%, transparent), 0 8px 22px -12px color-mix(in srgb, #e0314b 34%, transparent);
+  animation:realtime-alert-pulse 2.2s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.pressure-time-card[data-alert="true"] {
+  margin:10px 12px 6px;
+  padding:16px 16px 14px;
+}
+#booth2Results section[data-alert="true"] {
+  margin:10px -8px;
+  padding:14px 14px;
+}
+.pressure-time-card[data-alert="true"] .pressure-time-readout strong,
+html[data-production-view] body .output-panel > .rul-card[data-alert="true"] #rulValue,
+#booth2Results section[data-alert="true"] strong {
+  color:#c9203d;
+}
+:root[data-theme="dark"] .pressure-time-card[data-alert="true"] .pressure-time-readout strong,
+:root[data-theme="dark"] html[data-production-view] body .output-panel > .rul-card[data-alert="true"] #rulValue,
+:root[data-theme="dark"] #booth2Results section[data-alert="true"] strong {
+  color:#ff6b81;
+}
+.pressure-time-card[data-alert="true"] .production-time-state {
+  display:inline-flex;align-items:center;gap:5px;
+  padding:2px 8px;border-radius:999px;font-weight:600;
+  color:#c9203d;background:color-mix(in srgb, #e0314b 12%, transparent);
+}
+:root[data-theme="dark"] .pressure-time-card[data-alert="true"] .production-time-state {
+  color:#ff8a9c;background:color-mix(in srgb, #ff6b81 18%, transparent);
+}
+.pressure-time-card[data-alert="true"] .production-time-state::before {
+  content:"";width:6px;height:6px;border-radius:50%;background:currentColor;
+  animation:realtime-dot-blink 1.4s ease-in-out infinite;
+}
+#riskBadge.danger {
+  animation:realtime-badge-pulse 2.2s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+@keyframes realtime-alert-pulse {
+  0%, 100% {
+    border-color:color-mix(in srgb, #e0314b 44%, transparent);
+    box-shadow:0 0 0 0 color-mix(in srgb, #e0314b 28%, transparent), 0 8px 20px -12px color-mix(in srgb, #e0314b 30%, transparent);
+  }
+  50% {
+    border-color:color-mix(in srgb, #e0314b 88%, transparent);
+    box-shadow:0 0 0 4px color-mix(in srgb, #e0314b 12%, transparent), 0 12px 28px -10px color-mix(in srgb, #e0314b 50%, transparent);
+  }
+}
+@keyframes realtime-badge-pulse {
+  0%, 100% { box-shadow:0 0 0 0 color-mix(in srgb, #e0314b 32%, transparent); }
+  50% { box-shadow:0 0 0 4px color-mix(in srgb, #e0314b 12%, transparent); }
+}
+@keyframes realtime-dot-blink {
+  0%, 100% { opacity:1; transform:scale(1); }
+  50% { opacity:.35; transform:scale(.82); }
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-production-view] body .output-panel > .rul-card[data-alert="true"],
+  .pressure-time-card[data-alert="true"],
+  #booth2Results section[data-alert="true"],
+  #riskBadge.danger,
+  .pressure-time-card[data-alert="true"] .production-time-state::before {
+    animation:none;
+  }
+}
