@@ -69,7 +69,7 @@
     keys: ["Enter 启动 · F 全屏 · R 重新演示", "Enter starts · F full screen · R replay"],
     inputs: ["输入预览 · 8 项", "Input Preview"], inputCount: ["", "8 parameters"], network: ["神经网络", "Neural network"], outputs: ["模型输出", "Model outputs"],
     rul: ["电极剩余带电时间", "Electrode working life"],
-    feed: ["距送粉异常时间", "Time to feed anomaly"],
+    feed: ["距送粉异常时间", "Feed anomaly ETA"],
     // Real 28-input labels; the footer carries the suite brand.
     footer28: ["设备智能监测", "Equipment intelligence"],
     network28: ["神经网络", "Neural network"], rul28: ["电极剩余带电时间", "Electrode working life"],
@@ -319,11 +319,18 @@
     svg("circle", { cx: GAUGE.cx, cy: GAUGE.cy, r: 4.5 }, gauge);
     svg("text", { class: "lp-gauge-value", id: "launchRul", x: GAUGE.cx, y: GAUGE.cy + 36, "text-anchor": "middle" }, gauge).textContent = "—";
     svg("text", { class: "lp-gauge-label", x: GAUGE.cx, y: GAUGE.cy + 55, "text-anchor": "middle", "data-copy": "rul" }, gauge);
-    // Secondary dual output: time to feed anomaly (in working hours) cleanly tucked below the gauge.
-    svg("line", { class: "lp-feed-divider", x1: GAUGE.cx - 52, y1: GAUGE.cy + 74, x2: GAUGE.cx + 52, y2: GAUGE.cy + 74 }, gauge);
-    svg("circle", { class: "lp-feed-dot", id: "launchFeedDot", cx: GAUGE.cx - 38, cy: GAUGE.cy + 98, r: 3.5, "data-state": "idle" }, gauge);
-    svg("text", { class: "lp-feed-value", id: "launchFeedValue", x: GAUGE.cx + 6, y: GAUGE.cy + 104, "text-anchor": "middle" }, gauge).textContent = "—";
-    svg("text", { class: "lp-feed-label", id: "launchFeedLabel", x: GAUGE.cx, y: GAUGE.cy + 123, "text-anchor": "middle", "data-copy": "feed" }, gauge);
+    // Secondary dual output: refined mini-card with calibrated horizontal bar below the semicircle gauge.
+    const cardX = GAUGE.cx - 74, cardY = GAUGE.cy + 70, cardW = 148, cardH = 68;
+    svg("rect", { class: "lp-feed-card", id: "launchFeedCard", x: cardX, y: cardY, width: cardW, height: cardH, rx: 12 }, gauge);
+    svg("circle", { class: "lp-feed-dot", id: "launchFeedDot", cx: cardX + 15, cy: cardY + 20, r: 3.2, "data-state": "idle" }, gauge);
+    svg("text", { class: "lp-feed-label", id: "launchFeedLabel", x: cardX + 24, y: cardY + 23.5, "text-anchor": "start", "data-copy": "feed" }, gauge);
+    svg("text", { class: "lp-feed-value", id: "launchFeedValue", x: GAUGE.cx, y: cardY + 47, "text-anchor": "middle" }, gauge).textContent = "—";
+    const barX = cardX + 14, barY = cardY + 56, barW = cardW - 28;
+    svg("rect", { class: "lp-feed-track", x: barX, y: barY, width: barW, height: 3.5, rx: 1.75 }, gauge);
+    svg("rect", { class: "lp-feed-fill", id: "launchFeedBar", x: barX, y: barY, width: 0, height: 3.5, rx: 1.75 }, gauge);
+    // 2.5 h (150 working min) threshold tick on 0–12 h scale
+    const tickX = +(barX + (2.5 / 12) * barW).toFixed(1);
+    svg("line", { class: "lp-feed-mark", x1: tickX, y1: barY - 1.5, x2: tickX, y2: barY + 5 }, gauge);
 
   }
   /* ---------- 60fps HiDPI Canvas fiber-optic light stream engine (silky ribbon streams, zero dots) ---------- */
@@ -375,34 +382,46 @@
     const nodePulse = nodes.map((list) => new Float32Array(list.length));
     const streams = [];
     const MAX_STREAMS = 72;
-    let rafId = 0, lastTs = 0, liveBlend = 0, activeMode = "idle", alertLevel = 0, outputEnabled = false;
+    let rafId = 0, lastTs = 0, liveBlend = 0, activeMode = "idle", alertLevel = 0, alertBlend = 0, outputEnabled = false;
     let spawnCarry = new Float32Array(CHANNELS.length);
     let scanCarry = 0, hiddenCarry = 0, outCarry = 0;
 
-    function palette() {
+    function mixColor(a, b, t) {
+      return [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t),
+      ];
+    }
+
+    function palette(stage) {
       const isLight = root.dataset.theme === "light";
+      const useAlert = stage === "output" ? alertBlend : 0;
       if (isLight) {
-        // Cohesive royal-violet -> indigo-cyan fiber-optic sheen matching the pearl-lavender stage
-        return alertLevel > 0.5
-          ? { main: [122, 46, 218], tip: [214, 56, 114], bloom: [138, 66, 232] }
-          : { main: [104, 48, 224], tip: [56, 130, 246], bloom: [126, 78, 238] };
+        const base = { main: [104, 48, 224], tip: [68, 128, 244], bloom: [126, 78, 238] };
+        const warn = { main: [198, 46, 94], tip: [232, 78, 118], bloom: [212, 62, 108] };
+        return useAlert > 0.01
+          ? { main: mixColor(base.main, warn.main, useAlert), tip: mixColor(base.tip, warn.tip, useAlert), bloom: mixColor(base.bloom, warn.bloom, useAlert) }
+          : base;
       }
-      // Dark obsidian-violet stage: crisp electric orchid-violet -> luminous rose-white optical filament
-      return alertLevel > 0.5
-        ? { main: [255, 76, 108], tip: [255, 226, 232], bloom: [255, 68, 104] }
-        : { main: [216, 116, 255], tip: [255, 238, 255], bloom: [180, 96, 255] };
+      // Dark velvety plum-obsidian stage: warm champagne-rose / dusty mauve filament (never glaring neon)
+      const base = { main: [212, 134, 178], tip: [248, 232, 236], bloom: [176, 96, 152] };
+      const warn = { main: [236, 92, 114], tip: [255, 224, 226], bloom: [214, 72, 98] };
+      return useAlert > 0.01
+        ? { main: mixColor(base.main, warn.main, useAlert), tip: mixColor(base.tip, warn.tip, useAlert), bloom: mixColor(base.bloom, warn.bloom, useAlert) }
+        : base;
     }
 
     function spawn(path, opts) {
       if (streams.length >= MAX_STREAMS) return;
       streams.push({
         path,
-        // Progress goes from 0 to 1 + length so the stream smoothly enters AND exits the wire completely
         t: 0,
         length: opts.length,
         speed: opts.speed,
         alpha: opts.alpha,
         width: opts.width,
+        stage: opts.stage || "hidden",
         delivered: false,
       });
     }
@@ -497,6 +516,7 @@
       const sy = canvas.height / 380;
       const targetBlend = activeMode === "active" ? 1 : 0;
       liveBlend += (targetBlend - liveBlend) * Math.min(1, dt * 2.8);
+      alertBlend += (alertLevel - alertBlend) * Math.min(1, dt * 1.4);
 
       if (wantActive) {
         // 1. Continuous scanning fiber streams (gently yield to feature-driven streams)
@@ -561,6 +581,7 @@
               speed: 0.78 + energy * 0.28,
               alpha: 0.48 + energy * 0.42,
               width: 1.45 + energy * 0.45,
+              stage: "output",
             });
           }
         }
@@ -592,6 +613,7 @@
                 speed: 0.86,
                 alpha: Math.min(0.92, s.alpha * 1.04),
                 width: Math.max(1.5, s.width),
+                stage: "output",
               });
             }
           }
@@ -610,15 +632,20 @@
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const isLight = root.dataset.theme === "light";
-      const col = palette();
+      const baseCol = palette("hidden");
+      const outCol = palette("output");
       ctx.save();
       ctx.globalCompositeOperation = isLight ? "source-over" : "lighter";
 
-      for (const s of streams) drawStream(s, sx, sy, col, isLight);
+      for (const s of streams) {
+        const col = s.stage === "output" ? outCol : baseCol;
+        const dimmed = isLight ? s : { ...s, alpha: s.alpha * 0.82 };
+        drawStream(dimmed, sx, sy, col, isLight);
+      }
 
       // Hairline precision node rings (crisp architectural ring instead of foggy dot)
       const unitScale = Math.min(sx, sy);
-      const [mr, mg, mb] = col.main;
+      const [mr, mg, mb] = baseCol.main;
       for (let l = 0; l < nodes.length; l++) {
         for (let k = 0; k < nodes[l].length; k++) {
           const g = nodePulse[l][k];
@@ -876,17 +903,23 @@
     pipeline.dataset.prediction = Number.isFinite(hours) ? "ready" : "none";
     countUp($("launchRul"), Number.isFinite(hours) ? hours : null, " h");
     const fHours = feedHours(snapshot);
-    const feedNode = $("launchFeedValue"), feedDot = $("launchFeedDot");
+    const feedNode = $("launchFeedValue"), feedDot = $("launchFeedDot"), feedCard = $("launchFeedCard"), feedBar = $("launchFeedBar");
     if (feedNode) countUp(feedNode, Number.isFinite(fHours) ? fHours : null, " h");
+    const fAlert = Boolean(snapshot?.booth2?.feed?.alarm_latched || snapshot?.booth2?.feed?.alarm_triggered);
     if (feedDot) {
-      const fAlert = Boolean(snapshot?.booth2?.feed?.alarm_latched || snapshot?.booth2?.feed?.alarm_triggered);
       feedDot.dataset.state = Number.isFinite(fHours) ? "ready" : "idle";
       feedDot.dataset.alert = String(fAlert);
     }
-    let label = say('电极剩余带电时间', 'Electrode working life');
+    if (feedCard) feedCard.dataset.alert = String(Number.isFinite(fHours) && fAlert);
+    if (feedBar) {
+      const ratio = Number.isFinite(fHours) ? Math.min(1, Math.max(0.06, fHours / 12)) : 0;
+      feedBar.setAttribute("width", (ratio * 120).toFixed(1));
+      feedBar.dataset.alert = String(fAlert);
+    }
+    let label = say('电极剩余带电时间', 'Remaining electrode life');
     pipeline.querySelector('[data-copy="rul"]').textContent = label;
     const feedLabelNode = $("launchFeedLabel");
-    if (feedLabelNode) feedLabelNode.textContent = say('距送粉异常时间', 'Time to feed anomaly');
+    if (feedLabelNode) feedLabelNode.textContent = say('距送粉异常时间', 'Feed anomaly ETA');
   }
   function countUp(node, target, suffix) {
     if (target != null && node._target === target && node._language === root.lang) return;

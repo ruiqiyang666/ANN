@@ -61,8 +61,8 @@
       $('gaugeCanvas').setAttribute('aria-label', say('电极剩余带电时间暂不可用', 'Electrode working life unavailable'));
     }
     text('productionLifeRange', finite(v.vMin)
-      ? say(`约 ${P2.fmt(v.vMin, 1)} 工作分钟`, `~${P2.fmt(v.vMin, 1)} working min`)
-      : !v.ready ? reason : say('等待电极剩余时间模型预测', 'Awaiting electrode working-time forecast'));
+      ? say(`约 ${P2.fmt(v.vMin, 1)} 分钟（带电）`, `~${P2.fmt(v.vMin, 1)} min energized`)
+      : !v.ready ? reason : say('等待电极剩余时间模型预测', 'Awaiting electrode life forecast'));
 
     text('pressureTimeTitle', say('距送粉异常时间', 'Time to feed anomaly'));
     const feedAlert = v.alarm('feedrate');
@@ -70,9 +70,9 @@
       : !finite(v.fHours) ? say('暂无估计', 'Unavailable')
       : feedAlert ? say('预警已触发', 'Alert active') : say('模型估计', 'Estimate'));
     text('pressureEtaValue', finite(v.fHours) ? P2.fmt(v.fHours, 1) : '—');
-    text('pressureEtaUnit', finite(v.fHours) ? say('带电小时', 'working h') : '');
+    text('pressureEtaUnit', finite(v.fHours) ? say('小时', 'h') : '');
     text('pressureEtaNote', finite(v.fMin)
-      ? say(`约 ${P2.fmt(v.fMin, 1)} 工作分钟`, `~${P2.fmt(v.fMin, 1)} working min`)
+      ? say(`约 ${P2.fmt(v.fMin, 1)} 分钟（带电）`, `~${P2.fmt(v.fMin, 1)} min energized`)
       : !v.ready ? (reason || say('等待可用预测', 'Waiting for a prediction')) : say('等待送粉速率异常模型预测', 'Awaiting feed anomaly forecast'));
     document.querySelector('.pressure-time-card').dataset.alert = String(feedAlert);
 

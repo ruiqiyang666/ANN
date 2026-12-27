@@ -37,12 +37,12 @@
     if (finite(min) && min >= 0) {
       const hours = min / 60;
       view.eta = number(hours, 1);
-      view.etaUnit = text("带电小时", "working h");
+      view.etaUnit = text("小时", "h");
       view.etaLevel = feed.alarm_latched || feed.alarm_triggered ? "critical" : "estimate";
       const minText = number(min, 0);
       view.etaHint = feed.alarm_latched || feed.alarm_triggered
-        ? text(`预警已触发 · 约 ${minText} 工作分钟`, `Alert active · ~${minText} working min`)
-        : text(`约 ${minText} 工作分钟`, `~${minText} working min`);
+        ? text(`预警已触发 · 约 ${minText} 分钟`, `Alert active · ~${minText} min`)
+        : text(`约 ${minText} 分钟（带电）`, `~${minText} min energized`);
     } else {
       view.etaHint = text("等待送粉速率异常模型预测", "Awaiting feed anomaly forecast");
     }
@@ -64,11 +64,11 @@
       etaLevel: "unknown",
       etaHint: "",
       life: "—",
-      lifeUnit: text("带电小时", "working h"),
+      lifeUnit: text("小时", "h"),
       lifeLevel: "unknown",
       lifeState: text("待预测", "Pending"),
       lifeHint: "",
-      lifeLabel: text("电极剩余带电时间", "Electrode working life"),
+      lifeLabel: text("电极剩余带电时间", "Remaining electrode life"),
       source: config?.environment ? text(config.environment.zh, config.environment.en) : text("实时监测", "Live monitoring"),
       sample: String(snapshot?.timestamp || "").replace("T", " ").slice(0, 19),
       numericLife: null,
@@ -112,8 +112,8 @@
       result.lifeLevel = alert ? "critical" : "estimate";
       result.lifeState = alert ? text("预警已触发", "Alert active") : "";
       result.lifeHint = finite(vMin)
-        ? text(`约 ${number(vMin, 0)} 工作分钟`, `~${number(vMin, 0)} working min`)
-        : text("按带电工作时长估计", "Estimated in energized working hours");
+        ? text(`约 ${number(vMin, 0)} 分钟（带电）`, `~${number(vMin, 0)} min energized`)
+        : text("按带电工作时长估计", "Estimated in energized hours");
     } else {
       result.lifeState = text("待预测", "Pending");
       result.lifeHint = text("等待电极剩余时间模型预测", "Awaiting electrode working-time forecast");

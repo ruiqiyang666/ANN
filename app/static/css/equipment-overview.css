@@ -248,6 +248,13 @@ html[data-page="portal"] .equipment-title h1 {
 #equipmentLifeRange:empty {
   display: none;
 }
+#equipmentLifeBlock .ds-hero__unit,
+#equipmentEtaBlock .ds-hero__unit {
+  font-weight: 400;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
+}
 #equipmentLifeBlock .ds-hero__spark {
   width: 34%;
   height: 52px;
