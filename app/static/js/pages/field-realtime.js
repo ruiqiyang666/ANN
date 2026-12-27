@@ -44,7 +44,13 @@
     const seconds = inference.needed;
     return say(reason, en) + (seconds > 0 ? say(` · 还需 ${seconds} 秒`, ` · ${seconds} s remaining`) : "");
   };
-  const msg = () => connected ? say("现场采集已连接", "Collector connected") : say("采集连接暂不可用", "Collector unavailable");
+  const isLocalMock = () => document.documentElement.dataset.localReplay === "true";
+  const msg = () => {
+    if (!connected) return say("采集连接暂不可用", "Collector unavailable");
+    return isLocalMock()
+      ? say("本地模拟测试（非现场）", "Local mock (not live)")
+      : say("现场采集已连接", "Collector connected");
+  };
 
   function labels() {
     document.querySelector(".brand-block h1").textContent = say("实时预测", "Realtime prediction");

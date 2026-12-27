@@ -18,7 +18,7 @@ html[data-page="realtime"] .parameter-list {
 html[data-page="realtime"] .real-input-row,
 .real-input-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 52px 52px 36px;
+  grid-template-columns: minmax(0, 1fr) 62px 62px 34px;
   align-items: center;
   gap: 5px;
   min-height: 0;
@@ -100,10 +100,11 @@ html[data-page="realtime"] .real-input-row:focus-visible {
 .real-reading {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 550;
   line-height: 1.2;
   color: var(--text);
+  white-space: nowrap;
 }
 .real-reading.is-zero,
 .real-reading.is-missing {
