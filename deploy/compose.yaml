@@ -1,0 +1,54 @@
+name: phase2
+
+services:
+  panel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PHASE2_VERSION: "${PHASE2_VERSION:-development}"
+    image: "phase2-panel:${PHASE2_VERSION:-local}"
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+    user: "${PHASE2_UID:-1000}:${PHASE2_GID:-1000}"
+    environment:
+      PHASE2_VERSION: "${PHASE2_VERSION:-development}"
+      PHASE2_AGENT_CONCURRENCY: "${PHASE2_AGENT_CONCURRENCY:-1}"
+      PHASE2_AGENT_QUEUE_SIZE: "${PHASE2_AGENT_QUEUE_SIZE:-4}"
+      PHASE2_AGENT_QUEUE_TIMEOUT: "${PHASE2_AGENT_QUEUE_TIMEOUT:-30}"
+      PHASE2_AGENT_TIMEOUT: "${PHASE2_AGENT_TIMEOUT:-120}"
+      PHASE2_OLLAMA_BASE_URL: "${PHASE2_OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+      PHASE2_AGENT_MODEL: "${PHASE2_AGENT_MODEL:-qwen3.5:9b}"
+      PHASE2_AGENT_NUM_CTX: "${PHASE2_AGENT_NUM_CTX:-16384}"
+      PHASE2_AGENT_KEEP_ALIVE: "${PHASE2_AGENT_KEEP_ALIVE:-30m}"
+      PHASE2_AGENT_TEMPERATURE: "${PHASE2_AGENT_TEMPERATURE:-0.1}"
+      PHASE2_AGENT_PRESENCE_PENALTY: "${PHASE2_AGENT_PRESENCE_PENALTY:-0}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:18765:18765"
+    volumes:
+      - type: bind
+        source: "${PHASE2_REAL_DATA_DIR:-.runtime/instrument}"
+        target: /data/instrument
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PHASE2_OUTPUT_DIR:-.runtime/results}"
+        target: /data/results
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
