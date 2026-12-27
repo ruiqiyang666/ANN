@@ -1,39 +1,38 @@
 <!doctype html>
 <html lang="zh-CN" data-page="portal" data-theme="light">
   <head>
-    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
-    <script defer src="/static/js/shared/availability.js?v=20261115-ds2"></script>
+    <script defer src="/static/js/shared/display.js"></script>
+    <script defer src="/static/js/shared/availability.js"></script>
     <script defer src="/static/js/shared/i18n.js"></script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>DePuy Synthes · Equipment care</title>
     <link rel="icon" type="image/svg+xml" href="/static/img/depuy-synthes-lockup.svg" />
     <link rel="stylesheet" href="/static/css/tokens.css" />
-    <link rel="stylesheet" href="/static/css/theme.css?v=20261103-priority3" />
-    <link rel="stylesheet" href="/static/css/portal.css?v=20261127-launch-rail" />
-    <link rel="stylesheet" href="/static/css/studio-header.css?v=20261127-nav" />
-    <script defer src="/static/js/shared/ds-motion.js?v=20261127-interaction"></script>
-    <script defer src="/static/js/shared/pressure_time.js?v=20261209-energized"></script>
-    <script defer src="/static/js/components/portal_warning.js?v=20261209-energized"></script>
-    <script defer src="/static/js/shared/live_session.js?v=20261121-model-link1"></script>
-    <script defer src="/static/js/shared/field_session.js?v=20261128-fast"></script>
-    <script defer src="/static/js/components/equipment_state.js?v=20261125-workspace"></script>
-    <script defer src="/static/js/components/equipment_overview.js?v=20261209-energized"></script>
-    <script defer src="/static/js/components/site_startup.js?v=20261203-glass"></script>
-    <script defer src="/static/js/components/role-home.js?v=20261209-energized"></script>
-    <script defer src="/static/js/pages/portal.js?v=20261201-home"></script>
-    <link rel="preload" as="image" href="/static/img/ds-launch-clouds-stream.jpg?v=20261128-cloud-motion" />
-    <link rel="preload" as="image" href="/static/img/ds-launch-petals-stream.jpg?v=20261127-soft" />
-    <link rel="stylesheet" href="/static/css/model-launch.css?v=20261203-glass" />
-    <link rel="stylesheet" href="/static/css/equipment-overview.css?v=20261127-b" />
-    <link rel="stylesheet" href="/static/css/maintenance.css?v=20261126-plc" />
-    <link rel="stylesheet" href="/static/css/john.css?v=20261119-m3" />
-    <script defer src="/static/js/components/briefing.js?v=20261107-brief1"></script>
-    <script defer src="/static/js/components/maintenance.js?v=20261126-plc"></script>
-    <script defer src="/static/js/components/john.js?v=20261127-orbit"></script>
-    <link rel="stylesheet" href="/static/css/depuy-synthes.css?v=20261127-interaction" />
-      <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
-    <link rel="stylesheet" href="/static/css/role-home.css?v=20261201-home" />
+    <link rel="stylesheet" href="/static/css/theme.css" />
+    <link rel="stylesheet" href="/static/css/portal.css" />
+    <link rel="stylesheet" href="/static/css/studio-header.css" />
+    <script defer src="/static/js/shared/ds-motion.js"></script>
+    <script defer src="/static/js/components/portal_warning.js"></script>
+    <script defer src="/static/js/shared/live_session.js"></script>
+    <script defer src="/static/js/shared/field_session.js"></script>
+    <script defer src="/static/js/components/equipment_state.js"></script>
+    <script defer src="/static/js/components/equipment_overview.js"></script>
+    <script defer src="/static/js/components/site_startup.js"></script>
+    <script defer src="/static/js/components/role-home.js"></script>
+    <script defer src="/static/js/pages/portal.js"></script>
+    <link rel="preload" as="image" href="/static/img/ds-launch-clouds-stream.jpg" />
+    <link rel="preload" as="image" href="/static/img/ds-launch-petals-stream.jpg" />
+    <link rel="stylesheet" href="/static/css/model-launch.css" />
+    <link rel="stylesheet" href="/static/css/equipment-overview.css" />
+    <link rel="stylesheet" href="/static/css/maintenance.css" />
+    <link rel="stylesheet" href="/static/css/john.css" />
+    <script defer src="/static/js/components/briefing.js"></script>
+    <script defer src="/static/js/components/maintenance.js"></script>
+    <script defer src="/static/js/components/john.js"></script>
+    <link rel="stylesheet" href="/static/css/depuy-synthes.css" />
+      <link rel="stylesheet" href="/static/css/display.css" />
+    <link rel="stylesheet" href="/static/css/role-home.css" />
 </head>
   <body>
     <aside id="sidebar">
@@ -75,7 +74,7 @@
       <div class="nav-footer">
         <button id="johnDock" class="john-dock" aria-haspopup="dialog" data-ds-ripple>
           <span class="john-portrait"
-            ><img src="/static/img/vega.svg?v=20261127-orbit" alt="" /><span
+            ><img src="/static/img/vega.svg" alt="" /><span
               class="john-notification"
               aria-hidden="true"
               >!</span
@@ -169,6 +168,7 @@
                     <strong id="equipmentEta" data-ds-tween>—</strong><span id="equipmentEtaUnit" class="ds-hero__unit">小时</span>
                   </div>
                   <p id="equipmentEtaHint" class="ds-hero__note"></p>
+                  <svg id="equipmentEtaSpark" class="ds-hero__spark" aria-hidden="true"></svg>
                 </section>
               </div>
               <div class="equipment-evidence" data-pane="readings">
@@ -268,6 +268,13 @@
                       </button>
                     </div>
                     <p id="equipmentAnomaly">等待预测</p>
+                    <div id="shadowFeedbackBar" class="shadow-feedback-bar" role="group" aria-label="现场 Shadow 反馈">
+                      <span class="shadow-feedback-label" data-zh="现场反馈" data-en="Shadow log">现场反馈</span>
+                      <button type="button" class="shadow-btn" data-shadow-decision="accepted" data-zh="确认跟进" data-en="Accept">确认跟进</button>
+                      <button type="button" class="shadow-btn" data-shadow-decision="deferred" data-zh="延后观察" data-en="Defer">延后观察</button>
+                      <button type="button" class="shadow-btn" data-shadow-decision="dismissed" data-zh="误报忽略" data-en="Dismiss">误报忽略</button>
+                      <span id="shadowFeedbackNote" class="shadow-feedback-note" aria-live="polite"></span>
+                    </div>
                     <footer class="equipment-sample">
                       <span id="equipmentModel">—</span><span id="equipmentSample"></span>
                     </footer>

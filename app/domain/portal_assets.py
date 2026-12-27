@@ -24,9 +24,20 @@ class PortalAssets:
     def version(self, url):
         path = urlsplit(url).path
         if path not in self._versions:
-            digest = hashlib.sha256(self._file(url).read_bytes()).hexdigest()[:20]
+            file = self._file(url)
+            if not file.is_file():
+                return path
+            digest = hashlib.sha256(file.read_bytes()).hexdigest()[:16]
             self._versions[path] = path + '?h=' + digest
         return self._versions[path]
+
+    def stamp_urls(self, document):
+        """Append content-derived SHA-256 query hashes to all local /static/ src & href attributes."""
+        return re.sub(
+            r'((?:src|href)=")(/static/[^"?]+(?:\?[^" ]*)?)(")',
+            lambda m: m[0] if '/portal-assets/' in m[2] else m[1] + self.version(m[2]) + m[3],
+            document,
+        )
 
     def _css(self, url, stack=()):
         file = self._file(url)

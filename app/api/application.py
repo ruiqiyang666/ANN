@@ -241,9 +241,10 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
                 'data-page="realtime" data-field-live="true" data-local-replay="true" data-runtime-mode="local_mock"',
                 1,
             )
-            return HTMLResponse(document)
+            return HTMLResponse(portal_assets.stamp_urls(document))
         if field_live:
-            return FileResponse(ROOT / "static" / "field-realtime.html")
+            document = (ROOT / "static" / "field-realtime.html").read_text(encoding="utf-8")
+            return HTMLResponse(portal_assets.stamp_urls(document))
         # Reuse the complete current panel so the separate presentation cannot drift.
         def asset(path):
             # The modification time keeps presenters' browsers from reusing a stale copy.
@@ -298,7 +299,6 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
             marks += ' data-live-source="recorded_replay"'
         document = (ROOT / "static" / "portal.html").read_text(encoding="utf-8")
         if field_live or local_mock:
-            document = document.replace("portal.js?v=20261115-ds2", "portal.js?v=20261119-live28")
             # Ship the existing launch stage in the first response. Fetching it after
             # the overview painted exposed the dashboard during every cold reload.
             marks += ' data-demo="true"'
@@ -306,7 +306,7 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
             document = document.replace("</body>", launch + "</body>", 1)
             marker = '<script defer src="/static/js/components/site_startup.js'
             document = document.replace(marker,
-                '<script defer src="/static/js/components/model_launch.js?v=20261126-original"></script>\n    ' + marker, 1)
+                '<script defer src="/static/js/components/model_launch.js"></script>\n    ' + marker, 1)
         portal_document = portal_assets.render(document.replace('data-page="portal"', marks, 1))
         return HTMLResponse(portal_document)
 
@@ -372,6 +372,9 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
     register_portal(
         app, runtime.out, runtime.gun_frame, runtime.model, runtime.manifest, runtime.read, snapshot
     )
+    from api.audit_routes import register_audit_routes
+
+    register_audit_routes(app, index_root / "audit.sqlite3")
     if os.environ.get('PHASE2_AUTH_ENABLED') == '1':
         from api.accounts import register_accounts
         register_accounts(app, ROOT)

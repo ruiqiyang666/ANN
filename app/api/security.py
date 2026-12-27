@@ -39,7 +39,7 @@ def register_local_guard(app, readiness):
             and not request.url.path.startswith("/api/site/")
             and not request.url.path.startswith("/api/simulation/")
             and not request.url.path.startswith("/api/agent/")
-            and not request.url.path.startswith(("/api/auth/", "/api/admin/"))
+            and not request.url.path.startswith(("/api/auth/", "/api/admin/", "/api/audit/"))
             and request.url.path not in ["/api/health", "/api/chat/status", "/api/chat/message"]
             and not readiness()["ready"]
         ):
@@ -53,7 +53,7 @@ def register_local_guard(app, readiness):
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.startswith(("/api/real/", "/api/site/")):
+        if request.url.path.startswith(("/api/real/", "/api/site/", "/api/audit/")):
             response.headers["Cache-Control"] = "no-store"
         elif request.url.path.startswith('/static/') and response.status_code == 200 and 'h' in request.query_params:
             # The portal resolves these URLs from file content on each release.

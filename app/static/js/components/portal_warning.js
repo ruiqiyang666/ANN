@@ -23,7 +23,7 @@
   }
 
   function feedForecast(snapshot, state, text, number) {
-    const view = { eta: "—", etaUnit: "", etaLevel: "unknown", etaHint: "" };
+    const view = { eta: "—", etaUnit: "", etaLevel: "unknown", etaHint: "", numericEta: null };
     if (state.error) {
       view.etaHint = text("连接中断，等待最新预测", "Connection interrupted. Waiting for a fresh prediction.");
       return view;
@@ -36,6 +36,7 @@
     const min = feed?.processing_eligible ? feed.predicted_remaining_min : null;
     if (finite(min) && min >= 0) {
       const hours = min / 60;
+      view.numericEta = hours;
       view.eta = number(hours, 1);
       view.etaUnit = text("小时", "h");
       view.etaLevel = feed.alarm_latched || feed.alarm_triggered ? "critical" : "estimate";

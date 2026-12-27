@@ -196,7 +196,41 @@ def test_unified_local_mock_routes_and_sse_stream() -> None:
     for page in ["/", "/workbench/realtime-ann", "/data/", "/workbench/", "/chat/"]:
         resp = client.get(page)
         assert resp.status_code == 200, f"{page} returned {resp.status_code}"
-    assert 'id="modelLaunch"' in client.get("/").text
+    portal_html = client.get("/").text
+    assert 'id="modelLaunch"' in portal_html
+    assert 'id="equipmentEtaSpark"' in portal_html
+    assert 'id="shadowFeedbackBar"' in portal_html
+    assert 'pressure_time.js' not in portal_html
+    assert '?v=2026' not in portal_html
+    realtime_html = client.get("/workbench/realtime-ann").text
+    assert 'pressure_time.js' not in realtime_html
+    assert '?h=' in realtime_html
+
+    # Structured audit log & TRL 4 Shadow feedback endpoints
+    rec = client.post(
+        "/api/audit/shadow",
+        headers={"X-Phase2-Request": "1"},
+        json={
+            "channel": "feed",
+            "decision": "accepted",
+            "cycle_id": "MOCK-L018",
+            "predicted_hours": 2.4,
+            "model_version": "mock-v7-contract",
+            "note": "Operator confirmed feed check",
+        },
+    )
+    assert rec.status_code == 200
+    assert rec.json()["entry"]["decision"] == "accepted"
+    assert rec.json()["summary"]["shadow_by_decision"]["accepted"] >= 1
+
+    ev = client.get("/api/audit/events?limit=10")
+    assert ev.status_code == 200
+    assert any(r["category"] == "shadow_feedback" for r in ev.json()["rows"])
+
+    exp_jsonl = client.get("/api/audit/export?kind=shadow&format=jsonl")
+    assert exp_jsonl.status_code == 200 and "Operator confirmed feed check" in exp_jsonl.text
+    exp_csv = client.get("/api/audit/export?kind=shadow&format=csv")
+    assert exp_csv.status_code == 200 and "cycle_id,channel,decision" in exp_csv.text
 
 
 def test_optional_rbac_auth_guard() -> None:
@@ -217,6 +251,8 @@ def test_optional_rbac_auth_guard() -> None:
             assert client.get("/auth/health").status_code == 200
             assert client.get("/api/real/field-snapshot").status_code == 401
             assert client.get("/api/real/stream").status_code == 401
+            assert client.get("/api/audit/events").status_code in (401, 403)
+            assert client.post("/api/audit/shadow", headers={"X-Phase2-Request": "1"}, json={"decision": "accepted"}).status_code in (401, 403)
             root_resp = client.get("/", follow_redirects=False)
             assert root_resp.status_code in (302, 303, 307)
             assert "/login" in root_resp.headers.get("location", "")

@@ -1,33 +1,33 @@
 <!doctype html>
 <html lang="zh-CN" data-page="chat" data-theme="dark">
   <head>
-    <script defer src="/static/js/shared/display.js?v=20261128-chart-restore"></script>
+    <script defer src="/static/js/shared/display.js"></script>
     <script defer src="/static/js/shared/i18n.js"></script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Vega · DePuy Synthes</title>
     <script>window.__p2Early = Object.fromEntries(["/api/agent/status"].map((u) => [u, fetch(u)]));</script>
-    <link as="style" href="/static/css/ds-system.css?v=20261119-m3" rel="preload" />
+    <link as="style" href="/static/css/ds-system.css" rel="preload" />
     <link as="font" crossorigin href="/static/fonts/DSBodyCopy-Regular.woff2" rel="preload" type="font/woff2" />
     <link as="font" crossorigin href="/static/fonts/DSBodyHeadline-Thin.woff2" rel="preload" type="font/woff2" />
     <link rel="stylesheet" href="/static/css/tokens.css" />
     <link rel="stylesheet" href="/static/css/phase2.css" />
-    <link rel="stylesheet" href="/static/css/theme.css?v=20261103-refine3" />
-    <link rel="stylesheet" href="/static/css/chat.css?v=20261122-context1" />
+    <link rel="stylesheet" href="/static/css/theme.css" />
+    <link rel="stylesheet" href="/static/css/chat.css" />
     <script defer src="/static/js/shared/translations.js"></script>
-    <script defer src="/static/js/shared/common.js?v=20261128-chart-restore"></script>
-    <script defer src="/static/js/shared/ds-motion.js?v=20261127-slide"></script>
+    <script defer src="/static/js/shared/common.js"></script>
+    <script defer src="/static/js/shared/ds-motion.js"></script>
     <script defer src="/static/js/shared/real_context.js"></script>
-    <script defer src="/static/js/pages/chat.js?v=20261201-clean-stream"></script>
-    <link rel="stylesheet" href="/static/css/depuy-synthes.css?v=20261127-aurora" />
-      <link rel="stylesheet" href="/static/css/display.css?v=20261128-chart-restore" />
+    <script defer src="/static/js/pages/chat.js"></script>
+    <link rel="stylesheet" href="/static/css/depuy-synthes.css" />
+      <link rel="stylesheet" href="/static/css/display.css" />
 </head>
   <body>
     <div id="phase2Error" role="status" hidden></div>
     <div class="ai-shell" data-ds-ripple-all>
       <header class="ai-topbar">
         <div class="ai-identity">
-          <span class="ai-logo" aria-hidden="true"><img src="/static/img/vega.svg?v=20261127-orbit" alt="" /></span>
+          <span class="ai-logo" aria-hidden="true"><img src="/static/img/vega.svg" alt="" /></span>
           <div>
             <h1>Vega</h1>
           </div>
@@ -90,7 +90,7 @@
         <div class="ai-scroll" id="chatScroll">
           <section class="chat-welcome" id="chatWelcome">
             <span class="welcome-mark" aria-hidden="true"
-              ><img src="/static/img/vega.svg?v=20261127-orbit" alt=""
+              ><img src="/static/img/vega.svg" alt=""
             /></span>
             <h2 data-zh="问问 Vega" data-en="Ask Vega">问问 Vega</h2>
             <div class="starter-prompts" id="starterPrompts" aria-label="建议问题"></div>

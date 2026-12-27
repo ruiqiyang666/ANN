@@ -19,6 +19,7 @@ READ_PATHS = {
     '/api/site/status', '/api/site/gun-records', '/api/site/overview', '/api/site/series',
     '/api/site/events', '/api/site/quality', '/api/site/sources', '/api/simulation/config',
     '/api/agent/status', '/api/agent/readiness', '/api/agent/briefing', '/api/chat/status',
+    '/api/audit/summary', '/api/audit/shadow',
     '/workbench/api/training/realtime-ann/models', '/workbench/api/training/realtime-ann/readiness',
 }
 
@@ -26,6 +27,10 @@ READ_PATHS = {
 def required(path, method):
     if path.startswith('/api/admin/'):
         return 'audit.read' if path == '/api/admin/audit' else 'users.manage'
+    if path in ['/api/audit/events', '/api/audit/export']:
+        return 'audit.read'
+    if path == '/api/audit/shadow' and method == 'POST':
+        return 'records.write'
     if path in ['/api/site/export', '/api/real/export'] or path.startswith('/api/download/'):
         return 'data.export'
     if path == '/api/real/experiments':

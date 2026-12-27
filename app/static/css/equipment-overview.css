@@ -256,6 +256,10 @@ html[data-page="portal"] .equipment-title h1 {
   width: 34%;
   height: 52px;
 }
+#equipmentEtaBlock .ds-hero__spark {
+  width: 26%;
+  height: 40px;
+}
 /* States: refined translucent tint + subtle breathing pulse on active alert (no harsh flat red block). */
 #equipmentLifeBlock:is([data-level="warning"], [data-level="watch"]) {
   color: var(--ds-on-surface);
@@ -773,3 +777,42 @@ html[data-page="portal"] .equipment-title h1 {
 .trend-probe line { stroke: var(--ds-outline); stroke-width: 1; stroke-dasharray: 3 3; }
 .trend-probe circle { fill: var(--ds-card); stroke: var(--ds-series-1); stroke-width: 2.5; }
 .trend-probe text { fill: var(--ds-on-surface); font: 600 12px var(--ds-font-body); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--ds-card); stroke-width: 4px; stroke-linejoin: round; }
+
+/* TRL 4 Field Shadow Feedback Bar */
+.shadow-feedback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0;
+}
+.shadow-feedback-label {
+  font-size: 11px;
+  color: var(--ds-on-surface-muted);
+  margin-right: 2px;
+}
+.shadow-btn {
+  padding: 3px 9px;
+  border: 1px solid var(--ds-outline-variant);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ds-on-surface-variant);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+.shadow-btn:hover:not(:disabled) {
+  color: var(--ds-on-surface);
+  border-color: var(--ds-primary);
+  background: color-mix(in srgb, var(--ds-primary) 10%, transparent);
+}
+.shadow-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.shadow-feedback-note {
+  font-size: 11px;
+  color: var(--ds-link, var(--ds-primary));
+  margin-left: auto;
+}

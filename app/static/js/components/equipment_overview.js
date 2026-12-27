@@ -56,6 +56,45 @@
     );
     $("equipmentAsk").onclick = () => window.P2John?.open($("equipmentAsk"));
     $("equipmentPlan").onclick = () => window.P2Maintenance?.add(selected);
+    const shadowLabels = {
+      accepted: ["确认跟进", "Accepted"],
+      deferred: ["延后观察", "Deferred"],
+      dismissed: ["误报忽略", "Dismissed"],
+    };
+    root.querySelectorAll("[data-shadow-decision]").forEach((btn) => {
+      btn.onclick = async () => {
+        const decision = btn.dataset.shadowDecision;
+        const snap = current?.snapshot;
+        const noteEl = $("shadowFeedbackNote");
+        const feedAlert = Boolean(snap?.booth2?.feed?.alarm_latched || snap?.booth2?.feed?.alarm_triggered);
+        const channel = feedAlert ? "feed" : "voltage";
+        const remMin = snap?.booth2?.[channel]?.predicted_remaining_min;
+        const hours = Number.isFinite(remMin) ? +(remMin / 60).toFixed(2) : null;
+        btn.disabled = true;
+        try {
+          const r = await fetch("/api/audit/shadow", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Phase2-Request": "1" },
+            body: JSON.stringify({
+              channel,
+              decision,
+              cycle_id: snap?.gun_id || snap?.booth2?.cycle_id || "unknown",
+              predicted_hours: hours,
+              model_version: snap?.booth2?.[channel]?.model_version || lastState?.config?.model?.name || "unconfigured",
+            }),
+          });
+          if (!r.ok) throw Error("HTTP " + r.status);
+          const data = await r.json();
+          const say = (zh, en) => (lastLang === "en" ? en : zh);
+          const lbl = say(...(shadowLabels[decision] || [decision, decision]));
+          if (noteEl) noteEl.textContent = say(`已记录 · ${lbl}（累计 ${data.summary.shadow_total} 条）`, `Logged · ${lbl} (${data.summary.shadow_total} total)`);
+        } catch {
+          if (noteEl) noteEl.textContent = lastLang === "en" ? "Save failed" : "记录失败";
+        } finally {
+          btn.disabled = false;
+        }
+      };
+    });
     root.querySelectorAll("[data-trend-key]").forEach((button) => {
       button.onclick = () => {
         trendKind = button.dataset.trendKey;
@@ -344,13 +383,15 @@
       text("equipmentLifeState", life.lifeState);
       text("equipmentLifeRange", life.lifeHint);
       $("equipmentLifeBlock").dataset.level = current.stale ? "unknown" : life.lifeLevel;
-      // The hero tile carries a short trace of the estimates shown in this session.
+      // Both hero tiles carry a symmetrical short trace of the estimates shown in this session.
       const sparkKey = `${selected}:${state.sessionId}:${current.snapshot?.model_id}`;
       if (window.DS && current.snapshot && sparkSeq !== `${sparkKey}:${current.snapshot.seq}`) {
         sparkSeq = `${sparkKey}:${current.snapshot.seq}`;
         if (Number.isFinite(life.numericLife)) DS.spark($("equipmentLifeSpark"), DS.trail(`life:${sparkKey}`, life.numericLife, 36));
+        if (Number.isFinite(life.numericEta)) DS.spark($("equipmentEtaSpark"), DS.trail(`eta:${sparkKey}`, life.numericEta, 36));
       }
       if (!current.snapshot || !current.device.source || !Number.isFinite(life.numericLife)) $("equipmentLifeSpark").replaceChildren();
+      if (!current.snapshot || !current.device.source || !Number.isFinite(life.numericEta)) $("equipmentEtaSpark").replaceChildren();
       text(
         "equipmentSample",
         String(current.snapshot?.timestamp || "")
