@@ -1,5 +1,5 @@
 /* 18769 presentation. Dashboard tokens own every colour; motion follows reduced-motion. */
-html[data-demo] { --launch-signal:#df82b6; --launch-glow:drop-shadow(0 0 4px color-mix(in srgb, var(--launch-signal) 42%, transparent)); --launch-halo:color-mix(in srgb, var(--launch-signal) 30%, transparent); --launch-ease:cubic-bezier(.2,.7,.2,1);
+html[data-demo] { --launch-signal:#d64c93; --launch-glow:drop-shadow(0 0 4px color-mix(in srgb, var(--launch-signal) 46%, transparent)); --launch-halo:color-mix(in srgb, var(--launch-signal) 34%, transparent); --launch-ease:cubic-bezier(.2,.7,.2,1);
   --lp-wire-idle:rgba(226,214,234,.42); --lp-wire-live:color-mix(in srgb, var(--launch-signal) 26%, rgba(226,214,234,.40)); --lp-wire-hot:color-mix(in srgb, var(--launch-signal) 72%, #fff3f8);
   --lp-idle-live:color-mix(in srgb, var(--launch-signal) 34%, rgba(226,214,234,.42)); --lp-socket-idle:rgba(226,214,234,.30); --lp-socket-live:color-mix(in srgb, var(--launch-signal) 44%, rgba(226,214,234,.42));
   --lp-label-ink:rgba(246,240,244,.92); --lp-label-peak:#ffffff; --lp-value-ink:rgba(232,222,232,.74);

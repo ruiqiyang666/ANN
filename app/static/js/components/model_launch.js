@@ -404,9 +404,9 @@
           ? { main: mixColor(base.main, warn.main, useAlert), tip: mixColor(base.tip, warn.tip, useAlert), bloom: mixColor(base.bloom, warn.bloom, useAlert) }
           : base;
       }
-      // Dark velvety plum-obsidian stage: cohesive warm silk orchid-rose -> champagne-ivory filament
-      const base = { main: [224, 130, 182], tip: [255, 240, 246], bloom: [194, 98, 158] };
-      const warn = { main: [242, 98, 122], tip: [255, 232, 234], bloom: [218, 76, 102] };
+      // Dark velvety plum-obsidian stage: richer berry-magenta -> champagne-rose filament
+      const base = { main: [216, 76, 152], tip: [255, 228, 242], bloom: [186, 52, 132] };
+      const warn = { main: [242, 86, 114], tip: [255, 228, 232], bloom: [218, 66, 96] };
       return useAlert > 0.01
         ? { main: mixColor(base.main, warn.main, useAlert), tip: mixColor(base.tip, warn.tip, useAlert), bloom: mixColor(base.bloom, warn.bloom, useAlert) }
         : base;
