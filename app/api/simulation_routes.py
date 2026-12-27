@@ -155,17 +155,24 @@ def register_simulation_routes(app, runtime):
 
     @app.get("/api/simulation/config")
     def configuration():
+        local_mock = getattr(app.state, "local_mock", None)
+        if local_mock is not None:
+            return local_mock.config()
+        from inference.model_interface import environment_meta
         if replay is not None:
             observer = getattr(app.state, "field_observer", None)
             extra = {"booth2_display": True} if getattr(getattr(observer, "booth2", None), "enabled", False) else {}
+            mode = getattr(app.state, "runtime_mode", "company" if observer is not None else "local_replay")
+            meta = environment_meta(mode, model_ready=True, model_name="booth2_live" if extra else "real28")
             return dict(
                 fields=FIELDS, instrument_fields=REAL_FIELDS, states=STATES,
-                simulation_ready=True, lifetime=None, validation=None, **extra, **replay.config(),
+                simulation_ready=True, lifetime=None, validation=None, **meta, **extra, **replay.config(),
             )
         ready = runtime.readiness()["ready"]
+        meta = environment_meta(getattr(app.state, "runtime_mode", "local_replay"), model_ready=ready, model_name="simulated21" if ready else "unconfigured")
         return dict(
             fields=FIELDS, instrument_fields=REAL_FIELDS, states=STATES,
-            simulation_ready=True, prediction_ready=ready,
+            simulation_ready=True, prediction_ready=ready, **meta,
             model_kind="simulated21" if ready else None,
             neural=runtime.neural.summary() if ready and runtime.neural.ready() else None,
             lifetime=runtime.read("neural/lifetime_summary.json") if ready else None,

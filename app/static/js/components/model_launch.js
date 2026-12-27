@@ -589,7 +589,13 @@
     };
     const waitLabel = waitingLabels[preview.status] || ['等待预测', 'Awaiting prediction'];
     text("launchStatus", waiting ? say(...waitLabel) + (preview.needed > 0 ? say(` · 还需 ${preview.needed} 秒`, ` · ${preview.needed} s remaining`) : '')
-      : live.playing && !live.snapshot?.replay_paused ? service?.config?.local_replay ? say("历史回放中 · 再次点击进入", "Recorded replay · click again to enter") : say("实时更新中 · 再次点击进入", "Live updating · click again to enter") : say("采样已暂停 · 再次点击进入", "Paused · click again to enter"));
+      : live.playing && !live.snapshot?.replay_paused
+        ? service?.config?.environment?.id === "local_mock"
+          ? say("本地模拟测试 · 再次点击进入", "Local mock · click again to enter")
+          : service?.config?.local_replay
+            ? say("历史回放中 · 再次点击进入", "Recorded replay · click again to enter")
+            : say("实时更新中 · 再次点击进入", "Live updating · click again to enter")
+        : say("采样已暂停 · 再次点击进入", "Paused · click again to enter"));
   }
   function beginLivePreview() {
     if (phase !== "ready" || previewActive || disposed) return;

@@ -9,6 +9,8 @@ from pathlib import Path
 import threading
 import time
 
+from inference.model_interface import BEIJING_TZ, UnconfiguredPredictor, load_predictor
+
 MODEL_ID = "booth2_display"
 PAUSED_REFRESH_SECONDS = 60
 REASONS = {
@@ -34,7 +36,11 @@ class Booth2Live:
     def __init__(self, index):
         self.index = index
         self.package = Path(os.getenv("PHASE2_BOOTH2_PACKAGE") or "/opt/phase2/booth2-20261211")
-        self.enabled = (self.package/"delivery_config.json").is_file()
+        adapter_spec = (os.getenv("PHASE2_MODEL_ADAPTER") or "").strip()
+        self.adapter = load_predictor(adapter_spec) if adapter_spec else None
+        if isinstance(self.adapter, UnconfiguredPredictor):
+            self.adapter = None
+        self.enabled = self.adapter is not None or (self.package / "delivery_config.json").is_file()
         self.lock = threading.Lock()
         self.executor = self.future = self.key = self.last = None
         self.retry = 0
@@ -54,6 +60,18 @@ class Booth2Live:
         status = None
         if not healthy or not sample.get("connected"):
             status = "stalled" if not healthy else "offline"
+        elif self.adapter is not None:
+            now_dt = datetime.now(BEIJING_TZ).replace(microsecond=0)
+            rows = sample.get("window", {}).get("rows") or []
+            try:
+                return self.adapter.predict(
+                    cycle_id=str(gun or "unknown"),
+                    as_of=now_dt,
+                    recent_rows=rows,
+                ).to_inference_response()
+            except Exception:
+                logging.getLogger(__name__).exception("Pluggable model adapter failed")
+                return state("error")
         elif not self.enabled or self.index is None:
             status = "model_unavailable"
         elif fields.get("Current") is None or fields.get("Power") is None:

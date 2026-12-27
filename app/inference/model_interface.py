@@ -16,7 +16,9 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone, timedelta
+import importlib
 import math
+import os
 from typing import Any, Literal, Protocol, runtime_checkable
 
 BEIJING_TZ = timezone(timedelta(hours=8))
@@ -243,3 +245,91 @@ class MockDualPredictor:
             model_status="research_display",
             reason="本地模拟接口演示（未挂载生产权重）",
         )
+
+
+def load_predictor(spec: str | None = None) -> DualForecastPredictor:
+    """Resolve a predictor adapter by name or ``module.path:ClassName``.
+
+    Supported built-in values:
+    - ``"unconfigured"`` (or empty): safe fallback showing "待模型接入"
+    - ``"mock"``: zero-dependency :class:`MockDualPredictor`
+    - ``"pkg.mod:ClassName"``: dynamically imports and instantiates an external
+      :class:`DualForecastPredictor` adapter (e.g. V7.2 / V8).
+    """
+    chosen = (spec if spec is not None else os.getenv("PHASE2_MODEL_ADAPTER", "")).strip()
+    if not chosen or chosen.lower() == "unconfigured":
+        return UnconfiguredPredictor()
+    if chosen.lower() == "mock":
+        return MockDualPredictor()
+    if ":" not in chosen:
+        raise ValueError(f"Invalid PHASE2_MODEL_ADAPTER '{chosen}'; expected 'mock', 'unconfigured', or 'module:Class'")
+    mod_name, cls_name = chosen.split(":", 1)
+    module = importlib.import_module(mod_name)
+    factory = getattr(module, cls_name)
+    instance = factory()
+    if not isinstance(instance, DualForecastPredictor):
+        raise TypeError(f"{chosen} does not implement DualForecastPredictor")
+    return instance
+
+
+def environment_meta(
+    mode: str,
+    *,
+    model_ready: bool,
+    model_name: str = "unconfigured",
+    is_mock_model: bool = False,
+) -> dict[str, Any]:
+    """Unified environment & model identity badges shared by backend and UI."""
+    env_map = {
+        "company": {
+            "id": "company",
+            "live_company": True,
+            "zh": "公司现场 · 只读",
+            "en": "Company live · Read-only",
+            "tone": "live",
+        },
+        "local_replay": {
+            "id": "local_replay",
+            "live_company": False,
+            "zh": "本地历史回放 · 非现场",
+            "en": "Local replay · Offline",
+            "tone": "local",
+        },
+        "local_mock": {
+            "id": "local_mock",
+            "live_company": False,
+            "zh": "本地模拟测试 · 非现场",
+            "en": "Local mock · Not live",
+            "tone": "mock",
+        },
+    }
+    env_badge = env_map.get(mode, env_map["local_mock"])
+    if is_mock_model:
+        model_badge = {
+            "status": "mock",
+            "ready": True,
+            "real_weights": False,
+            "name": model_name,
+            "zh": "演示模拟接口（未接生产权重）",
+            "en": "Mock interface (no prod weights)",
+        }
+    elif model_ready:
+        model_badge = {
+            "status": "ready",
+            "ready": True,
+            "real_weights": True,
+            "name": model_name,
+            "zh": f"已接入模型 · {model_name}",
+            "en": f"Model active · {model_name}",
+        }
+    else:
+        model_badge = {
+            "status": "unconfigured",
+            "ready": False,
+            "real_weights": False,
+            "name": "unconfigured",
+            "zh": "待模型接入",
+            "en": "Awaiting model",
+        }
+    return {"environment": env_badge, "model": model_badge}
+

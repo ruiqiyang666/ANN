@@ -39,8 +39,13 @@ LEGACY_ASSETS = {
 
 
 def create_app(output, real_data=None, *, demo=False, index_output=None, real28=None, suite=False, electrode=None, life=None,
-               survival=None, research=None):
+               survival=None, research=None, runtime_mode=None):
     app = FastAPI(title="Phase2 Local Unified", docs_url=None, redoc_url=None)
+    mode = (runtime_mode or os.environ.get("PHASE2_MODE") or "").strip().lower()
+    if mode not in ("company", "local_replay", "local_mock"):
+        mode = "company" if (suite and os.environ.get("PHASE2_FIELD_LIVE") == "1") else "local_replay"
+    app.state.runtime_mode = mode
+    app.state.local_mock = None
     portal_assets = PortalAssets(ROOT)
     portal_document = None
     data_documents = {}
@@ -115,12 +120,41 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
     app.state.history = history
     register_real_routes(app, index_root, real_data)
 
-    field_live = suite and os.environ.get("PHASE2_FIELD_LIVE") == "1"
+    field_live = suite and (mode == "company" or os.environ.get("PHASE2_FIELD_LIVE") == "1")
+    local_mock = mode == "local_mock"
     # The plant history (read-only API of the data server) is indexed locally when it is configured.
     # A half-made configuration fails here, at start-up; an unreachable API does not: the sync retries.
-    from domain.history_sync import from_environment
 
-    if field_live:
+    if local_mock:
+        from pydantic import BaseModel
+        from api.local_mock import LocalMockObserver
+
+        mock_observer = LocalMockObserver()
+        app.state.local_mock = mock_observer
+
+        class _LocalControl(BaseModel):
+            cycle: str | None = None
+            fraction: float = 0.9
+            playing: bool | None = None
+            speed: float | None = None
+
+        @app.get("/api/real/field-snapshot")
+        def mock_field_snapshot(model: str = "booth2_display"):
+            if model not in ("active", "booth2_display", "unconfigured"):
+                raise HTTPException(422, "Unknown model")
+            return mock_observer.snapshot(model)
+
+        @app.get("/api/local/state")
+        def mock_local_state():
+            return mock_observer.state()
+
+        @app.post("/api/local/control")
+        def mock_local_control(body: _LocalControl):
+            if body.speed is not None and body.speed not in (1, 5, 10, 30):
+                raise HTTPException(422, "Invalid replay speed")
+            return mock_observer.control(playing=body.playing, speed=body.speed)
+
+    elif field_live:
         from api.field_inference import FieldObserver
 
         @app.middleware("http")
@@ -136,6 +170,14 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
         app.add_api_route("/api/real/field-snapshot", observer.snapshot, methods=["GET"])
 
     def demo_page():
+        if local_mock:
+            document = (ROOT / "static" / "field-realtime.html").read_text(encoding="utf-8")
+            document = document.replace(
+                'data-page="realtime"',
+                'data-page="realtime" data-field-live="true" data-local-replay="true" data-runtime-mode="local_mock"',
+                1,
+            )
+            return HTMLResponse(document)
         if field_live:
             return FileResponse(ROOT / "static" / "field-realtime.html")
         # Reuse the complete current panel so the separate presentation cannot drift.
@@ -181,13 +223,17 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
         if portal_document is not None:
             return HTMLResponse(portal_document)
         # The unified dashboard opens on the launch stage and names the stream it shows,
-        # so recorded readings are labelled as such from the first paint.
-        marks = ('data-page="portal" data-field-live="true"' if field_live
-                 else 'data-page="portal" data-launch="true"')
-        if app.state.real28 is not None and not field_live:
+        # so recorded or mock readings are labelled as such from the first paint.
+        if local_mock:
+            marks = 'data-page="portal" data-field-live="true" data-local-replay="true" data-runtime-mode="local_mock"'
+        elif field_live:
+            marks = 'data-page="portal" data-field-live="true" data-runtime-mode="company"'
+        else:
+            marks = 'data-page="portal" data-launch="true" data-runtime-mode="local_replay"'
+        if app.state.real28 is not None and not field_live and not local_mock:
             marks += ' data-live-source="recorded_replay"'
         document = (ROOT / "static" / "portal.html").read_text(encoding="utf-8")
-        if field_live:
+        if field_live or local_mock:
             document = document.replace("portal.js?v=20261115-ds2", "portal.js?v=20261119-live28")
             # Ship the existing launch stage in the first response. Fetching it after
             # the overview painted exposed the dashboard during every cold reload.
@@ -211,6 +257,17 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
         app.add_api_route("/data/", lambda: data_page('real-data.html'), methods=["GET"], include_in_schema=False)
         app.add_api_route("/data/site", lambda: data_page('site-data.html'), methods=["GET"], include_in_schema=False)
         app.add_api_route("/data/offline", lambda: data_page('real-data.html'), methods=["GET"], include_in_schema=False)
+    else:
+        @app.get("/api/site/status")
+        def site_status_unavailable():
+            return {
+                "available": False,
+                "mode": mode,
+                "sync": {"status": "unavailable"},
+                "index": {"events": 0},
+                "zone": os.environ.get("PHASE2_DISPLAY_TZ", "Asia/Shanghai"),
+                "message": "本地模式未配置现场历史档案",
+            }
 
     if suite:
         # Registered before the plain pages, so these take precedence: the suite's realtime
@@ -254,4 +311,8 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
     if os.environ.get('PHASE2_AUTH_ENABLED') == '1':
         from api.accounts import register_accounts
         register_accounts(app, ROOT)
+    else:
+        @app.get('/auth/health')
+        def auth_health_disabled():
+            return {'status': 'ok', 'authentication': False, 'local_only': True}
     return app

@@ -47,9 +47,16 @@
   const isLocalMock = () => document.documentElement.dataset.localReplay === "true";
   const msg = () => {
     if (!connected) return say("采集连接暂不可用", "Collector unavailable");
+    if (config?.environment) {
+      return say(config.environment.zh, config.environment.en);
+    }
     return isLocalMock()
-      ? say("本地模拟测试（非现场）", "Local mock (not live)")
+      ? say("本地模拟测试 · 非现场", "Local mock · Not live")
       : say("现场采集已连接", "Collector connected");
+  };
+  const msgTitle = () => {
+    const modelNote = config?.model ? say(config.model.zh, config.model.en) : "";
+    return modelNote ? `${source.name} · ${modelNote}` : source.name;
   };
 
   function labels() {
@@ -60,7 +67,7 @@
     if (selectedModel === 'active') document.querySelector(".rul-readout span").textContent = say("预计剩余带电寿命", "Estimated energized life");
     document.querySelector("[data-i18n=windowStageTitle]").textContent = say("现场趋势 · 最近 60 秒", "Live trend · last 60 seconds");
     $("fieldConnection").textContent = msg();
-    $("fieldConnection").title = source.name;
+    $("fieldConnection").title = msgTitle();
     const hasOutput = inference.status === 'ok' && connected && initialized;
     const signal=inference.life||inference.electrode;
     $("riskSummary").dataset.tone=hasOutput&&(signal?.alarm_active||Object.values(inference.outputs?.alarm_by_type||{}).some(Boolean))?'alarm':hasOutput&&signal?.above?'watch':'normal';

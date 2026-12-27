@@ -80,6 +80,7 @@
     try{
       const reply=await fetch('/api/site/status');if(!reply.ok)return;
       const data=await reply.json();
+      if(data.available===false||!data.sync)return;
       const snapshot=data.sync.status==='本地历史快照';state.hidden=snapshot;
       state.dataset.zh=snapshot?'本地快照':data.sync.status==='caught_up'?'已同步':'同步中';
       state.dataset.en=snapshot?'Local snapshot':data.sync.status==='caught_up'?'In sync':'Syncing';

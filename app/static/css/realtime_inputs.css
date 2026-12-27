@@ -118,17 +118,17 @@ html[data-page="realtime"] .real-input-row:focus-visible {
 }
 @media (min-width: 980px) {
   html[data-page="realtime"] .dashboard-grid {
-    grid-template-columns: 330px minmax(0, 1fr) minmax(250px, 24%);
+    grid-template-columns: 350px minmax(0, 1fr) minmax(250px, 24%);
   }
 }
 @media (min-width: 980px) and (max-width: 1199px) {
   html[data-page="realtime"] .dashboard-grid {
-    grid-template-columns: 310px minmax(0, 1fr) minmax(240px, 24%);
+    grid-template-columns: 336px minmax(0, 1fr) minmax(240px, 24%);
   }
   html[data-page="realtime"] .real-input-row,
   .real-input-head {
-    grid-template-columns: minmax(0, 1fr) 46px 46px 34px;
-    gap: 4px;
+    grid-template-columns: minmax(0, 1fr) 56px 56px 32px;
+    gap: 5px;
   }
 }
 @media (max-height: 680px) and (min-width: 980px) {

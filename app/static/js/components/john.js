@@ -165,6 +165,13 @@
   function loadBrief() {
     P2Briefing.load()
       .then((data) => {
+        if (!data || data.ready === false || !data.latest) {
+          brief = null;
+          briefError = false;
+          drawBrief();
+          caption();
+          return;
+        }
         brief = data;
         briefError = false;
         drawBrief();

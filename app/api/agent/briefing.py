@@ -59,7 +59,19 @@ def register_briefing(app, preferred, queue):
 
     @app.get("/api/agent/briefing")
     async def get_briefing():
-        return await run_in_threadpool(briefing, ready_store())
+        store = app.state.real_data
+        st = store.status()
+        if not st["ready"]:
+            return {
+                "ready": False,
+                "available": False,
+                "state": st.get("state", "indexing"),
+                "message": st.get("message", "实测数据尚未就绪"),
+                "gun_changes": [],
+                "latest": None,
+            }
+        data = await run_in_threadpool(briefing, store)
+        return {"ready": True, "available": True, **data}
 
     @app.post("/api/agent/briefing/note")
     async def briefing_note(body: dict | None = None):

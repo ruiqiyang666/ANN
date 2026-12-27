@@ -293,11 +293,15 @@
       root.dataset.sessionId = state.sessionId || "";
       root.dataset.modelId = state.modelId || "";
       root.dataset.streamState = current.status;
-      // The header stays clear while the stream runs: the state chip and the reconnect
-      // button appear only when the connection is lost.
-      text("systemStatus", primary.statusText);
-      $("systemStatus").dataset.state = primary.stale ? "error" : "partial";
-      $("systemStatus").hidden = !primary.stale;
+      const envBadge = state.config?.environment;
+      const modelBadge = state.config?.model;
+      const badgeLabel = envBadge
+        ? (lang === "en" ? envBadge.en : envBadge.zh) +
+          (modelBadge ? " · " + (lang === "en" ? modelBadge.en : modelBadge.zh) : "")
+        : primary.statusText;
+      text("systemStatus", primary.stale ? primary.statusText : badgeLabel);
+      $("systemStatus").dataset.state = primary.stale ? "error" : envBadge?.live_company ? "ready" : "partial";
+      $("systemStatus").hidden = !primary.stale && !envBadge;
       $("equipmentPause").hidden = !primary.stale;
       $("overviewError").hidden = !state.error;
       text(

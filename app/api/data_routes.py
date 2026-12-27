@@ -3,11 +3,13 @@
 import torch  # noqa: F401 -- initialize native libraries before NumPy/PyArrow
 import io
 import json
+import os
 import numpy as np
 import pandas as pd
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from domain.contract import FIELDS, NUMERIC, STATES, FAULT_NAMES
+from inference.model_interface import environment_meta
 
 
 def records(frame):
@@ -31,24 +33,81 @@ def register_data_routes(app, runtime):
 
     @app.get("/api/health")
     def health():
+        auth_enabled = os.environ.get("PHASE2_AUTH_ENABLED") == "1"
+        data = app.state.real_data.status() if hasattr(app.state, "real_data") else {"ready": False, "state": "idle"}
+        if getattr(app.state, "local_mock", None) is not None:
+            mock = app.state.local_mock
+            meta = mock.identity()
+            return dict(
+                status="ok",
+                local_only=True,
+                mode="local_mock",
+                company_connected=False,
+                auth_enabled=auth_enabled,
+                contract_version="dual_working_min_v1",
+                training=False,
+                simulation_ready=True,
+                ready=True,
+                model_ready=mock.model_ready,
+                data_index=data,
+                collector_connected=False,
+                inference_status="ok" if mock.model_ready else "model_unavailable",
+                missing_artifacts=[],
+                progress=None,
+                neural_training=None,
+                **meta,
+                subsystems=dict(
+                    collector={"mode": "mock", "connected": False, "healthy": True},
+                    data_index={"ready": bool(data.get("ready")), "state": data.get("state")},
+                    model=meta["model"],
+                    auth={"enabled": auth_enabled},
+                ),
+            )
         if getattr(app.state, 'field_observer', None) is not None:
-            current=app.state.field_observer.snapshot()
-            data=app.state.real_data.status()
-            loaded=app.state.real28 is not None
-            return dict(status='ok',local_only=True,mode='company_live',training=False,simulation_ready=False,
-                        ready=bool(loaded and data['ready'] and current.get('observer', {}).get('healthy')
-                                   and current.get('inference', {}).get('status') not in ('error', 'stalled')),
-                        model_ready=loaded,data_index=data,observer=current.get('observer'),
-                        collector_connected=current['connected'],inference_status=current.get('inference',{}).get('status'),
-                        missing_artifacts=[],progress=None,neural_training=None)
+            current = app.state.field_observer.snapshot()
+            loaded = app.state.real28 is not None
+            booth2_enabled = bool(getattr(getattr(app.state.field_observer, "booth2", None), "enabled", False))
+            meta = environment_meta("company", model_ready=loaded or booth2_enabled, model_name="booth2_live" if booth2_enabled else "real28")
+            return dict(
+                status='ok', local_only=True, mode='company_live', company_connected=True,
+                auth_enabled=auth_enabled, contract_version="dual_working_min_v1",
+                training=False, simulation_ready=False,
+                ready=bool(loaded and data['ready'] and current.get('observer', {}).get('healthy')
+                           and current.get('inference', {}).get('status') not in ('error', 'stalled')),
+                model_ready=loaded, data_index=data, observer=current.get('observer'),
+                collector_connected=current['connected'],
+                inference_status=current.get('inference', {}).get('status'),
+                missing_artifacts=[], progress=None, neural_training=None,
+                **meta,
+                subsystems=dict(
+                    collector={"mode": "company_live", "connected": bool(current['connected']), "healthy": bool(current.get('observer', {}).get('healthy'))},
+                    data_index={"ready": bool(data.get("ready")), "state": data.get("state")},
+                    model=meta["model"],
+                    auth={"enabled": auth_enabled},
+                ),
+            )
+        ready_info = readiness()
+        meta = environment_meta("local_replay", model_ready=bool(ready_info.get("ready")), model_name="local_replay")
         return {
             "status": "ok",
             "local_only": True,
+            "mode": getattr(app.state, "runtime_mode", "local_replay"),
+            "company_connected": False,
+            "auth_enabled": auth_enabled,
+            "contract_version": "dual_working_min_v1",
             "progress": read("进度.json"),
             "training": False,
             "simulation_ready": True,
-            **readiness(),
+            **ready_info,
+            **meta,
+            "data_index": data,
             "neural_training": read("neural/progress.json"),
+            "subsystems": {
+                "collector": {"mode": "replay", "connected": False, "healthy": True},
+                "data_index": {"ready": bool(data.get("ready")), "state": data.get("state")},
+                "model": meta["model"],
+                "auth": {"enabled": auth_enabled},
+            },
         }
 
     @app.get("/api/overview")
