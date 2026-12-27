@@ -386,6 +386,9 @@
     let spawnCarry = new Float32Array(CHANNELS.length);
     let scanCarry = 0, hiddenCarry = 0, outCarry = 0;
 
+    const FLOW_X_START = 366;
+    const FLOW_X_END = GAUGE.cx - GAUGE.r - 12;
+
     function mixColor(a, b, t) {
       return [
         Math.round(a[0] + (b[0] - a[0]) * t),
@@ -394,22 +397,41 @@
       ];
     }
 
-    function palette(stage) {
-      const isLight = root.dataset.theme === "light";
-      const useAlert = stage === "output" ? alertBlend : 0;
+    function mix3(a, mid, b, t) {
+      if (t <= 0) return a;
+      if (t >= 1) return b;
+      return t < 0.5 ? mixColor(a, mid, t * 2) : mixColor(mid, b, (t - 0.5) * 2);
+    }
+
+    function alertProgressAtX(x) {
+      if (alertBlend <= 0.01) return 0;
+      const u = Math.max(0, Math.min(1, (x - FLOW_X_START) / (FLOW_X_END - FLOW_X_START)));
+      return Math.pow(u, 1.15) * alertBlend;
+    }
+
+    function paletteAt(x, isLight) {
+      const t = alertProgressAtX(x);
       if (isLight) {
         const base = { main: [104, 48, 224], tip: [68, 128, 244], bloom: [126, 78, 238] };
-        const warn = { main: [198, 46, 94], tip: [232, 78, 118], bloom: [212, 62, 108] };
-        return useAlert > 0.01
-          ? { main: mixColor(base.main, warn.main, useAlert), tip: mixColor(base.tip, warn.tip, useAlert), bloom: mixColor(base.bloom, warn.bloom, useAlert) }
-          : base;
+        if (t <= 0.005) return base;
+        const mid = { main: [176, 44, 152], tip: [214, 72, 156], bloom: [188, 62, 166] };
+        const warn = { main: [224, 38, 72], tip: [248, 92, 108], bloom: [232, 54, 88] };
+        return {
+          main: mix3(base.main, mid.main, warn.main, t),
+          tip: mix3(base.tip, mid.tip, warn.tip, t),
+          bloom: mix3(base.bloom, mid.bloom, warn.bloom, t),
+        };
       }
-      // Dark velvety plum-obsidian stage: richer berry-magenta -> champagne-rose filament
+      // Dark velvety plum-obsidian stage: berry-magenta smoothly warms into radiant coral-crimson left-to-right on alert
       const base = { main: [216, 76, 152], tip: [255, 228, 242], bloom: [186, 52, 132] };
-      const warn = { main: [242, 86, 114], tip: [255, 228, 232], bloom: [218, 66, 96] };
-      return useAlert > 0.01
-        ? { main: mixColor(base.main, warn.main, useAlert), tip: mixColor(base.tip, warn.tip, useAlert), bloom: mixColor(base.bloom, warn.bloom, useAlert) }
-        : base;
+      if (t <= 0.005) return base;
+      const mid = { main: [236, 72, 118], tip: [255, 218, 226], bloom: [212, 52, 102] };
+      const warn = { main: [255, 78, 78], tip: [255, 224, 198], bloom: [242, 62, 74] };
+      return {
+        main: mix3(base.main, mid.main, warn.main, t),
+        tip: mix3(base.tip, mid.tip, warn.tip, t),
+        bloom: mix3(base.bloom, mid.bloom, warn.bloom, t),
+      };
     }
 
     function spawn(path, opts) {
@@ -440,12 +462,13 @@
       return true;
     }
 
-    function drawStream(s, sx, sy, col, isLight) {
+    function drawStream(s, sx, sy, isLight) {
       const headT = Math.min(1, s.t);
       const tailT = Math.max(0, s.t - s.length);
       if (headT - tailT < 0.015) return;
 
       const [hx, hy] = evalCubic(s.path.curve, headT);
+      const [mx] = evalCubic(s.path.curve, (tailT + headT) * 0.5);
       const [tx, ty] = evalCubic(s.path.curve, tailT);
       // Smooth envelope at both wire ends — zero abrupt pop-in or pop-out
       const entryFade = Math.min(1, s.t / 0.18);
@@ -465,16 +488,22 @@
       };
 
       const scale = Math.min(sx, sy);
-      const [mr, mg, mb] = col.main;
-      const [tr, tg, tb] = col.tip;
-      const [br, bg, bb] = col.bloom;
+      const colTail = paletteAt(tx, isLight);
+      const colMid = paletteAt(mx, isLight);
+      const colHead = paletteAt(hx, isLight);
+      const [btr, btg, btb] = colTail.bloom;
+      const [bmr, bmg, bmb] = colMid.bloom;
+      const [htr, htg, htb] = colHead.tip;
+      const [mtr, mtg, mtb] = colTail.main;
+      const [mmr, mmg, mmb] = colMid.main;
+      const [mhr, mhg, mhb] = colHead.main;
 
-      // Pass 1: Whisper-soft optical aura hugging the curve (NO circular blobs)
+      // Pass 1: Whisper-soft optical aura hugging the curve (continuous gradient along x)
       const bloomGrad = ctx.createLinearGradient(tx * sx, ty * sy, hx * sx, hy * sy);
-      bloomGrad.addColorStop(0, `rgba(${br},${bg},${bb},0)`);
-      bloomGrad.addColorStop(0.55, `rgba(${br},${bg},${bb},${(alpha * (isLight ? 0.16 : 0.22)).toFixed(3)})`);
-      bloomGrad.addColorStop(0.86, `rgba(${tr},${tg},${tb},${(alpha * (isLight ? 0.22 : 0.30)).toFixed(3)})`);
-      bloomGrad.addColorStop(1, `rgba(${tr},${tg},${tb},0)`);
+      bloomGrad.addColorStop(0, `rgba(${btr},${btg},${btb},0)`);
+      bloomGrad.addColorStop(0.55, `rgba(${bmr},${bmg},${bmb},${(alpha * (isLight ? 0.16 : 0.22)).toFixed(3)})`);
+      bloomGrad.addColorStop(0.86, `rgba(${htr},${htg},${htb},${(alpha * (isLight ? 0.22 : 0.30)).toFixed(3)})`);
+      bloomGrad.addColorStop(1, `rgba(${htr},${htg},${htb},0)`);
       trace();
       ctx.strokeStyle = bloomGrad;
       ctx.lineWidth = (s.width * 3.1) * scale;
@@ -483,11 +512,12 @@
 
       // Pass 2: Razor-sharp fiber-optic core filament tapering cleanly to 0 at both ends
       const coreGrad = ctx.createLinearGradient(tx * sx, ty * sy, hx * sx, hy * sy);
-      coreGrad.addColorStop(0, `rgba(${mr},${mg},${mb},0)`);
-      coreGrad.addColorStop(0.32, `rgba(${mr},${mg},${mb},${(alpha * 0.55).toFixed(3)})`);
-      coreGrad.addColorStop(0.76, `rgba(${mr},${mg},${mb},${(alpha * 0.94).toFixed(3)})`);
-      coreGrad.addColorStop(0.92, `rgba(${tr},${tg},${tb},${alpha.toFixed(3)})`);
-      coreGrad.addColorStop(1, `rgba(${tr},${tg},${tb},0)`);
+      coreGrad.addColorStop(0, `rgba(${mtr},${mtg},${mtb},0)`);
+      coreGrad.addColorStop(0.32, `rgba(${mtr},${mtg},${mtb},${(alpha * 0.55).toFixed(3)})`);
+      coreGrad.addColorStop(0.64, `rgba(${mmr},${mmg},${mmb},${(alpha * 0.88).toFixed(3)})`);
+      coreGrad.addColorStop(0.84, `rgba(${mhr},${mhg},${mhb},${(alpha * 0.96).toFixed(3)})`);
+      coreGrad.addColorStop(0.93, `rgba(${htr},${htg},${htb},${alpha.toFixed(3)})`);
+      coreGrad.addColorStop(1, `rgba(${htr},${htg},${htb},0)`);
       trace();
       ctx.strokeStyle = coreGrad;
       ctx.lineWidth = s.width * scale;
@@ -632,21 +662,19 @@
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const isLight = root.dataset.theme === "light";
-      const baseCol = palette("hidden");
-      const outCol = palette("output");
       ctx.save();
       ctx.globalCompositeOperation = isLight ? "source-over" : "lighter";
 
       for (const s of streams) {
-        const col = s.stage === "output" ? outCol : baseCol;
         const dimmed = isLight ? s : { ...s, alpha: s.alpha * 0.82 };
-        drawStream(dimmed, sx, sy, col, isLight);
+        drawStream(dimmed, sx, sy, isLight);
       }
 
-      // Hairline precision node rings (crisp architectural ring instead of foggy dot)
+      // Hairline precision node rings (color smoothly warms from layer 0 -> layer 2 on alert)
       const unitScale = Math.min(sx, sy);
-      const [mr, mg, mb] = baseCol.main;
       for (let l = 0; l < nodes.length; l++) {
+        const layerCol = paletteAt(LAYERS[l][0], isLight);
+        const [mr, mg, mb] = layerCol.main;
         for (let k = 0; k < nodes[l].length; k++) {
           const g = nodePulse[l][k];
           if (g < 0.05) continue;

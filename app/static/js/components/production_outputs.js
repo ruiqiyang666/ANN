@@ -93,7 +93,7 @@
     const stamp = Date.parse(v.board?.last_processing_at || s?.timestamp);
     const time = Number.isFinite(stamp) ? new Date(stamp).toLocaleTimeString(P2.lang() === 'en' ? 'en-GB' : 'zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '—';
     text('productionPredictionAt', v.ready
-      ? say(`预测时刻 ${time} · SSE 实时推送`, `Predicted at ${time} · live SSE push`)
+      ? say(`更新于 ${time}`, `Updated ${time}`)
       : reason || say('等待可用预测', 'Waiting for a prediction'));
     text('riskBadge', !v.ready ? say('等待预测', 'Awaiting') : alert ? say('风险预警', 'Alert') : say('双输出就绪', 'Dual ready'));
     $('riskBadge').title = v.ready ? say('电极剩余带电时间与距送粉异常时间（带电工作时长）', 'Electrode working life and time to feed anomaly') : reason;
