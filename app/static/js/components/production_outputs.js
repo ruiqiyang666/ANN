@@ -61,7 +61,7 @@
       $('gaugeCanvas').setAttribute('aria-label', say('电极剩余带电时间暂不可用', 'Electrode working life unavailable'));
     }
     text('productionLifeRange', finite(v.vMin)
-      ? say(`约 ${P2.fmt(v.vMin, 1)} 工作分钟 · 距下件 < 51 V 低压开工`, `~${P2.fmt(v.vMin, 1)} working min · next < 51 V start`)
+      ? say(`约 ${P2.fmt(v.vMin, 1)} 工作分钟`, `~${P2.fmt(v.vMin, 1)} working min`)
       : !v.ready ? reason : say('等待电极剩余时间模型预测', 'Awaiting electrode working-time forecast'));
 
     text('pressureTimeTitle', say('距送粉异常时间', 'Time to feed anomaly'));
@@ -72,7 +72,7 @@
     text('pressureEtaValue', finite(v.fHours) ? P2.fmt(v.fHours, 1) : '—');
     text('pressureEtaUnit', finite(v.fHours) ? say('带电小时', 'working h') : '');
     text('pressureEtaNote', finite(v.fMin)
-      ? say(`约 ${P2.fmt(v.fMin, 1)} 工作分钟 · 越界 < 9.1 或 > 11.1 g/min`, `~${P2.fmt(v.fMin, 1)} working min · outside 9.1–11.1 g/min`)
+      ? say(`约 ${P2.fmt(v.fMin, 1)} 工作分钟`, `~${P2.fmt(v.fMin, 1)} working min`)
       : !v.ready ? (reason || say('等待可用预测', 'Waiting for a prediction')) : say('等待送粉速率异常模型预测', 'Awaiting feed anomaly forecast'));
     document.querySelector('.pressure-time-card').dataset.alert = String(feedAlert);
 

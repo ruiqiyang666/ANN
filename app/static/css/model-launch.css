@@ -378,13 +378,13 @@ html[data-theme="light"] .model-launch[open] .launch-atmosphere > i[data-wash="l
 .launch-utilities button:hover { color: var(--ds-on-surface); background: color-mix(in srgb, var(--ds-on-surface) 8%, transparent); }
 .launch-footer { color: var(--ds-on-surface-muted); }
 
-/* Light theme: translucent frosted pearl-white glass with crisp deep-violet ink. */
+/* Light theme: translucent frosted pearl-white glass with soft lavender-violet wiring. */
 [data-theme="light"] .model-launch {
-  --line-strong: #67527b; --line: #cabbd8; --soft: #332042; --muted: #584269;
+  --line-strong: #7b6298; --line: #d4c4e4; --soft: #332042; --muted: #584269;
   --launch-signal: #b51e49; --launch-glow: none; --launch-halo: #b51e4926;
-  --lp-wire-idle: #76608b; --lp-wire-live: #685284; --lp-wire-hot: #a43d65; --lp-idle-live: #6e4e87; --lp-socket-idle: #7b6491; --lp-socket-live: #6c4b7f;
+  --lp-wire-idle: rgba(138, 102, 192, .26); --lp-wire-live: rgba(124, 86, 184, .34); --lp-wire-hot: #b83d75; --lp-idle-live: rgba(124, 86, 184, .42); --lp-socket-idle: rgba(138, 102, 192, .34); --lp-socket-live: rgba(124, 86, 184, .44);
   --lp-label-ink: #2a183d; --lp-label-peak: #1a0b2c; --lp-value-ink: #553f66;
-  --lp-link-opacity: .68;
+  --lp-link-opacity: .34;
 }
 [data-theme="light"] .model-launch .launch-visual {
   background: linear-gradient(155deg, rgba(255,255,255,.89), rgba(248,244,254,.86));
@@ -417,9 +417,9 @@ html[data-theme="light"] .model-launch[open] .launch-atmosphere > i[data-wash="l
 [data-theme="light"] .model-launch .lp-label { fill: #2a183d; }
 [data-theme="light"] .model-launch .lp-value { fill: #553f66; }
 [data-theme="light"] .model-launch .launch-pipeline:is([data-sweep="writing"],[data-sweep="done"]) .lp-row[data-sample="ready"] .lp-value { fill: #23113b; }
-[data-theme="light"] .model-launch .lp-links path { stroke: #76608b; stroke-width: 1.15; }
-[data-theme="light"] .model-launch .lp-nodes circle { fill: rgba(240,231,252,.92); stroke: #67527b; stroke-width: 1.7; }
-[data-theme="light"] .model-launch .lp-sockets circle { stroke: #7b6491; stroke-width: 1; opacity: .88; }
+[data-theme="light"] .model-launch .lp-links path { stroke: rgba(132, 92, 188, .32); stroke-width: .85; }
+[data-theme="light"] .model-launch .lp-nodes circle { fill: rgba(250, 246, 255, .94); stroke: rgba(118, 78, 178, .62); stroke-width: 1.5; }
+[data-theme="light"] .model-launch .lp-sockets circle { stroke: rgba(136, 98, 192, .42); stroke-width: .9; opacity: .76; }
 [data-theme="light"] .model-launch .lp-window { fill: rgba(255,255,255,.42); stroke: #7a648f; stroke-width: 1.35; }
 [data-theme="light"] .model-launch .lp-idle { stroke: #806a94; stroke-width: 1.3; }
 [data-theme="light"] .model-launch .lp-clock { stroke: #806a94; stroke-width: .9; }

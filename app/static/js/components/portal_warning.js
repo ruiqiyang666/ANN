@@ -42,7 +42,7 @@
       const minText = number(min, 0);
       view.etaHint = feed.alarm_latched || feed.alarm_triggered
         ? text(`预警已触发 · 约 ${minText} 工作分钟`, `Alert active · ~${minText} working min`)
-        : text(`约 ${minText} 工作分钟 · < 9.1 或 > 11.1 g/min`, `~${minText} working min · < 9.1 or > 11.1 g/min`);
+        : text(`约 ${minText} 工作分钟`, `~${minText} working min`);
     } else {
       view.etaHint = text("等待送粉速率异常模型预测", "Awaiting feed anomaly forecast");
     }
@@ -112,7 +112,7 @@
       result.lifeLevel = alert ? "critical" : "estimate";
       result.lifeState = alert ? text("预警已触发", "Alert active") : "";
       result.lifeHint = finite(vMin)
-        ? text(`约 ${number(vMin, 0)} 工作分钟 · 距下件 < 51 V 低压开工`, `~${number(vMin, 0)} working min · next < 51 V start`)
+        ? text(`约 ${number(vMin, 0)} 工作分钟`, `~${number(vMin, 0)} working min`)
         : text("按带电工作时长估计", "Estimated in energized working hours");
     } else {
       result.lifeState = text("待预测", "Pending");

@@ -144,8 +144,12 @@
     const dx = -Math.sin(angle) * 3, dy = Math.cos(angle) * 3;
     const pointer = value == null ? "" :
       `<g id="gaugePointer"><path d="M ${cx + dx} ${cy + dy} L ${tip.join(" ")} L ${cx - dx} ${cy - dy} Z" fill="${P2.color("--text")}"/><circle cx="${cx}" cy="${cy}" r="5" fill="${P2.color("--panel")}" stroke="${P2.color("--text")}" stroke-width="2"/></g>`;
+    const coloredBands =
+      band(0, 12, "--red", 7) +
+      band(12, 24, "--gauge-yellow", 7) +
+      band(24, 48, "--green", 7);
     svg.innerHTML = `<path d="M ${cx - r + 17} ${cy} A ${r - 17} ${r - 17} 0 0 1 ${cx + r - 17} ${cy}" fill="none" stroke="${P2.color("--line")}" stroke-width="1"/>` +
-      band(0, 48, "--line", 7) + span + ticks + pointer;
+      coloredBands + span + ticks + pointer;
     svg.setAttribute("aria-label", value == null
       ? say("剩余寿命估计不可用", "Lifetime estimate unavailable")
       : say(`弱标签寿命中位估计 ${fmt(value, 1)} 小时，范围 ${fmt(interval?.[0], 1)} 至 ${fmt(interval?.[1], 1)} 小时；未经校准`,
