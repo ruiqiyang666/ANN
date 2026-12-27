@@ -320,12 +320,12 @@
     svg("text", { class: "lp-gauge-value", id: "launchRul", x: GAUGE.cx, y: GAUGE.cy + 36, "text-anchor": "middle" }, gauge).textContent = "—";
     svg("text", { class: "lp-gauge-label", x: GAUGE.cx, y: GAUGE.cy + 55, "text-anchor": "middle", "data-copy": "rul" }, gauge);
     // Secondary dual output: refined mini-card with calibrated horizontal bar below the semicircle gauge.
-    const cardX = GAUGE.cx - 74, cardY = GAUGE.cy + 70, cardW = 148, cardH = 68;
+    const cardX = GAUGE.cx - 74, cardY = GAUGE.cy + 69, cardW = 148, cardH = 70;
     svg("rect", { class: "lp-feed-card", id: "launchFeedCard", x: cardX, y: cardY, width: cardW, height: cardH, rx: 12 }, gauge);
-    svg("circle", { class: "lp-feed-dot", id: "launchFeedDot", cx: cardX + 15, cy: cardY + 20, r: 3.2, "data-state": "idle" }, gauge);
-    svg("text", { class: "lp-feed-label", id: "launchFeedLabel", x: cardX + 24, y: cardY + 23.5, "text-anchor": "start", "data-copy": "feed" }, gauge);
-    svg("text", { class: "lp-feed-value", id: "launchFeedValue", x: GAUGE.cx, y: cardY + 47, "text-anchor": "middle" }, gauge).textContent = "—";
-    const barX = cardX + 14, barY = cardY + 56, barW = cardW - 28;
+    svg("circle", { class: "lp-feed-dot", id: "launchFeedDot", cx: cardX + 15, cy: cardY + 16, r: 3.2, "data-state": "idle" }, gauge);
+    svg("text", { class: "lp-feed-label", id: "launchFeedLabel", x: cardX + 24, y: cardY + 19.5, "text-anchor": "start", "data-copy": "feed" }, gauge);
+    svg("text", { class: "lp-feed-value", id: "launchFeedValue", x: GAUGE.cx, y: cardY + 46, "text-anchor": "middle" }, gauge).textContent = "—";
+    const barX = cardX + 14, barY = cardY + 57, barW = cardW - 28;
     svg("rect", { class: "lp-feed-track", x: barX, y: barY, width: barW, height: 3.5, rx: 1.75 }, gauge);
     svg("rect", { class: "lp-feed-fill", id: "launchFeedBar", x: barX, y: barY, width: 0, height: 3.5, rx: 1.75 }, gauge);
     // 2.5 h (150 working min) threshold tick on 0–12 h scale

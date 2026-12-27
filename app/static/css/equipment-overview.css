@@ -220,13 +220,10 @@ html[data-page="portal"] .equipment-title h1 {
 }
 .equipment-overview .ds-hero .equipment-reading strong {
   font: var(--ds-type-display);
-  font-size: clamp(44px, 4.6vw, 64px);
+  font-size: clamp(44px, 4.4vw, 60px);
+  line-height: 1.08;
   letter-spacing: -0.03em;
   font-synthesis: none;
-}
-#equipmentEtaBlock .equipment-reading strong {
-  font-size: clamp(32px, 3vw, 44px);
-  line-height: 1.15;
 }
 .equipment-overview .ds-hero .ds-hero__unit {
   font: var(--ds-type-title);
