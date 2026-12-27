@@ -1,14 +1,15 @@
 """Local development & testing server for the Phase2 Dashboard.
 
-Reuses the unified ``../app`` codebase and runs on loopback only (127.0.0.1:18925).
+Reuses the unified ``../app`` codebase (including Overview, Realtime ANN,
+Data Center, Training Workbench, AI Chat, and optional Account/Permission auth)
+and runs on loopback only (127.0.0.1:18925).
 
 Modes (controlled via ``PHASE2_LOCAL_MODE``):
 - ``mock`` (default): Zero-dependency mode with realistic 28-channel synthetic
-  sensor readings and :class:`MockDualPredictor` returning dual working-minute
-  forecasts (voltage & feed). Requires no dataset or model weights.
-- ``replay``: Historical replay mode using local Parquet/bundle paths supplied
-  via ``PHASE2_LOCAL_DATA_DIR``, ``PHASE2_REAL28_BUNDLE``, and
-  ``PHASE2_RICKY_MODEL_DIR``.
+  sensor readings, launch-animation remaining-time gauge outputs, and
+  :class:`MockDualPredictor` returning dual working-minute forecasts (voltage & feed).
+- ``auth``: Set ``PHASE2_AUTH_ENABLED=1`` (with ``argon2-cffi`` installed) to
+  enable the full role-based login and account permission system locally.
 """
 
 from __future__ import annotations
@@ -22,14 +23,17 @@ import sys
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = REPO_ROOT / "app"
 LOCAL_DIR = Path(__file__).resolve().parent
+RUNTIME_DIR = LOCAL_DIR / ".runtime"
+RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+
 sys.path.insert(0, str(APP_DIR))
 sys.path.insert(0, str(LOCAL_DIR))
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from api.application import create_app
 from domain.real_contract import REAL_FIELDS
 from inference.model_interface import (
     BEIJING_TZ,
@@ -130,9 +134,42 @@ class MockStream:
             for f in REAL_FIELDS
         ]
         if model == "unconfigured":
-            inference = self.fallback.predict(cycle_id=self.cycle_id, as_of=now, recent_rows=rows).to_inference_response()
+            inference = self.fallback.predict(
+                cycle_id=self.cycle_id, as_of=now, recent_rows=rows
+            ).to_inference_response()
         else:
-            inference = self.predictor.predict(cycle_id=self.cycle_id, as_of=now, recent_rows=rows).to_inference_response()
+            dual = self.predictor.predict(cycle_id=self.cycle_id, as_of=now, recent_rows=rows)
+            inference = dual.to_inference_response()
+            # Also populate outputs for the launch-animation remaining-time gauge & overview cards.
+            v_min = dual.voltage.predicted_remaining_min or 0.0
+            f_min = dual.feed.predicted_remaining_min or 0.0
+            rul_h = round(v_min / 60.0, 2)
+            inference["outputs"] = {
+                "rul_hours": rul_h,
+                "rul_p10": round(max(0.1, rul_h * 0.78), 2),
+                "rul_p90": round(rul_h * 1.22, 2),
+                "pressure_energized_hours": round(f_min / 60.0, 2),
+                "pressure_energized_status": "research",
+                "risk_by_type": {
+                    "voltage": round(max(0.02, min(0.95, 1.0 - v_min / 360.0)), 3),
+                    "feedrate": round(max(0.02, min(0.95, 1.0 - f_min / 360.0)), 3),
+                    "hopper_pressure": 0.08,
+                },
+                "alarm_by_type": {
+                    "voltage": dual.voltage.alarm_triggered,
+                    "feedrate": dual.feed.alarm_triggered,
+                    "hopper_pressure": False,
+                },
+                "alarm_thresholds": {
+                    "voltage": 0.58,
+                    "feedrate": 0.58,
+                    "hopper_pressure": 0.75,
+                },
+                "latency_ms": 1.2,
+            }
+            inference["timestamp"] = now.isoformat()
+            if model == "active":
+                inference["model_id"] = "active"
         return {
             "source": "local_mock_stream",
             "connected": True,
@@ -164,7 +201,7 @@ async def local_only(req, call_next):
     host = req.headers.get("host", "").split(":")[0]
     if host not in ("127.0.0.1", "localhost", "testserver"):
         return JSONResponse({"detail": "Loopback only"}, status_code=403)
-    if req.method == "POST":
+    if req.method == "POST" and not req.url.path.startswith("/auth/"):
         if req.headers.get("x-phase2-request") != "1":
             return JSONResponse({"detail": "Local request header required"}, status_code=403)
         origin = req.headers.get("origin")
@@ -183,13 +220,15 @@ def health():
         "ready": True,
         "model_ready": True,
         "company_connected": False,
+        "auth_enabled": os.environ.get("PHASE2_AUTH_ENABLED") == "1",
         "contract_version": "dual_working_min_v1",
     }
 
 
-@app.get("/auth/health")
-def auth_health():
-    return {"status": "ok", "authentication": False, "local_only": True}
+if os.environ.get("PHASE2_AUTH_ENABLED") != "1":
+    @app.get("/auth/health")
+    def auth_health():
+        return {"status": "ok", "authentication": False, "local_only": True}
 
 
 @app.get("/api/local/state")
@@ -213,15 +252,6 @@ def field_snapshot(model: str = "booth2_display"):
     if model not in ("active", "booth2_display", "unconfigured"):
         raise HTTPException(422, "Unknown model")
     return stream.snapshot(model)
-
-
-@app.get("/api/agent/briefing")
-def agent_briefing():
-    return {
-        "available": False,
-        "reason": "本地 Mock 测试模式未启用历史简报索引",
-        "mode": f"local_{MODE}",
-    }
 
 
 @app.get("/api/simulation/config")
@@ -251,35 +281,61 @@ def simulation_config():
     }
 
 
-def _render_page(name: str) -> HTMLResponse:
-    html = (APP_DIR / "static" / name).read_text(encoding="utf-8")
-    if name == "portal.html":
-        html = html.replace(
-            'data-page="portal"',
-            'data-page="portal" data-field-live="true" data-demo="true" data-local-replay="true"',
-            1,
-        )
-    elif name == "field-realtime.html":
-        html = html.replace(
-            'data-page="realtime"',
-            'data-page="realtime" data-field-live="true" data-local-replay="true"',
-            1,
-        )
+def _render_portal() -> HTMLResponse:
+    html = (APP_DIR / "static" / "portal.html").read_text(encoding="utf-8")
+    html = html.replace(
+        'data-page="portal"',
+        'data-page="portal" data-field-live="true" data-demo="true" data-local-replay="true"',
+        1,
+    )
+    html = html.replace(
+        '<script defer src="/static/js/components/site_startup.js',
+        '<script defer src="/static/js/components/model_launch.js"></script>\n    <script defer src="/static/js/components/site_startup.js',
+        1,
+    )
+    launch = (APP_DIR / "static" / "model-launch.html").read_text(encoding="utf-8")
+    html = html.replace("</body>", launch + "</body>", 1)
+    return HTMLResponse(html)
+
+
+def _render_realtime() -> HTMLResponse:
+    html = (APP_DIR / "static" / "field-realtime.html").read_text(encoding="utf-8")
+    html = html.replace(
+        'data-page="realtime"',
+        'data-page="realtime" data-field-live="true" data-local-replay="true"',
+        1,
+    )
     return HTMLResponse(html)
 
 
 @app.get("/")
 @app.get("/portal/")
 def portal():
-    return _render_page("portal.html")
+    return _render_portal()
 
 
 @app.get("/workbench/realtime-ann")
 def realtime():
-    return _render_page("field-realtime.html")
+    return _render_realtime()
 
 
-app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
+# Mount the full unified application for Data Center (/data/), Training Workbench (/workbench/),
+# AI Chat (/chat/, /api/agent/*, /api/chat/*), and optional Account/Permission Auth (/login, /account).
+if os.environ.get("PHASE2_AUTH_ENABLED") == "1" and not os.environ.get("PHASE2_AUTH_DATABASE"):
+    os.environ["PHASE2_AUTH_DATABASE"] = str(RUNTIME_DIR / "accounts.sqlite3")
+
+real_data_env = os.environ.get("PHASE2_REAL_DATA_DIR")
+fallback = create_app(
+    RUNTIME_DIR / "output",
+    real_data=Path(real_data_env) if real_data_env else None,
+    index_output=RUNTIME_DIR / "index",
+)
+if hasattr(fallback.state, "real_data"):
+    if hasattr(fallback.state.real_data, "start"):
+        app.add_event_handler("startup", fallback.state.real_data.start)
+    if hasattr(fallback.state.real_data, "close"):
+        app.add_event_handler("shutdown", fallback.state.real_data.close)
+app.mount("/", fallback)
 
 if __name__ == "__main__":
     import uvicorn

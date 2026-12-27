@@ -62,6 +62,7 @@ def test_local_server_mock_endpoints() -> None:
     assert len(data["values"]) == 28
     assert data["inference"]["status"] == "ok"
     assert data["inference"]["booth2"]["clock_unit"] == "working_min"
+    assert data["inference"]["outputs"]["rul_hours"] > 0
 
     unconf = client.get("/api/real/field-snapshot?model=unconfigured")
     assert unconf.status_code == 200
@@ -69,8 +70,11 @@ def test_local_server_mock_endpoints() -> None:
 
     portal = client.get("/")
     assert portal.status_code == 200
-    realtime = client.get("/workbench/realtime-ann")
-    assert realtime.status_code == 200
+    assert 'id="modelLaunch"' in portal.text
+    assert client.get("/workbench/realtime-ann").status_code == 200
+    assert client.get("/data/").status_code == 200
+    assert client.get("/workbench/").status_code == 200
+    assert client.get("/chat/").status_code == 200
 
 
 if __name__ == "__main__":
