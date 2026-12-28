@@ -101,7 +101,7 @@
     const aiDiag = $('realtimeAiDiagnose');
     if (aiDiag) {
       aiDiag.dataset.alert = String(alert);
-      aiDiag.textContent = alert ? say('⚡ AI 诊断', '⚡ AI Triage') : say('⚡ 问 Vega', '⚡ Ask Vega');
+      aiDiag.textContent = alert ? say('Vega 诊断', 'Vega') : say('Vega', 'Vega');
       aiDiag.onclick = () => {
         const copilot = (window.top && window.top.P2VegaCopilot) || window.P2VegaCopilot;
         if (!copilot) return;

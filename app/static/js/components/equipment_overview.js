@@ -389,7 +389,7 @@
         const fAl = !current.stale && life.etaLevel === "critical";
         const anyAl = vAl || fAl;
         aiBtn.dataset.alert = String(anyAl);
-        aiBtn.textContent = anyAl ? say("⚡ AI 预警诊断", "⚡ AI Alert Triage") : say("⚡ 问 Vega", "⚡ Ask Vega");
+        aiBtn.textContent = anyAl ? say("Vega 诊断", "Vega") : say("Vega", "Vega");
         aiBtn.onclick = () => {
           const copilot = window.P2VegaCopilot;
           if (!copilot) return;

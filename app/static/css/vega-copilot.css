@@ -265,6 +265,20 @@
   background: rgba(45, 212, 191, 0.18);
   color: #5eead4;
 }
+.vega-tools-summary {
+  font-size: 11px;
+  color: var(--ds-on-surface-muted, #6b657d);
+}
+.vega-tools-summary summary {
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.78;
+}
+.vega-tools-summary summary::-webkit-details-marker { display: none; }
+.vega-tools-summary[open] .vega-tools { margin-top: 4px; }
 .vega-tools {
   display: flex;
   flex-wrap: wrap;

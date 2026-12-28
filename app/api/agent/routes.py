@@ -416,12 +416,11 @@ def register_agent(app):
         custom_prompt = str(body.get("prompt") or "").strip()[:1500]
         if not custom_prompt:
             custom_prompt = (
-                "Perform a structured live alert & health diagnosis using the pre-fetched forecast, system health, "
-                "and FMEA checklist. Output 4 short sections: Current status, Key 60s sensor shifts, "
-                "Recommended on-site checklist (cite [KB#]), and Read-only safety note."
+                "Give a concise 3-bullet engineering diagnosis from the pre-fetched data (no section headers, no boilerplate disclaimers): "
+                "1) Current alert & remaining time [E1]; 2) Most notable 60s sensor shift [E1]; 3) Top 2 concrete on-site checks [KB#]."
                 if lang == "en"
-                else "请根据已预取的双剩余时间预测、系统健康诊断和 FMEA 排查清单，输出简洁的 4 段式现场排查建议："
-                "1) 当前预测与预警状态（写 [E1]）；2) 关键传感器近 60 秒变化与采集健康；3) 建议现场排查清单（写 [KB编号]）；4) 只读辅助边界提醒。"
+                else "直接用 3 条简短要点给出结论（不要模板小标题，不要写‘只读辅助边界提醒’或‘参考KB3’等套话）："
+                "1) 当前预警与剩余时间 [E1]；2) 近 60 秒关键参数变化 [E1]；3) 现场最优先检查的 2 项具体动作 [KB编号]。"
             )
         context["question"] = custom_prompt
         pre_queries = [

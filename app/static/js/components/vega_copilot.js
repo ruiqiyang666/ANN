@@ -1,4 +1,4 @@
-/* Global Vega AI Copilot Drawer: full-site context-aware offline assistant & one-click alert diagnosis. */
+/* Global Vega slide-over drawer: concise, context-aware offline assistant. */
 (() => {
   "use strict";
   if (typeof document === "undefined") return;
@@ -11,7 +11,6 @@
   })();
 
   if (isChildPortal) {
-    // Delegate seamlessly to the top portal's unified drawer so conversation stays persistent across tabs.
     window.P2VegaCopilot = {
       open: (opts = {}) => window.top.P2VegaCopilot.open(opts),
       diagnose: (opts = {}) => window.top.P2VegaCopilot.diagnose(opts),
@@ -29,18 +28,18 @@
       .replace(/"/g, "&quot;");
 
   const TOOL_LABELS = {
-    get_dual_forecast_status: ["读取双剩余时间预测", "Dual forecast status"],
-    get_system_health_and_diagnostics: ["检查采集与系统健康", "System health check"],
-    draft_inspection_checklist: ["匹配 FMEA 排查清单", "FMEA checklist draft"],
-    search_knowledge_base: ["检索离线工艺知识库", "Offline KB search"],
-    get_alarm_and_shadow_summary: ["查询报警与 Shadow 台账", "Alarm & Shadow ledger"],
-    get_live_status: ["读取现场实时状态", "Live status"],
-    get_day_summary: ["汇总单日运行概况", "Day summary"],
-    get_parameter_trend: ["查询参数变化趋势", "Parameter trend"],
-    get_parameter_statistics: ["计算参数统计量", "Parameter stats"],
-    find_threshold_events: ["检索阈值越界片段", "Threshold events"],
-    get_data_quality: ["核查数据质量与断档", "Data quality check"],
-    get_data_coverage: ["查看历史数据覆盖", "Data coverage"],
+    get_dual_forecast_status: ["双预测状态", "Forecast"],
+    get_system_health_and_diagnostics: ["系统健康", "Health"],
+    draft_inspection_checklist: ["排查清单", "Checklist"],
+    search_knowledge_base: ["工艺知识库", "KB"],
+    get_alarm_and_shadow_summary: ["反馈记录", "Records"],
+    get_live_status: ["实时状态", "Live"],
+    get_day_summary: ["单日概况", "Day summary"],
+    get_parameter_trend: ["参数趋势", "Trend"],
+    get_parameter_statistics: ["参数统计", "Stats"],
+    find_threshold_events: ["越界记录", "Events"],
+    get_data_quality: ["数据质量", "Quality"],
+    get_data_coverage: ["数据覆盖", "Coverage"],
   };
 
   let statusInfo = { connected: false, models: [], fast_model: null, deep_model: null, model_profiles: [] };
@@ -55,21 +54,21 @@
   drawer.id = "vegaCopilotDrawer";
   drawer.className = "vega-drawer";
   drawer.setAttribute("role", "dialog");
-  drawer.setAttribute("aria-label", "Vega AI Copilot");
+  drawer.setAttribute("aria-label", "Vega");
   drawer.innerHTML = `
     <header class="vega-drawer-head">
       <div class="vega-drawer-brand">
         <img src="/static/img/vega.svg" alt="" />
         <div>
-          <h2>Vega Copilot</h2>
-          <div class="vega-drawer-status" id="vegaStatus" data-state="offline"><i></i><span>${esc(say("检查本地模型…", "Checking local LLM…"))}</span></div>
+          <h2>Vega</h2>
+          <div class="vega-drawer-status" id="vegaStatus" data-state="offline"><i></i><span>…</span></div>
         </div>
       </div>
       <div class="vega-drawer-head-actions">
-        <button type="button" class="vega-icon-btn" id="vegaClearBtn" title="${esc(say("清空会话", "Clear"))}">
+        <button type="button" class="vega-icon-btn" id="vegaClearBtn" title="${esc(say("清空", "Clear"))}">
           <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
         </button>
-        <button type="button" class="vega-icon-btn" id="vegaFullBtn" title="${esc(say("在完整 AI 对话页打开", "Open full AI chat"))}">
+        <button type="button" class="vega-icon-btn" id="vegaFullBtn" title="${esc(say("完整对话", "Full chat"))}">
           <svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>
         </button>
         <button type="button" class="vega-icon-btn" id="vegaCloseBtn" aria-label="${esc(say("关闭", "Close"))}">
@@ -83,11 +82,11 @@
     <div class="vega-quick-chips" id="vegaQuickChips"></div>
     <div class="vega-messages" id="vegaMessages" aria-live="polite"></div>
     <form class="vega-composer" id="vegaForm">
-      <textarea id="vegaInput" rows="2" maxlength="4000" placeholder="${esc(say("问当前预警、参数波动、FMEA 排查或历史数据…", "Ask about alerts, trends, FMEA checks, or historical data…"))}"></textarea>
+      <textarea id="vegaInput" rows="2" maxlength="4000" placeholder="${esc(say("问 Vega…", "Ask Vega…"))}"></textarea>
       <div class="vega-composer-bar">
         <div class="vega-composer-left">
-          <select id="vegaModelSelect" class="vega-model-select" aria-label="Local model"></select>
-          <label class="vega-think-label"><input type="checkbox" id="vegaThinkToggle" /><span>${esc(say("深度思考", "Deep think"))}</span></label>
+          <select id="vegaModelSelect" class="vega-model-select" aria-label="Model"></select>
+          <label class="vega-think-label"><input type="checkbox" id="vegaThinkToggle" /><span>${esc(say("深度思考", "Think"))}</span></label>
         </div>
         <div>
           <button type="button" class="vega-stop-btn" id="vegaStopBtn" hidden>${esc(say("停止", "Stop"))}</button>
@@ -131,24 +130,28 @@
   }
 
   function renderChips() {
+    const host = $("vegaQuickChips");
+    // Hide quick chips once conversation starts to keep the drawer uncluttered
+    if (messages.length > 0) {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
     const chips = [
-      { id: "diag", alert: true, label: say("⚡ 诊断当前预警", "⚡ Diagnose alert"), action: () => runDiagnose({ channel: activeContext.channel || "auto" }) },
-      { id: "brief", label: say("📋 生成班次检查单", "📋 Inspection checklist"), prompt: say("结合当前双剩余时间状态和离线 FMEA 知识库，生成一份简洁的现场检查清单。", "Draft a concise on-site inspection checklist from current dual forecasts and FMEA KB.") },
-      { id: "health", label: say("🩺 数据与系统健康", "🩺 System health"), prompt: say("检查当前采集连接、历史数据中心状态、存储容量以及模型运行器是否有超时或错误。", "Check collector status, data index storage, and model runner health/timeouts.") },
-      { id: "shadow", label: say("📊 报警与 Shadow 台账", "📊 Shadow ledger"), prompt: say("汇总最近的 Shadow 人工反馈（采纳/延后/忽略）和审计记录。", "Summarize recent Shadow operator feedback and audit records.") },
+      { alert: Boolean(activeContext.alert), label: say("诊断预警", "Diagnose"), action: () => runDiagnose({ channel: activeContext.channel || "auto" }) },
+      { label: say("排查清单", "Checklist"), prompt: say("结合当前状态给出 3 条最优先的现场检查项。", "Give the top 3 on-site checks for the current status.") },
+      { label: say("系统状态", "Health"), prompt: say("简短汇报当前采集连接、数据中心与模型状态。", "Briefly summarize collector, data center, and model status.") },
     ];
     if (activeContext.data_view?.start && activeContext.data_view?.end) {
-      chips.unshift({
-        id: "range",
+      chips[0] = {
         alert: false,
-        label: say("📈 解读当前选中时段", "📈 Analyze selected range"),
+        label: say("解读当前时段", "Analyze range"),
         prompt: say(
-          `分析数据中心当前选中的时段（${activeContext.data_view.start} 至 ${activeContext.data_view.end}）关键参数变化和越界情况，并给出 FMEA 核查建议。`,
-          `Analyze parameter trends and exceedances in the selected range (${activeContext.data_view.start} to ${activeContext.data_view.end}) with FMEA checks.`
+          `简短分析 ${activeContext.data_view.start} 至 ${activeContext.data_view.end} 的参数变化和越界。`,
+          `Briefly analyze trends and exceedances from ${activeContext.data_view.start} to ${activeContext.data_view.end}.`
         ),
-      });
+      };
     }
-    const host = $("vegaQuickChips");
     host.replaceChildren(
       ...chips.map((c) => {
         const b = document.createElement("button");
@@ -175,92 +178,58 @@
     } else if (activeContext.data_view?.start && activeContext.data_view?.end) {
       pill.hidden = false;
       pill.dataset.alert = "false";
-      txt.textContent = say(
-        `数据中心上下文：${activeContext.data_view.start.slice(5, 16)} ~ ${activeContext.data_view.end.slice(5, 16)}`,
-        `Data range: ${activeContext.data_view.start.slice(5, 16)} ~ ${activeContext.data_view.end.slice(5, 16)}`
-      );
+      txt.textContent = `${activeContext.data_view.start.slice(5, 16)} ~ ${activeContext.data_view.end.slice(5, 16)}`;
     } else {
       pill.hidden = true;
     }
   }
 
   function renderMessages() {
+    renderChips();
     const box = $("vegaMessages");
     if (!messages.length) {
-      box.innerHTML = `<div class="vega-empty"><strong>${esc(say("Vega 离线工业智能助手", "Vega Offline Industrial Copilot"))}</strong>${esc(
-        say(
-          "100% 本地运行 · 所有数字经工具实时核验 [E#]，排查步骤对照离线 SOP/FMEA [KB#]。点上方快捷按钮或直接提问。",
-          "100% local offline · Figures verified via tools [E#], checklists grounded in SOP/FMEA [KB#]. Pick a chip above or ask below."
-        )
-      )}</div>`;
+      box.innerHTML = `<div class="vega-empty">${esc(say("有什么可以帮你？", "How can I help?"))}</div>`;
       return;
     }
     box.replaceChildren(
-      ...messages.map((m, idx) => {
+      ...messages.map((m) => {
         const wrap = document.createElement("div");
         wrap.className = `vega-msg vega-msg--${m.role}`;
         if (m.tools?.length) {
-          const tRow = document.createElement("div");
-          tRow.className = "vega-tools";
-          m.tools.forEach((t) => {
-            const tag = document.createElement("span");
-            tag.className = "vega-tool-tag";
+          const det = document.createElement("details");
+          det.className = "vega-tools-summary";
+          const names = m.tools.map((t) => {
             const pair = TOOL_LABELS[t.name];
-            const label = pair ? say(pair[0], pair[1]) : t.name;
-            tag.textContent = `${label}${t.seconds != null ? ` · ${t.seconds}s` : ""}`;
-            tRow.appendChild(tag);
+            return pair ? say(pair[0], pair[1]) : t.name;
           });
-          wrap.appendChild(tRow);
+          det.innerHTML = `<summary>${esc(say(`已查 ${m.tools.length} 项`, `Checked ${m.tools.length}`))}</summary><div class="vega-tools">${names.map((n) => `<span class="vega-tool-tag">${esc(n)}</span>`).join("")}</div>`;
+          wrap.appendChild(det);
         }
         if (m.thinking) {
           const det = document.createElement("details");
           det.className = "vega-thinking";
-          det.innerHTML = `<summary>${esc(say("查看推理过程", "View reasoning"))}</summary><pre>${esc(m.thinking)}</pre>`;
+          det.innerHTML = `<summary>${esc(say("思考过程", "Reasoning"))}</summary><pre>${esc(m.thinking)}</pre>`;
           wrap.appendChild(det);
         }
         const bubble = document.createElement("div");
         bubble.className = "vega-bubble";
-        bubble.innerHTML = m.role === "user" ? esc(m.text) : renderMarkdown(m.text || (m.streaming ? say("正在分析…", "Analyzing…") : ""));
+        const bodyText = m.text || (m.revising ? say("核对中…", "Verifying…") : m.streaming ? say("分析中…", "Thinking…") : "");
+        bubble.innerHTML = m.role === "user" ? esc(m.text) : renderMarkdown(bodyText);
         wrap.appendChild(bubble);
         if (m.role === "assistant" && !m.streaming && m.text) {
           const actions = document.createElement("div");
           actions.className = "vega-msg-actions";
-          if (m.meta) {
-            const meta = document.createElement("span");
-            meta.textContent = m.meta;
-            actions.appendChild(meta);
-          }
           const copyBtn = document.createElement("button");
           copyBtn.type = "button";
           copyBtn.className = "vega-mini-btn";
-          copyBtn.textContent = say("复制内容", "Copy");
+          copyBtn.textContent = say("复制", "Copy");
           copyBtn.onclick = () => {
             navigator.clipboard?.writeText(m.text).then(() => {
-              copyBtn.textContent = say("已复制 ✓", "Copied ✓");
-              setTimeout(() => (copyBtn.textContent = say("复制内容", "Copy")), 1600);
+              copyBtn.textContent = say("已复制", "Copied");
+              setTimeout(() => (copyBtn.textContent = say("复制", "Copy")), 1400);
             });
           };
-          const shadowBtn = document.createElement("button");
-          shadowBtn.type = "button";
-          shadowBtn.className = "vega-mini-btn";
-          shadowBtn.textContent = say("记入 Shadow 采纳", "Log Shadow accept");
-          shadowBtn.onclick = async () => {
-            try {
-              const r = await fetch("/api/audit/shadow", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "X-Phase2-Request": "1" },
-                body: JSON.stringify({
-                  channel: activeContext.channel || "both",
-                  decision: "accepted",
-                  note: `[Vega AI] ${m.text.slice(0, 180)}`,
-                }),
-              });
-              shadowBtn.textContent = r.ok ? say("已入账 ✓", "Logged ✓") : say("记录失败", "Failed");
-            } catch {
-              shadowBtn.textContent = say("记录失败", "Failed");
-            }
-          };
-          actions.append(copyBtn, shadowBtn);
+          actions.append(copyBtn);
           wrap.appendChild(actions);
         }
         return wrap;
@@ -282,27 +251,17 @@
     if (statusInfo.connected && statusInfo.models?.length) {
       st.dataset.state = "online";
       const fast = statusInfo.fast_model || statusInfo.default_model || statusInfo.models[0];
-      const deep = statusInfo.deep_model || fast;
-      st.querySelector("span").textContent =
-        fast !== deep
-          ? say(`本地离线 · 快 ${fast} / 深 ${deep}`, `Offline · Fast ${fast} / Deep ${deep}`)
-          : say(`本地离线模型 · ${fast}`, `Local offline · ${fast}`);
+      st.querySelector("span").textContent = fast;
       const prev = sel.value;
       sel.innerHTML =
-        `<option value="auto">${esc(say("智能路由（快/深自动）", "Auto router (Fast/Deep)"))}</option>` +
-        statusInfo.models
-          .map((m) => {
-            const prof = (statusInfo.model_profiles || []).find((p) => p.name === m);
-            const tag = prof?.parameter_size ? ` (${prof.parameter_size}${prof.quantization ? " " + prof.quantization : ""})` : "";
-            return `<option value="${esc(m)}">${esc(m + tag)}</option>`;
-          })
-          .join("");
+        `<option value="auto">${esc(say("自动", "Auto"))}</option>` +
+        statusInfo.models.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("");
       if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
       else sel.value = "auto";
     } else {
       st.dataset.state = "offline";
-      st.querySelector("span").textContent = say("离线规则模式（本地 Ollama 未连）", "Offline rules (Ollama not connected)");
-      sel.innerHTML = `<option value="offline">${esc(say("离线规则排查", "Offline rules"))}</option>`;
+      st.querySelector("span").textContent = say("离线", "Offline");
+      sel.innerHTML = `<option value="offline">${esc(say("离线规则", "Offline"))}</option>`;
     }
   }
 
@@ -324,7 +283,7 @@
       });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        assistantMsg.text = err.detail || say("本地模型未连接，可先点「⚡ 诊断当前预警」查看离线排查清单。", "Local LLM unavailable; click Diagnose Alert for offline checklist.");
+        assistantMsg.text = err.detail || say("本地模型未连接。", "Model offline.");
         assistantMsg.streaming = false;
         renderMessages();
         return;
@@ -348,26 +307,23 @@
             assistantMsg.thinking = (assistantMsg.thinking || "") + (ev.text || "");
           } else if (ev.type === "retract" || ev.type === "revise") {
             assistantMsg.text = "";
+            assistantMsg.revising = ev.type === "revise";
           } else if (ev.type === "token") {
+            assistantMsg.revising = false;
             assistantMsg.text += ev.text || "";
           } else if (ev.type === "error") {
-            assistantMsg.text = ev.message || say("生成中断。", "Interrupted.");
-          } else if (ev.type === "done") {
-            const parts = [];
-            if (ev.model) parts.push(ev.model);
-            if (ev.seconds != null) parts.push(`${ev.seconds}s`);
-            if (ev.tokens_per_second) parts.push(`${ev.tokens_per_second} tok/s`);
-            assistantMsg.meta = parts.join(" · ");
+            assistantMsg.text = ev.message || say("已中断。", "Interrupted.");
           }
           renderMessages();
         }
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
-        assistantMsg.text = say("请求失败，请检查服务连接。", "Request failed.");
+        assistantMsg.text = say("请求失败。", "Request failed.");
       }
     } finally {
       assistantMsg.streaming = false;
+      assistantMsg.revising = false;
       setBusy(false);
       controller = null;
       renderMessages();
@@ -385,11 +341,11 @@
     open(opts);
     if (busy) return;
     const ch = opts.channel || activeContext.channel || "auto";
-    const title = ch === "voltage" ? say("诊断电极剩余带电时间预警", "Diagnose electrode life alert")
-      : ch === "feed" ? say("诊断送粉速率异常预警", "Diagnose feed anomaly alert")
-      : say("一键诊断当前设备预警与运行健康", "Diagnose current alerts & system health");
+    const title = ch === "voltage" ? say("诊断电极预警", "Diagnose electrode alert")
+      : ch === "feed" ? say("诊断送粉预警", "Diagnose feed alert")
+      : say("诊断当前状态", "Diagnose status");
     messages.push({ role: "user", text: title });
-    const assistantMsg = { role: "assistant", text: "", thinking: "", tools: [], streaming: true, meta: "" };
+    const assistantMsg = { role: "assistant", text: "", thinking: "", tools: [], streaming: true, revising: false };
     messages.push(assistantMsg);
     renderMessages();
     await consumeNdjson(
@@ -417,7 +373,7 @@
       .filter((m) => m.text && !m.streaming)
       .slice(-12)
       .map((m) => ({ role: m.role, content: m.text }));
-    const assistantMsg = { role: "assistant", text: "", thinking: "", tools: [], streaming: true, meta: "" };
+    const assistantMsg = { role: "assistant", text: "", thinking: "", tools: [], streaming: true, revising: false };
     messages.push(assistantMsg);
     renderMessages();
     await consumeNdjson(

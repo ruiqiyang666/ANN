@@ -322,7 +322,7 @@ class Ledger:
         error = "error" in visible
         facts = [] if error else list(_facts(visible))
         # Errors get an id too, so the next result never reuses the one the model saw.
-        self.records[key] = dict(data=visible, facts=facts, text=text, error=error)
+        self.records[key] = dict(tool=name, data=visible, facts=facts, text=text, error=error)
         if error:
             return text, None
         return text, dict(
@@ -367,10 +367,16 @@ class Ledger:
                 value[:4] in user.years or any(value[:4] + "-" in r["text"] for r in every)
             )
 
+        kb_records = [
+            r for r in self.results
+            if r.get("tool") in ("search_knowledge_base", "draft_inspection_checklist")
+        ]
         for line in answer.split("\n"):
             line_refs = [f"E{x}" for x in REF.findall(line)]
+            line_kb = bool(KB_REF.search(line))
             for sentence in re.split(r"[。！？;；]", line):
                 own = [f"E{x}" for x in REF.findall(sentence)]
+                own_kb = bool(KB_REF.search(sentence))
                 for key in own:
                     if key not in self.records:
                         miss(f"[{key}]")
@@ -378,12 +384,15 @@ class Ledger:
                 # never the entire answer. An uncited figure may match any result of this
                 # turn; it is then listed as uncited, not as unverified.
                 refs = own or line_refs
-                records = [self.records[k] for k in refs if k in self.records] or (
-                    [] if refs else self.results
-                )
+                has_kb = (own_kb or line_kb) and bool(kb_records)
+                records = [self.records[k] for k in refs if k in self.records]
+                if has_kb:
+                    records = records + [r for r in kb_records if r not in records]
+                if not records and not refs and not has_kb:
+                    records = self.results
                 # Dates and times are whole strings: any result of this turn can back an
                 # uncited one, and invented dates appear in none.
-                pool = records if refs else every
+                pool = records if (refs or has_kb) else every
                 text = IDENTIFIER.sub(" ", KB_REF.sub("", REF.sub("", sentence)))
                 text = DAY_RANGE.sub(lambda m: f"{m[1]}月{m[2]}日至{m[1]}月{m[3]}日", text)
                 text = CROSS_MONTH.sub(lambda m: f"{m[1]}月{m[2]}日", text)
@@ -441,10 +450,10 @@ class Ledger:
                     ):
                         miss(match[0])
                 text = DURATION.sub(" ", text)
-                if not (refs or dated or _claim(text)):
+                if not (refs or has_kb or dated or _claim(text)):
                     continue
                 facts = [f for r in records for f in r["facts"]] + system_facts()
-                found = uncited if not refs else []
+                found = uncited if not (refs or has_kb) else []
                 # Each comma-separated claim gets its own parameter/statistic filters.
                 for clause in re.split(r"[，,](?!\d{3}\b)|[（()）]", text):
                     mentioned = [k for k, pattern in NAMES.items() if pattern.search(clause)]
@@ -506,9 +515,11 @@ class Ledger:
                         ) and not any(
                             f["value"] == value and re.match(rf"\s*(?:{f['word']})", rest)
                             for f in words
+                        ) and not (
+                            has_kb and any(raw in r["text"] for r in kb_records)
                         ):
                             miss(match[0] + (unit or ""))
-                        elif not refs and records:
+                        elif not (refs or has_kb) and records:
                             found.append(match[0] + (unit or ""))
         return dict(
             checked=checked,

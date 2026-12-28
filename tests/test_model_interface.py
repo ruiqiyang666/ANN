@@ -199,7 +199,7 @@ def test_unified_local_mock_routes_and_sse_stream() -> None:
     portal_html = client.get("/").text
     assert 'id="modelLaunch"' in portal_html
     assert 'id="equipmentEtaSpark"' in portal_html
-    assert 'id="shadowFeedbackBar"' in portal_html
+    assert 'id="overviewAiDiagnose"' in portal_html
     assert 'pressure_time.js' not in portal_html
     assert '?v=2026' not in portal_html
     realtime_html = client.get("/workbench/realtime-ann").text

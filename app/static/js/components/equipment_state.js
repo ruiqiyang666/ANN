@@ -94,9 +94,14 @@
     const pressureKey = channelKey(instrument, "Press._Hopper");
     const values = instrument?.inputs || {};
     const type = typeof output?.anomaly_type === "string" ? output.anomaly_type.trim() : "";
+    const b2 = snapshot?.booth2;
+    const b2vAlert = Boolean(b2?.voltage?.alarm_latched || b2?.voltage?.alarm_triggered || output?.alarm_by_type?.voltage);
+    const b2fAlert = Boolean(b2?.feed?.alarm_latched || b2?.feed?.alarm_triggered || output?.alarm_by_type?.feedrate);
+    const hasDualForecast = Boolean(b2?.voltage || b2?.feed || output?.alarm_by_type);
     // A replay reports the rule verdict of the last completed product; none yet is not a fault.
-    const abnormal =
-      !type || (replay && type === "暂无已完成产品")
+    const abnormal = hasDualForecast
+      ? (b2vAlert || b2fAlert)
+      : !type || (replay && type === "暂无已完成产品")
         ? null
         : !["正常", "normal"].includes(type.toLowerCase());
     const powered = fieldLive ? finite(values.Current) && finite(values.Power) ? values.Current > 100 && values.Power > 5 : null : replay ? snapshot?.status !== "unpowered" : null;
@@ -149,15 +154,23 @@
         active: abnormal,
         text: !device.source
           ? say("暂无数据", "No data")
-          : (replay || fieldLive) && snapshot && !output
-            ? powered
-              ? say("当前时刻无预测点", "No prediction at this moment")
-              : say("设备未带电", "Not energized")
-            : abnormal === null
-              ? replay && type
-                ? say("暂无已完成产品", "No completed product yet")
-                : say("等待预测", "Awaiting prediction")
-              : abnormal
+          : hasDualForecast
+            ? b2vAlert && b2fAlert
+              ? say("电极与送粉预警", "Electrode & feed alert")
+              : b2vAlert
+                ? say("电极低压预警", "Electrode alert")
+                : b2fAlert
+                  ? say("送粉异常预警", "Feed alert")
+                  : say("正常", "Normal")
+            : (replay || fieldLive) && snapshot && !output
+              ? powered
+                ? say("当前时刻无预测点", "No prediction at this moment")
+                : say("设备未带电", "Not energized")
+              : abnormal === null
+                ? replay && type
+                  ? say("暂无已完成产品", "No completed product yet")
+                  : say("等待预测", "Awaiting prediction")
+                : abnormal
                 ? replay
                   ? say("最近完成产品：", "Last completed product: ") +
                     type

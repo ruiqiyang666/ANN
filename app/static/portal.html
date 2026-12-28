@@ -128,7 +128,7 @@
           </div>
           <div class="overview-meta">
             <span id="systemStatus" class="system-status ds-chip ds-chip--status" role="status" hidden>正在连接</span>
-            <button id="overviewAiDiagnose" class="vega-ai-trigger" type="button" data-zh="⚡ AI 诊断" data-en="⚡ AI Diagnose">⚡ AI 诊断</button>
+            <button id="overviewAiDiagnose" class="vega-ai-trigger" type="button" data-zh="Vega" data-en="Vega">Vega</button>
             <button id="equipmentPause" class="ds-btn ds-btn--tonal ds-btn--sm" disabled hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-pause" d="M9 6v12M15 6v12" /><path class="icon-play" d="M8 5.500v13l10.500-6.500z" /></svg
               ><span id="equipmentPauseLabel">暂停</span>
@@ -271,13 +271,6 @@
                       </button>
                     </div>
                     <p id="equipmentAnomaly">等待预测</p>
-                    <div id="shadowFeedbackBar" class="shadow-feedback-bar" role="group" aria-label="现场 Shadow 反馈">
-                      <span class="shadow-feedback-label" data-zh="现场反馈" data-en="Shadow log">现场反馈</span>
-                      <button type="button" class="shadow-btn" data-shadow-decision="accepted" data-zh="确认跟进" data-en="Accept">确认跟进</button>
-                      <button type="button" class="shadow-btn" data-shadow-decision="deferred" data-zh="延后观察" data-en="Defer">延后观察</button>
-                      <button type="button" class="shadow-btn" data-shadow-decision="dismissed" data-zh="误报忽略" data-en="Dismiss">误报忽略</button>
-                      <span id="shadowFeedbackNote" class="shadow-feedback-note" aria-live="polite"></span>
-                    </div>
                     <footer class="equipment-sample">
                       <span id="equipmentModel">—</span><span id="equipmentSample"></span>
                     </footer>

@@ -156,7 +156,21 @@ class RealDataStore:
     def _build(self):
         self.rules = load_local_rules(self.source)
         self.annotations = annotation_catalog(self.source, self.rules)
-        paths = sorted(self.source.rglob("*.csv"), key=lambda p: (file_order(p), str(p)))
+        expected_header = ";".join(["Date-Time", "Time_s"] + REAL_KEYS)
+
+        def _is_instrument_csv(p: Path) -> bool:
+            try:
+                with p.open("r", encoding="utf-8-sig", errors="replace") as fh:
+                    first_line = fh.readline().strip()
+                cols = [c.strip() for c in first_line.split(";")]
+                return cols == ["Date-Time", "Time_s"] + REAL_KEYS
+            except OSError:
+                return False
+
+        paths = [
+            p for p in sorted(self.source.rglob("*.csv"), key=lambda p: (file_order(p), str(p)))
+            if _is_instrument_csv(p)
+        ]
         if not paths:
             raise ValueError("No instrument CSV files")
         signature = [
