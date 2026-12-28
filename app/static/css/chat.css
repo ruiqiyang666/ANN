@@ -1300,12 +1300,14 @@ html[data-page="chat"] body { background: var(--ds-surface); color: var(--ds-on-
     rgba(214, 76, 147, 0.12) 100%);
   background-size: 220% 100%;
 }
+.message-actions .gemini-act-btn,
 .gemini-act-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
   padding: 0;
   border: none;
   border-radius: 50%;
