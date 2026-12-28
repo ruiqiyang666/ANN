@@ -9,6 +9,13 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   const fmt = (v, d = 1) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(d) : "—");
+  const shortTime = (t) => {
+    const s = String(t || "");
+    if (s.length >= 16) return s.slice(11, 16);
+    if (s.length >= 10) return s.slice(5, 10);
+    return s;
+  };
+  let gradSeq = 0;
 
   function renderDual(v) {
     const e = v.electrode || {};
@@ -22,42 +29,138 @@
     return `<div class="vv-dual">${card(say("电极剩余带电时间", "Electrode life"), e)}${card(say("距送粉异常时间", "Time to feed anomaly"), f)}</div>`;
   }
 
-  function buildSparkSvg(points) {
-    const valid = points.filter((p) => typeof p === "number" && Number.isFinite(p));
-    if (valid.length < 2) return "";
-    const min = Math.min(...valid);
-    const max = Math.max(...valid);
-    const span = max - min || 1;
-    const W = 280, H = 54, pad = 5;
-    const n = points.length;
-    const coords = [];
-    for (let i = 0; i < n; i++) {
-      const yv = points[i];
-      if (typeof yv !== "number" || !Number.isFinite(yv)) continue;
-      const x = n > 1 ? (i / (n - 1)) * (W - pad * 2) + pad : W / 2;
-      const y = H - pad - ((yv - min) / span) * (H - pad * 2);
-      coords.push([+x.toFixed(1), +y.toFixed(1)]);
-    }
+  function smoothPath(coords) {
     if (coords.length < 2) return "";
-    const lineD = coords.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x} ${y}`).join(" ");
-    const areaD = `${lineD} L${coords.at(-1)[0]} ${H - pad} L${coords[0][0]} ${H - pad} Z`;
-    return `<svg class="vv-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="vv-spark-area" d="${areaD}"/><path class="vv-spark-line" d="${lineD}"/></svg>`;
+    if (coords.length === 2) return `M${coords[0][0]} ${coords[0][1]} L${coords[1][0]} ${coords[1][1]}`;
+    let d = `M${coords[0][0]} ${coords[0][1]}`;
+    for (let i = 0; i < coords.length - 1; i++) {
+      const p0 = coords[Math.max(0, i - 1)];
+      const p1 = coords[i];
+      const p2 = coords[i + 1];
+      const p3 = coords[Math.min(coords.length - 1, i + 2)];
+      const cp1x = +(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1);
+      const cp1y = +(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1);
+      const cp2x = +(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1);
+      const cp2y = +(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1);
+      d += ` C${cp1x} ${cp1y} ${cp2x} ${cp2y} ${p2[0]} ${p2[1]}`;
+    }
+    return d;
+  }
+
+  function buildSparkSvg(series, colorIndex) {
+    const rawPts = series.points || [];
+    const rawTimes = series.times || [];
+    // Trim leading & trailing nulls so the curve always spans the full chart width cleanly
+    let first = -1, last = -1;
+    for (let i = 0; i < rawPts.length; i++) {
+      if (typeof rawPts[i] === "number" && Number.isFinite(rawPts[i])) {
+        if (first === -1) first = i;
+        last = i;
+      }
+    }
+    if (first === -1 || last <= first) return "";
+    const pts = rawPts.slice(first, last + 1);
+    const times = rawTimes.slice(first, last + 1);
+    const valid = pts.filter((p) => typeof p === "number" && Number.isFinite(p));
+    if (valid.length < 2) return "";
+
+    const minV = Math.min(...valid);
+    const maxV = Math.max(...valid);
+    const padV = (maxV - minV) * 0.12 || Math.max(Math.abs(maxV) * 0.05, 1);
+    const lo = minV - padV;
+    const hi = maxV + padV;
+    const span = hi - lo || 1;
+
+    const W = 360, H = 96;
+    const left = 6, right = 354, top = 10, bottom = 84;
+    const plotW = right - left, plotH = bottom - top;
+
+    // Split into contiguous segments across internal gaps
+    const segments = [];
+    let cur = [];
+    for (let i = 0; i < pts.length; i++) {
+      const yv = pts[i];
+      if (typeof yv !== "number" || !Number.isFinite(yv)) {
+        if (cur.length) { segments.push(cur); cur = []; }
+        continue;
+      }
+      const x = +(left + (i / (pts.length - 1)) * plotW).toFixed(1);
+      const y = +(bottom - ((yv - lo) / span) * plotH).toFixed(1);
+      cur.push([x, y, yv]);
+    }
+    if (cur.length) segments.push(cur);
+
+    const gid = `vvg_${++gradSeq}`;
+    const lineClass = colorIndex === 1 ? "vv-spark-line vv-spark-line--alt" : "vv-spark-line";
+    const stopClass = colorIndex === 1 ? "vv-stop vv-stop--alt" : "vv-stop";
+    const dotClass = colorIndex === 1 ? "vv-dot-end vv-dot-end--alt" : "vv-dot-end";
+
+    const areas = [];
+    const lines = [];
+    const dots = [];
+    for (const seg of segments) {
+      if (seg.length === 1) {
+        dots.push(`<circle class="${dotClass}" cx="${seg[0][0]}" cy="${seg[0][1]}" r="3"/>`);
+        continue;
+      }
+      const lineD = smoothPath(seg);
+      lines.push(`<path class="${lineClass}" d="${lineD}" fill="none" vector-effect="non-scaling-stroke"/>`);
+      const areaD = `${lineD} L${seg.at(-1)[0]} ${bottom} L${seg[0][0]} ${bottom} Z`;
+      areas.push(`<path d="${areaD}" fill="url(#${gid})" stroke="none"/>`);
+      if (seg.length <= 16) {
+        for (const [x, y] of seg) {
+          dots.push(`<circle class="${dotClass}" cx="${x}" cy="${y}" r="2.6"/>`);
+        }
+      } else {
+        const end = seg.at(-1);
+        dots.push(`<circle class="${dotClass}" cx="${end[0]}" cy="${end[1]}" r="3.2"/>`);
+      }
+    }
+
+    const midY = +((top + bottom) / 2).toFixed(1);
+    const startLbl = shortTime(times[0]);
+    const endLbl = shortTime(times.at(-1));
+    const axisFoot =
+      startLbl || endLbl
+        ? `<div class="vv-axis-foot"><span>${esc(startLbl)}</span><span>${esc(fmt(minV, 1))} – ${esc(fmt(maxV, 1))} ${esc(series.unit)}</span><span>${esc(endLbl)}</span></div>`
+        : "";
+
+    return `
+      <svg class="vv-spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+            <stop class="${stopClass}" offset="0%" stop-opacity="0.22"/>
+            <stop class="${stopClass}" offset="100%" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line class="vv-grid" x1="${left}" y1="${top}" x2="${right}" y2="${top}"/>
+        <line class="vv-grid" x1="${left}" y1="${midY}" x2="${right}" y2="${midY}"/>
+        <line class="vv-grid" x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}"/>
+        ${areas.join("")}
+        ${lines.join("")}
+        ${dots.join("")}
+      </svg>${axisFoot}`;
   }
 
   function renderTrend(v, idx) {
-    const rows = (v.series || [])
-      .map((s) => {
-        const range = s.min != null && s.max != null ? `${fmt(s.min, 2)}–${fmt(s.max, 2)}` : "";
-        const meta = [s.mean != null ? `${say("均值", "avg")} ${fmt(s.mean, 2)}` : "", range]
-          .filter(Boolean)
-          .join(" · ");
-        return `<div class="vv-spark-row"><div class="vv-spark-meta"><strong>${esc(s.label)} (${esc(s.unit)})</strong><span>${esc(meta)}</span></div>${buildSparkSvg(s.points || [])}</div>`;
+    const cards = (v.series || [])
+      .map((s, si) => {
+        const meanStr = s.mean != null ? fmt(s.mean, 2) : "—";
+        return `
+          <div class="vv-chart-card">
+            <div class="vv-chart-top">
+              <span class="vv-chart-title">${esc(s.label)}</span>
+              <span class="vv-chart-stat"><strong>${esc(meanStr)}</strong><small>${esc(s.unit)}</small></span>
+            </div>
+            ${buildSparkSvg(s, si)}
+          </div>`;
       })
       .join("");
     const openBtn = v.link
-      ? `<button type="button" class="vv-trend-open" data-vv-open="${idx}">${esc(say("在数据中心查看 →", "Open in Data center →"))}</button>`
+      ? `<button type="button" class="vv-trend-open" data-vv-open="${idx}">${esc(say("在数据中心打开 →", "Open in Data center →"))}</button>`
       : "";
-    return `<div class="vv-trend"><div class="vv-trend-head"><span>${esc(v.start)} ~ ${esc(v.end)}</span>${openBtn}</div>${rows}</div>`;
+    const gridClass = (v.series || []).length > 1 ? "vv-chart-grid vv-chart-grid--two" : "vv-chart-grid";
+    return `<div class="vv-trend"><div class="vv-trend-head"><span>${esc(v.start)} ~ ${esc(v.end)}</span>${openBtn}</div><div class="${gridClass}">${cards}</div></div>`;
   }
 
   function renderCompare(v) {
@@ -74,7 +177,6 @@
 
   function renderHtml(visuals) {
     if (!Array.isArray(visuals) || !visuals.length) return "";
-    // Deduplicate by kind so only the freshest dual_forecast card shows
     const dedup = [];
     let seenDual = false;
     for (let i = visuals.length - 1; i >= 0; i--) {

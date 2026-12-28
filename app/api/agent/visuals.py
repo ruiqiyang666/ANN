@@ -54,6 +54,7 @@ def extract_visual(tool_name: str, result: dict[str, Any] | None) -> dict[str, A
         if not buckets or not isinstance(stats, dict):
             return None
         series = []
+        bucket_times = [str(b.get("start") or "") for b in buckets]
         for key, st in list(stats.items())[:2]:
             if key not in _FIELDS:
                 continue
@@ -66,15 +67,19 @@ def extract_visual(tool_name: str, result: dict[str, Any] | None) -> dict[str, A
                     pts.append(round(float(val), 3))
                 else:
                     pts.append(None)
-            valid = [p for p in pts if p is not None]
-            if len(valid) < 2:
+            valid_idx = [i for i, p in enumerate(pts) if p is not None]
+            if len(valid_idx) < 2:
                 continue
+            lo, hi = valid_idx[0], valid_idx[-1]
+            trimmed_pts = pts[lo : hi + 1]
+            trimmed_times = bucket_times[lo : hi + 1]
             series.append(
                 {
                     "field": key,
                     "label": _FIELDS[key]["name"],
                     "unit": _FIELDS[key]["unit"],
-                    "points": pts,
+                    "points": trimmed_pts,
+                    "times": trimmed_times,
                     "mean": _num(st.get("mean")),
                     "min": _num(st.get("min")),
                     "max": _num(st.get("max")),

@@ -641,7 +641,8 @@
               : "";
           const visualsHtml =
             window.P2VegaVisuals && m.visuals?.length ? window.P2VegaVisuals.renderHtml(m.visuals) : "";
-          return `<article class="chat-message assistant" data-msg-index="${index}">${johnAvatar}<div class="message-body"><div class="markdown">${answer(m.content)}</div>${visualsHtml}${links(m.links, index)}<footer class="message-footer"><div class="message-actions"><button type="button" class="gemini-act-btn" data-copy="${index}" title="${e(say("复制", "Copy"))}">${copyIcon}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
+          const hasVisualLink = Array.isArray(m.visuals) && m.visuals.some((v) => v?.link);
+          return `<article class="chat-message assistant" data-msg-index="${index}">${johnAvatar}<div class="message-body"><div class="markdown">${answer(m.content)}</div>${visualsHtml}${hasVisualLink ? "" : links(m.links, index)}<footer class="message-footer"><div class="message-actions"><button type="button" class="gemini-act-btn" data-copy="${index}" title="${e(say("复制", "Copy"))}">${copyIcon}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
         })
         .join("") + (pending?.retryIndex == null ? waiting : "");
     if (window.P2VegaVisuals) {
