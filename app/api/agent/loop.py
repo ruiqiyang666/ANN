@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import pandas as pd
 
 from api.agent.evidence import FIELDS, HEDGE, Ledger, compact
+from api.agent.visuals import extract_visual
 from api.chat import NoRedirect, ollama_endpoint
 
 MAX_ROUNDS = 8
@@ -115,8 +116,11 @@ def select_models(capable_models, preferred=""):
 
     def rank_deep(p):
         name = p["name"].lower()
+        quant = (p.get("quantization") or "").upper()
         gen = 40 if "qwen4" in name else 36 if "qwen3.6" in name or "qwen3.8" in name else 35 if "qwen3.5" in name or "bonsai" in name else 30 if "qwen3" in name else 20
-        return (gen, 1 if p["thinking"] else 0, p["parameter_b"])
+        # Prefer 4-bit+ quantization over 2-bit (Q2_0) to avoid Chinese character degradation
+        good_quant = 0 if quant.startswith("Q2") or "IQ2" in quant else 1
+        return (good_quant, gen if good_quant else 0, 1 if p["thinking"] else 0, p["parameter_b"])
 
     def rank_fast(p):
         name = p["name"].lower()
@@ -315,6 +319,9 @@ def run(
             )
             for link in result.get("links", []):
                 yield dict(type="link", **link)
+            vis = extract_visual(q["name"], result)
+            if vis:
+                yield dict(type="visual", visual=vis)
             text, card = evidence.add(q["name"], result)
             if card:
                 yield card
@@ -541,6 +548,9 @@ def run(
             )
             for link in result.get("links", []):
                 yield dict(type="link", **link)
+            vis = extract_visual(name, result)
+            if vis:
+                yield dict(type="visual", visual=vis)
             text, card = evidence.add(name, result)
             if card:
                 yield card

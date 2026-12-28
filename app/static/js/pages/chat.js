@@ -3,16 +3,65 @@
   const { $, api, guard, escape: e } = P2;
   const MODEL_KEY = "phase2ChatModel";
   const THINK_KEY = "phase2ChatThink";
+  const SESSIONS_KEY = "phase2VegaSessions_v1";
   const say = (zh, en) => (window.HAi18n?.get() === "en" ? en : zh);
   let connected = false,
     companyLive = false,
     busy = false,
     models = [],
     messages = [],
+    sessionId = null,
     pending = null,
     controller = null,
     paintQueued = false,
     timer = 0;
+
+  function loadSessions() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SESSIONS_KEY) || "[]");
+      return Array.isArray(raw) ? raw.filter((s) => s && s.id && Array.isArray(s.messages)) : [];
+    } catch {
+      return [];
+    }
+  }
+  function saveCurrentSession() {
+    const clean = messages
+      .filter((m) => m && !m.error && typeof m.content === "string" && m.content.trim())
+      .slice(-24)
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+        time: m.time || Date.now(),
+        model: m.model,
+        links: m.links || [],
+        visuals: m.visuals || [],
+      }));
+    if (!clean.length) return;
+    if (!sessionId) sessionId = "s_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const firstUser = clean.find((m) => m.role === "user")?.content || say("新对话", "New chat");
+    const title = firstUser.replace(/\s+/g, " ").slice(0, 26);
+    const all = loadSessions().filter((s) => s.id !== sessionId);
+    all.unshift({ id: sessionId, title, updatedAt: Date.now(), messages: clean });
+    try {
+      localStorage.setItem(SESSIONS_KEY, JSON.stringify(all.slice(0, 12)));
+    } catch {}
+    renderHistoryMenu();
+  }
+  function renderHistoryMenu() {
+    const host = $("historyList");
+    if (!host) return;
+    const all = loadSessions();
+    if (!all.length) {
+      host.innerHTML = `<p class="history-empty">${e(say("暂无历史会话", "No saved chats"))}</p>`;
+      return;
+    }
+    host.innerHTML = all
+      .map(
+        (s) =>
+          `<div class="history-item${s.id === sessionId ? " is-active" : ""}"><button type="button" class="history-open" data-session-open="${e(s.id)}"><strong>${e(s.title)}</strong><small>${clock(s.updatedAt)}</small></button><button type="button" class="history-del" data-session-del="${e(s.id)}" aria-label="删除">×</button></div>`,
+      )
+      .join("");
+  }
 
   let equipmentScope = null,
     queuedContext = null;
@@ -590,9 +639,17 @@
             index === last && !pending
               ? `<button type="button" class="gemini-act-btn" data-retry="${index}" title="${e(say("重新生成", "Regenerate"))}">${retryIcon}</button>`
               : "";
-          return `<article class="chat-message assistant">${johnAvatar}<div class="message-body"><div class="markdown">${answer(m.content)}</div>${links(m.links, index)}<footer class="message-footer"><div class="message-actions"><button type="button" class="gemini-act-btn" data-copy="${index}" title="${e(say("复制", "Copy"))}">${copyIcon}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
+          const visualsHtml =
+            window.P2VegaVisuals && m.visuals?.length ? window.P2VegaVisuals.renderHtml(m.visuals) : "";
+          return `<article class="chat-message assistant" data-msg-index="${index}">${johnAvatar}<div class="message-body"><div class="markdown">${answer(m.content)}</div>${visualsHtml}${links(m.links, index)}<footer class="message-footer"><div class="message-actions"><button type="button" class="gemini-act-btn" data-copy="${index}" title="${e(say("复制", "Copy"))}">${copyIcon}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
         })
         .join("") + (pending?.retryIndex == null ? waiting : "");
+    if (window.P2VegaVisuals) {
+      $("conversation").querySelectorAll("[data-msg-index]").forEach((el) => {
+        const m = messages[Number(el.dataset.msgIndex)];
+        if (m?.visuals?.length) window.P2VegaVisuals.bindLinks(el, m.visuals, openLink);
+      });
+    }
   }
 
   function scrollToEnd() {
@@ -781,6 +838,7 @@
       retryIndex,
       tools: [],
       links: [],
+      visuals: [],
       text: "",
       shown: 0,
       reasoning: false,
@@ -827,6 +885,7 @@
             pending.reasoning = true;
           }
           else if (event.type === "tool") pending.tools.push(event);
+          else if (event.type === "visual" && event.visual) pending.visuals.push(event.visual);
           else if (event.type === "link") {
             const identity = (link) => JSON.stringify([link.start, link.end, link.fields, link.view]);
             if (!pending.links.some((link) => identity(link) === identity(event)) && pending.links.length < 4)
@@ -852,11 +911,13 @@
         content: pending.text,
         tools: pending.tools,
         links: pending.links,
+        visuals: pending.visuals,
         stats,
         stopped,
         model,
         time: Date.now(),
       });
+      saveCurrentSession();
     } else {
       record({
         role: "assistant",
@@ -937,13 +998,48 @@
     $("refreshConnection").onclick = guard(check);
     $("newChat").onclick = () => {
       if (busy) return;
+      saveCurrentSession();
+      sessionId = null;
       messages = [];
       render();
+      renderHistoryMenu();
       $("questionInput").value = "";
       autosize();
       updateComposer();
       $("questionInput").focus();
     };
+    const historyEl = $("chatHistory");
+    const historyList = $("historyList");
+    if (historyList) {
+      historyList.onclick = (ev) => {
+        if (busy) return;
+        const del = ev.target.closest("[data-session-del]");
+        if (del) {
+          const id = del.dataset.sessionDel;
+          const next = loadSessions().filter((s) => s.id !== id);
+          try { localStorage.setItem(SESSIONS_KEY, JSON.stringify(next)); } catch {}
+          if (sessionId === id) {
+            sessionId = null;
+            messages = [];
+            render();
+          }
+          renderHistoryMenu();
+          return;
+        }
+        const openBtn = ev.target.closest("[data-session-open]");
+        if (openBtn) {
+          const picked = loadSessions().find((s) => s.id === openBtn.dataset.sessionOpen);
+          if (picked) {
+            saveCurrentSession();
+            sessionId = picked.id;
+            messages = picked.messages || [];
+            render();
+            renderHistoryMenu();
+            if (historyEl) historyEl.open = false;
+          }
+        }
+      };
+    }
     $("chatModel").onchange = () => localStorage.setItem(MODEL_KEY, $("chatModel").value);
     $("chatThink").checked = localStorage.getItem(THINK_KEY) === "1";
     $("chatThink").onchange = () =>
@@ -996,9 +1092,13 @@
     });
     document.addEventListener("pointerdown", (event) => {
       if (!event.target.closest("#chatSettings")) $("chatSettings").open = false;
+      if ($("chatHistory") && !event.target.closest("#chatHistory")) $("chatHistory").open = false;
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") $("chatSettings").open = false;
+      if (event.key === "Escape") {
+        $("chatSettings").open = false;
+        if ($("chatHistory")) $("chatHistory").open = false;
+      }
     });
     // Starter cards are re-rendered per scope, so listen on their container.
     $("starterPrompts").onclick = (event) => {
@@ -1021,6 +1121,13 @@
     setInterval(() => {
       if (!connected && !busy && !document.hidden && !window.__haPortalHidden) guard(check)();
     }, 15000);
+    // Restore latest saved session on load so refreshes keep conversation history
+    const savedSessions = loadSessions();
+    if (savedSessions.length && !messages.length) {
+      sessionId = savedSessions[0].id;
+      messages = savedSessions[0].messages || [];
+    }
+    renderHistoryMenu();
     render();
     await check();
   })();

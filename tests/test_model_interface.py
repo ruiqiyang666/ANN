@@ -260,7 +260,33 @@ def test_unified_local_mock_routes_and_sse_stream() -> None:
     assert diag.status_code == 200
     diag_events = [json.loads(line) for line in diag.text.splitlines() if line.strip()]
     assert any(e.get("type") == "done" for e in diag_events)
+    assert any(e.get("type") == "visual" and e.get("visual", {}).get("kind") == "dual_forecast" for e in diag_events)
     assert any(e.get("type") == "token" and "电极" in e.get("text", "") for e in diag_events)
+
+    # Verify visual extraction for trend sparklines & period comparisons
+    from api.agent.visuals import extract_visual
+
+    trend_vis = extract_visual(
+        "get_parameter_trend",
+        {
+            "start": "2026-10-20T08:00:00",
+            "end": "2026-10-20T10:00:00",
+            "stats": {"Voltage": {"mean": 54.2, "min": 53.1, "max": 55.0}},
+            "buckets": [{"Voltage": [54.5, 54.0, 55.0]}, {"Voltage": [54.1, 53.8, 54.4]}, {"Voltage": [53.9, 53.1, 54.2]}],
+        },
+    )
+    assert trend_vis and trend_vis["kind"] == "trend_spark" and len(trend_vis["series"][0]["points"]) == 3
+    cmp_vis = extract_visual(
+        "compare_periods",
+        {
+            "start": "2026-10-20T08:00:00",
+            "end": "2026-10-20T09:00:00",
+            "baseline_start": "2026-10-19T08:00:00",
+            "baseline_end": "2026-10-19T09:00:00",
+            "changes": {"Voltage": {"unit": "V", "mean": 54.0, "baseline_mean": 54.8, "difference": -0.8, "percent_change": -1.46}},
+        },
+    )
+    assert cmp_vis and cmp_vis["kind"] == "period_compare" and cmp_vis["rows"][0]["diff"] == -0.8
 
 
 def test_optional_rbac_auth_guard() -> None:

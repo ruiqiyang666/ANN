@@ -42,8 +42,31 @@
     get_data_coverage: ["数据覆盖", "Coverage"],
   };
 
+  const DRAWER_KEY = "phase2VegaDrawer_v1";
+  function loadDrawerMessages() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DRAWER_KEY) || "[]");
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text.trim())
+        .slice(-20)
+        .map((m) => ({ role: m.role, text: m.text, visuals: Array.isArray(m.visuals) ? m.visuals : [], tools: [], streaming: false }));
+    } catch {
+      return [];
+    }
+  }
+  function saveDrawerMessages() {
+    try {
+      const clean = messages
+        .filter((m) => !m.streaming && m.text && m.text.trim())
+        .slice(-20)
+        .map((m) => ({ role: m.role, text: m.text, visuals: m.visuals || [] }));
+      localStorage.setItem(DRAWER_KEY, JSON.stringify(clean));
+    } catch {}
+  }
+
   let statusInfo = { connected: false, models: [], fast_model: null, deep_model: null, model_profiles: [] };
-  let messages = [];
+  let messages = loadDrawerMessages();
   let busy = false;
   let controller = null;
   let activeContext = {};
@@ -217,6 +240,15 @@
         bubble.className = "vega-bubble";
         bubble.innerHTML = m.text ? renderMarkdown(m.text) : m.streaming ? shimmerHtml : "";
         col.appendChild(bubble);
+        if (!m.streaming && m.visuals?.length && window.P2VegaVisuals) {
+          const visHtml = window.P2VegaVisuals.renderHtml(m.visuals);
+          if (visHtml) {
+            const visWrap = document.createElement("div");
+            visWrap.innerHTML = visHtml;
+            window.P2VegaVisuals.bindLinks(visWrap, m.visuals);
+            col.appendChild(visWrap.firstElementChild);
+          }
+        }
         if (!m.streaming && m.text) {
           const actions = document.createElement("div");
           actions.className = "vega-msg-actions";
@@ -306,6 +338,9 @@
           try { ev = JSON.parse(line); } catch { continue; }
           if (ev.type === "tool") {
             assistantMsg.tools.push(ev);
+          } else if (ev.type === "visual" && ev.visual) {
+            assistantMsg.visuals = assistantMsg.visuals || [];
+            assistantMsg.visuals.push(ev.visual);
           } else if (ev.type === "thinking") {
             // Keep thinking internal; do not display raw reasoning trace in the drawer.
           } else if (ev.type === "retract" || ev.type === "revise") {
@@ -329,6 +364,7 @@
       assistantMsg.revising = false;
       setBusy(false);
       controller = null;
+      saveDrawerMessages();
       renderMessages();
     }
   }
@@ -413,6 +449,7 @@
   $("vegaClearBtn").onclick = () => {
     if (busy) controller?.abort();
     messages = [];
+    saveDrawerMessages();
     renderMessages();
   };
   $("vegaFullBtn").onclick = () => {

@@ -4,6 +4,8 @@ import json
 import os
 import re
 import secrets
+import threading
+import time
 
 import anyio
 
@@ -211,6 +213,76 @@ def register_agent(app):
     # Measured on the shared server: qwen3.5:9b answered the data checks correctly.
     preferred = os.environ.get("PHASE2_AGENT_MODEL", "").strip() or "qwen3.5:9b"
     register_briefing(app, preferred, queue)
+
+    # Lightweight alert diagnosis pre-warmer: caches verified 3-bullet diagnoses for instant 0s open.
+    diag_cache_lock = threading.Lock()
+    diag_cache: dict[tuple, dict] = {}
+    prewarm_stop = threading.Event()
+    DIAG_TTL = 180.0
+
+    def _alert_signature(live: dict) -> tuple[str, int, int]:
+        e = live.get("electrode") or {}
+        f = live.get("feed") or {}
+        ea = bool(e.get("alert_active"))
+        fa = bool(f.get("alert_active"))
+        state = "both" if (ea and fa) else "voltage" if ea else "feed" if fa else "normal"
+        eh = int(round((e.get("remaining_hours") or 0.0) * 2.5))  # 0.4h bucket
+        fh = int(round((f.get("remaining_hours") or 0.0) * 2.5))
+        return (state, eh, fh)
+
+    def _prewarm_worker():
+        prewarm_stop.wait(4.0)
+        while not prewarm_stop.is_set():
+            try:
+                live = tools.tool_get_dual_forecast_status({"language": "zh"})
+                sig = _alert_signature(live)
+                if sig[0] != "normal":
+                    st = model_status()
+                    capable = [m for m in st["models"] if "tools" in loop.capabilities(m)] if st["connected"] else []
+                    if capable and queue.status().get("active", 0) == 0:
+                        routing = loop.select_models(capable, preferred)
+                        model = routing["fast_model"]
+                        key = (sig, "zh", model)
+                        with diag_cache_lock:
+                            cached = diag_cache.get(key)
+                            fresh = cached and (time.monotonic() - cached["ts"] < DIAG_TTL)
+                        if not fresh:
+                            prompt = (
+                                "直接用 3 条简短中文要点回答（不要套用模板小标题，不要输出 [E1]/[KB1] 等引用编号，不要写免责套话）："
+                                "1) 当前预警与剩余时间；2) 近 60 秒关键参数变化；3) 现场最优先检查的 2 项具体动作。"
+                            )
+                            ctx = {"page": "overview", "language": "zh", "question": prompt}
+                            sys_prompt, facts = _system_prompt(app, ctx, "zh")
+                            pre = [
+                                dict(name="get_dual_forecast_status", arguments={}),
+                                dict(name="get_system_health_and_diagnostics", arguments={}),
+                                dict(name="draft_inspection_checklist", arguments={"channel": sig[0]}),
+                            ]
+                            chunks, visuals, tool_evs = [], [], []
+                            for ev in loop.run(model, sys_prompt, [{"role": "user", "content": prompt}], tools, ctx, think=False, facts=facts, initial_queries=pre):
+                                if ev.get("type") == "token":
+                                    chunks.append(ev.get("text", ""))
+                                elif ev.get("type") == "visual":
+                                    visuals.append(ev["visual"])
+                                elif ev.get("type") == "tool":
+                                    tool_evs.append(ev)
+                            txt = "".join(chunks).strip()
+                            if txt:
+                                with diag_cache_lock:
+                                    if len(diag_cache) >= 8:
+                                        diag_cache.clear()
+                                    diag_cache[key] = dict(ts=time.monotonic(), text=txt, visuals=visuals, tools=tool_evs, model=model)
+            except Exception:
+                pass
+            prewarm_stop.wait(25.0)
+
+    def _start_prewarm():
+        if os.environ.get("PHASE2_DISABLE_PREWARM") == "1":
+            return
+        threading.Thread(target=_prewarm_worker, name="vega-alert-prewarm", daemon=True).start()
+
+    app.router.add_event_handler("startup", _start_prewarm)
+    app.router.add_event_handler("shutdown", prewarm_stop.set)
 
     @app.get("/api/agent/status")
     async def agent_status():
@@ -443,12 +515,17 @@ def register_agent(app):
 
         # Graceful deterministic offline fallback when local Ollama is not connected on dev laptops
         if not capable:
+            from api.agent.visuals import extract_visual
+
             live = await run_in_threadpool(tools.tool_get_dual_forecast_status, context)
             health = await run_in_threadpool(tools.tool_get_system_health_and_diagnostics, context)
             draft = await run_in_threadpool(tools.tool_draft_inspection_checklist, context, channel)
 
             async def offline_stream():
                 yield encode(dict(type="tool", name="get_dual_forecast_status", arguments={}, ok=True, seconds=0.01))
+                vis = extract_visual("get_dual_forecast_status", live)
+                if vis:
+                    yield encode(dict(type="visual", visual=vis))
                 yield encode(dict(type="tool", name="get_system_health_and_diagnostics", arguments={}, ok=True, seconds=0.01))
                 yield encode(dict(type="tool", name="draft_inspection_checklist", arguments={"channel": channel}, ok=True, seconds=0.01))
                 elec = live.get("electrode") or {}
@@ -485,6 +562,32 @@ def register_agent(app):
         routing = await run_in_threadpool(loop.select_models, capable, preferred)
         req_model = body.get("model")
         model = req_model if req_model in capable else (routing["deep_model"] if think_flag else routing["fast_model"])
+
+        # Instant 0s cache hit when default alert diagnosis was pre-warmed for the exact current alert bucket
+        cache_key = None
+        if not think_flag and not str(body.get("prompt") or "").strip():
+            live_now = await run_in_threadpool(tools.tool_get_dual_forecast_status, context)
+            cache_key = (_alert_signature(live_now), lang, model)
+            with diag_cache_lock:
+                hit = diag_cache.get(cache_key)
+                if hit and (time.monotonic() - hit["ts"] < DIAG_TTL):
+                    cached_entry = dict(hit)
+                else:
+                    cached_entry = None
+            if cached_entry is not None:
+                async def cached_stream():
+                    for tv in cached_entry["tools"]:
+                        yield encode(tv)
+                    for vv in cached_entry["visuals"]:
+                        yield encode(dict(type="visual", visual=vv))
+                    yield encode(dict(type="token", text=cached_entry["text"]))
+                    yield encode(dict(type="done", model=cached_entry["model"], tool_calls=len(cached_entry["tools"]), revised=False, seconds=0.02, cached=True))
+                return StreamingResponse(
+                    cached_stream(),
+                    media_type="application/x-ndjson",
+                    headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+                )
+
         system_prompt, facts = await run_in_threadpool(_system_prompt, app, context, lang)
         key = body.get("request_id") or secrets.token_hex(16)
         if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{32}", key):
@@ -511,12 +614,30 @@ def register_agent(app):
 
         async def live_stream():
             bridge = None
+            seen_chunks, seen_vis, seen_tools = [], [], []
             try:
                 yield encode(dict(type="queued", request_id=key, **queue.status()))
                 await queue.acquire(job)
                 yield encode(dict(type="running", timeout_seconds=job.timeout, model=model))
                 bridge = events(job, produce)
                 async for event in bridge:
+                    if event.get("type") == "token":
+                        seen_chunks.append(event.get("text", ""))
+                    elif event.get("type") == "visual":
+                        seen_vis.append(event["visual"])
+                    elif event.get("type") == "tool":
+                        seen_tools.append(event)
+                    elif event.get("type") == "done" and cache_key is not None and seen_chunks:
+                        with diag_cache_lock:
+                            if len(diag_cache) >= 8:
+                                diag_cache.clear()
+                            diag_cache[cache_key] = dict(
+                                ts=time.monotonic(),
+                                text="".join(seen_chunks).strip(),
+                                visuals=seen_vis,
+                                tools=seen_tools,
+                                model=model,
+                            )
                     yield encode(event)
             except Interrupted as exc:
                 yield encode(dict(type="error", message="诊断请求已中断。", reason=str(exc)))
