@@ -330,6 +330,67 @@ SPECS = [
             }
         },
     ),
+    _schema(
+        "get_dual_forecast_status",
+        "查询当前双剩余带电工作时间预测（电极剩余带电时间、距送粉异常时间）、预警状态（150 工作分钟门槛）、"
+        "关键实时传感器读数及近 60 秒变化斜率。问当前剩余时间、是否报警、为什么剩余时间变化时优先调用。",
+        {
+            "model": {
+                "type": "string",
+                "description": "可选，默认 booth2_display 或当前激活模型",
+            }
+        },
+    ),
+    _schema(
+        "get_alarm_and_shadow_summary",
+        "查询本地 SQLite 审计与 TRL 4 Shadow 人工反馈台账：采纳/延后/忽略次数、最近反馈记录与系统操作审计摘要。",
+        {
+            "limit": {
+                "type": "integer",
+                "description": "返回最近记录条数，默认 8，最多 20",
+            }
+        },
+    ),
+    _schema(
+        "get_system_health_and_diagnostics",
+        "查询系统各子模块健康状态：采集连接、历史数据索引与存储容量、模型隔离运行器延迟与超时计数、认证状态。"
+        "排查是否传感器/采集异常或系统卡顿时调用。",
+    ),
+    _schema(
+        "search_knowledge_base",
+        "检索 100% 离线工艺与维护知识库（SOP、双预测口径、33 测点说明、FMEA 电极与送粉排查清单、TRL 4 报警闭环流程、模型适用范围）。"
+        "回答排查步骤、规范口径、FMEA 或 TRL 流程问题时调用。",
+        {
+            "query": {"type": "string", "description": "中文或英文检索关键词"},
+            "category": {
+                "type": "string",
+                "enum": [
+                    "all",
+                    "forecast_definition",
+                    "fmea_electrode",
+                    "fmea_feed",
+                    "sensors_contract",
+                    "data_quality_boundary",
+                    "trl4_workflow",
+                    "model_scope",
+                ],
+                "description": "可选分类过滤，默认 all",
+            },
+            "limit": {"type": "integer", "description": "返回条目数，默认 3，最多 7"},
+        },
+        ("query",),
+    ),
+    _schema(
+        "draft_inspection_checklist",
+        "结合当前双预测实时状态与 FMEA 规程，生成只读的现场检查清单与工单/Shadow 反馈草稿（仅供人工参考与确认，不执行控制动作）。",
+        {
+            "channel": {
+                "type": "string",
+                "enum": ["auto", "voltage", "feed", "both"],
+                "description": "排查通道：auto 自动按当前预警选择，或指定 voltage / feed / both",
+            }
+        },
+    ),
 ]
 
 
@@ -1074,3 +1135,205 @@ class AgentTools(AnalysisTools):
                 "维护计划由用户手动录入，不是已核实维修记录。",
             ],
         )
+
+    def tool_get_dual_forecast_status(self, context, model=None):
+        mode = getattr(self.app.state, "runtime_mode", "local_replay")
+        observer = getattr(self.app.state, "field_observer", None)
+        local_mock = getattr(self.app.state, "local_mock", None)
+        snap = None
+        if local_mock is not None:
+            snap = local_mock.snapshot(model or "booth2_display")
+        elif observer is not None:
+            chosen = model if model in ("active", "booth2_display", "electrode", "life") else "booth2_display"
+            snap = observer.snapshot(chosen)
+        if snap is not None:
+            inf = snap.get("inference") or {}
+            board = inf.get("booth2") or {}
+            outputs = inf.get("outputs") or {}
+            v_chan = board.get("voltage") or {}
+            f_chan = board.get("feed") or {}
+            v_min = v_chan.get("predicted_remaining_min")
+            if v_min is None and isinstance(outputs.get("rul_hours"), (int, float)):
+                v_min = round(float(outputs["rul_hours"]) * 60.0, 1)
+            f_min = f_chan.get("predicted_remaining_min")
+            if f_min is None and isinstance(outputs.get("feed_remaining_min"), (int, float)):
+                f_min = round(float(outputs["feed_remaining_min"]), 1)
+            v_hours = _round(v_min / 60.0, 2) if isinstance(v_min, (int, float)) else None
+            f_hours = _round(f_min / 60.0, 2) if isinstance(f_min, (int, float)) else None
+            v_alert = bool(
+                v_chan.get("alarm_latched")
+                or v_chan.get("alarm_triggered")
+                or (outputs.get("alarm_by_type") or {}).get("voltage")
+            )
+            f_alert = bool(
+                f_chan.get("alarm_latched")
+                or f_chan.get("alarm_triggered")
+                or (outputs.get("alarm_by_type") or {}).get("feedrate")
+            )
+            rows = (snap.get("window") or {}).get("rows") or []
+            watch_keys = (
+                "Voltage",
+                "Current",
+                "Power",
+                "Feedrate_1",
+                "Feedrate_2",
+                "Press._Hopper_1",
+                "Press._Hopper_2",
+                "Weight_Hopper_1",
+                "Weight_Hopper_2",
+                "Cooling_water_flow",
+            )
+            val_map = {v["key"]: v for v in (snap.get("values") or []) if isinstance(v, dict) and "key" in v}
+            readings = {}
+            trends_60s = {}
+            for key in watch_keys:
+                if key in val_map:
+                    readings[key] = {
+                        "value": _round(val_map[key].get("value"), 2),
+                        "unit": val_map[key].get("unit", ""),
+                        "quality": val_map[key].get("quality", "good"),
+                    }
+                series = [r.get(key) for r in rows if isinstance(r, dict) and isinstance(r.get(key), (int, float))]
+                if len(series) >= 6:
+                    trends_60s[key] = {
+                        "start": _round(series[0], 2),
+                        "end": _round(series[-1], 2),
+                        "change": _round(series[-1] - series[0], 3),
+                        "unit": FIELDS[key]["unit"] if key in FIELDS else "",
+                    }
+            return {
+                "runtime_mode": mode,
+                "environment": (snap.get("environment") or {}).get("zh") or mode,
+                "model_badge": (snap.get("model") or {}).get("zh") or (inf.get("model_id") or "booth2_display"),
+                "timestamp": snap.get("generated_at") or inf.get("timestamp"),
+                "connected": bool(snap.get("connected")),
+                "cycle_id": board.get("cycle_id") or snap.get("gun_id"),
+                "inference_status": inf.get("status"),
+                "reason": inf.get("reason"),
+                "warning_threshold_min": 150.0,
+                "clock_unit": "working_min",
+                "electrode": {
+                    "remaining_hours": v_hours,
+                    "remaining_working_min": _round(v_min, 1) if isinstance(v_min, (int, float)) else None,
+                    "alert_active": v_alert,
+                    "model_version": v_chan.get("model_version"),
+                },
+                "feed": {
+                    "remaining_hours": f_hours,
+                    "remaining_working_min": _round(f_min, 1) if isinstance(f_min, (int, float)) else None,
+                    "alert_active": f_alert,
+                    "model_version": f_chan.get("model_version"),
+                },
+                "key_readings": readings,
+                "recent_60s_changes": trends_60s,
+                "note": "两项输出均为带电工作时长（停机不扣减），预警门槛 150 工作分钟（2.5 小时）；本地模拟环境非真实产线。",
+            }
+        # Historical / school replay fallback when no live observer is active
+        store_st = self.store.status() if self.store else {"ready": False}
+        latest_sample = None
+        if store_st.get("ready") and self.monitor is not None:
+            try:
+                cur = self.monitor.snapshot()
+                latest_sample = {
+                    "timestamp": cur.get("timestamp"),
+                    "source": (cur.get("source") or {}).get("id"),
+                }
+            except Exception:
+                latest_sample = None
+        return {
+            "runtime_mode": mode,
+            "connected": False,
+            "inference_status": "historical_only",
+            "reason": "当前为历史回放/学校数据中心模式，未连接实时现场采集；可调用 get_day_summary / get_parameter_trend 查询真实历史实测数据。",
+            "latest_historical_sample": latest_sample,
+            "warning_threshold_min": 150.0,
+            "electrode": {"remaining_hours": None, "remaining_working_min": None, "alert_active": False},
+            "feed": {"remaining_hours": None, "remaining_working_min": None, "alert_active": False},
+        }
+
+    def tool_get_alarm_and_shadow_summary(self, context, limit=8):
+        audit = getattr(self.app.state, "audit_log", None)
+        if audit is None:
+            return {"available": False, "message": "本地审计与 Shadow 反馈库未初始化"}
+        cap = max(1, min(int(limit or 8), 20))
+        summary = audit.summary()
+        recent_shadow = audit.recent_shadow(limit=cap)
+        recent_events = audit.recent_events(limit=cap)
+        return {
+            "available": True,
+            "summary": summary,
+            "recent_shadow_feedback": recent_shadow,
+            "recent_audit_events": recent_events,
+            "note": "Shadow 反馈由现场人员人工确认录入（accepted=已采纳, deferred=延后复核, dismissed=暂忽略/误报）。",
+        }
+
+    def tool_get_system_health_and_diagnostics(self, context):
+        mode = getattr(self.app.state, "runtime_mode", "local_replay")
+        store_st = self.store.status() if self.store else {"ready": False, "state": "unconfigured"}
+        storage = self.store.storage_info() if (self.store and hasattr(self.store, "storage_info")) else None
+        observer = getattr(self.app.state, "field_observer", None)
+        local_mock = getattr(self.app.state, "local_mock", None)
+        runner_diag = None
+        if observer is not None and getattr(observer, "booth2", None) is not None and hasattr(observer.booth2, "diagnostics"):
+            runner_diag = observer.booth2.diagnostics()
+        collector = {
+            "mode": mode,
+            "connected": bool(local_mock is not None or (observer is not None and observer.snapshot().get("connected"))),
+            "live_company": mode == "company",
+        }
+        return {
+            "runtime_mode": mode,
+            "collector": collector,
+            "data_index": {
+                "ready": bool(store_st.get("ready")),
+                "state": store_st.get("state"),
+                "message": store_st.get("message"),
+                "storage": storage,
+            },
+            "model_runner": runner_diag or {"status": "mock_or_local", "timeouts": 0, "errors": 0},
+            "auth_enabled": bool(getattr(self.app.state, "accounts", None) is not None),
+        }
+
+    def tool_search_knowledge_base(self, context, query, category="all", limit=3):
+        from domain.knowledge_base import search_knowledge
+
+        lang = "en" if str(context.get("language", "")).startswith("en") else "zh"
+        cap = max(1, min(int(limit or 3), 7))
+        hits = search_knowledge(query, category=category, limit=cap, language=lang)
+        return {
+            "query": query,
+            "category": category,
+            "count": len(hits),
+            "entries": hits,
+            "note": "以上内容来自 100% 离线受控工艺与维护知识库，引用时请标明 [KB编号] 并与实测数据 [E编号] 区分。",
+        }
+
+    def tool_draft_inspection_checklist(self, context, channel="auto"):
+        from domain.knowledge_base import get_checklist_for_channel
+
+        lang = "en" if str(context.get("language", "")).startswith("en") else "zh"
+        live = self.tool_get_dual_forecast_status(context)
+        chosen = (channel or "auto").lower()
+        if chosen == "auto":
+            v_alert = bool((live.get("electrode") or {}).get("alert_active"))
+            f_alert = bool((live.get("feed") or {}).get("alert_active"))
+            if v_alert and f_alert:
+                chosen = "both"
+            elif v_alert:
+                chosen = "voltage"
+            elif f_alert:
+                chosen = "feed"
+            else:
+                chosen = "both"
+        guides = get_checklist_for_channel(chosen, language=lang)
+        return {
+            "advisory_only": True,
+            "human_confirmation_required": True,
+            "channel": chosen,
+            "timestamp": live.get("timestamp"),
+            "cycle_id": live.get("cycle_id"),
+            "electrode": live.get("electrode"),
+            "feed": live.get("feed"),
+            "checklists": guides,
+            "note": "此检查清单仅为只读人工辅助草稿，不执行任何 PLC 控制；现场核实后可在看板 Shadow 反馈栏确认入库。",
+        }

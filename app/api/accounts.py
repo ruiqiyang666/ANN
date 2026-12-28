@@ -18,7 +18,7 @@ READ_PATHS = {
     '/api/real/annotated-events', '/api/real/files', '/api/real/sample', '/api/real/field-snapshot', '/api/real/stream',
     '/api/site/status', '/api/site/gun-records', '/api/site/overview', '/api/site/series',
     '/api/site/events', '/api/site/quality', '/api/site/sources', '/api/simulation/config',
-    '/api/agent/status', '/api/agent/readiness', '/api/agent/briefing', '/api/chat/status',
+    '/api/agent/status', '/api/agent/readiness', '/api/agent/briefing', '/api/agent/kb', '/api/chat/status',
     '/api/audit/summary', '/api/audit/shadow',
     '/workbench/api/training/realtime-ann/models', '/workbench/api/training/realtime-ann/readiness',
 }
@@ -35,7 +35,7 @@ def required(path, method):
         return 'data.export'
     if path == '/api/real/experiments':
         return 'workbench.read'
-    if path in ['/api/agent/chat', '/api/agent/cancel', '/api/chat/message', '/api/agent/briefing/note'] and method == 'POST':
+    if path in ['/api/agent/chat', '/api/agent/cancel', '/api/agent/diagnose', '/api/chat/message', '/api/agent/briefing/note'] and method == 'POST':
         return 'ai.use'
     if method in ['GET', 'HEAD'] and (path in READ_PATHS or path.startswith('/api/portal-health/')):
         return 'data.read'

@@ -98,6 +98,22 @@
     text('riskBadge', !v.ready ? say('等待预测', 'Awaiting') : alert ? say('风险预警', 'Alert') : say('双输出就绪', 'Dual ready'));
     $('riskBadge').title = v.ready ? say('电极剩余带电时间与距送粉异常时间（带电工作时长）', 'Electrode working life and time to feed anomaly') : reason;
     $('riskBadge').className = 'status-pill ' + (alert ? 'danger' : 'pending');
+    const aiDiag = $('realtimeAiDiagnose');
+    if (aiDiag) {
+      aiDiag.dataset.alert = String(alert);
+      aiDiag.textContent = alert ? say('⚡ AI 诊断', '⚡ AI Triage') : say('⚡ 问 Vega', '⚡ Ask Vega');
+      aiDiag.onclick = () => {
+        const copilot = (window.top && window.top.P2VegaCopilot) || window.P2VegaCopilot;
+        if (!copilot) return;
+        const ch = voltageAlert && feedAlert ? 'both' : voltageAlert ? 'voltage' : feedAlert ? 'feed' : 'auto';
+        const summary = say(
+          `实时预测 · 电极 ${hoursStr(v.vHours)} · 送粉 ${hoursStr(v.fHours)}`,
+          `Realtime · Electrode ${hoursStr(v.vHours)} · Feed ${hoursStr(v.fHours)}`
+        );
+        if (alert) copilot.diagnose({ page: 'realtime', channel: ch, alert: true, summary });
+        else copilot.open({ page: 'realtime', channel: ch, alert: false, summary });
+      };
+    }
 
     document.querySelector('.output-tabs').hidden = false;
     document.querySelector('[data-inspect="risk"]').setAttribute('aria-label', say('查看电压与送粉风险', 'View voltage and feed risks'));

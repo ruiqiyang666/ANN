@@ -232,6 +232,36 @@ def test_unified_local_mock_routes_and_sse_stream() -> None:
     exp_csv = client.get("/api/audit/export?kind=shadow&format=csv")
     assert exp_csv.status_code == 200 and "cycle_id,channel,decision" in exp_csv.text
 
+    # Offline AI Knowledge Base, expanded tool registry, and one-click /api/agent/diagnose
+    kb_resp = client.get("/api/agent/kb?q=送粉排查")
+    assert kb_resp.status_code == 200
+    kb_data = kb_resp.json()
+    assert kb_data["offline"] is True and kb_data["count"] >= 1
+    assert any(e["kb_id"] == "KB3" for e in kb_data["entries"])
+
+    agent_st = client.get("/api/agent/status")
+    assert agent_st.status_code == 200
+    st_json = agent_st.json()
+    for tool_name in (
+        "get_dual_forecast_status",
+        "get_alarm_and_shadow_summary",
+        "get_system_health_and_diagnostics",
+        "search_knowledge_base",
+        "draft_inspection_checklist",
+    ):
+        assert tool_name in st_json["tools"], f"Missing tool {tool_name}"
+    assert st_json["kb_count"] >= 7
+
+    diag = client.post(
+        "/api/agent/diagnose",
+        headers={"X-Phase2-Request": "1"},
+        json={"channel": "auto", "language": "zh"},
+    )
+    assert diag.status_code == 200
+    diag_events = [json.loads(line) for line in diag.text.splitlines() if line.strip()]
+    assert any(e.get("type") == "done" for e in diag_events)
+    assert any(e.get("type") == "token" and "KB" in e.get("text", "") for e in diag_events)
+
 
 def test_optional_rbac_auth_guard() -> None:
     try:
@@ -251,6 +281,8 @@ def test_optional_rbac_auth_guard() -> None:
             assert client.get("/auth/health").status_code == 200
             assert client.get("/api/real/field-snapshot").status_code == 401
             assert client.get("/api/real/stream").status_code == 401
+            assert client.get("/api/agent/kb").status_code == 401
+            assert client.post("/api/agent/diagnose", headers={"X-Phase2-Request": "1"}, json={}).status_code in (401, 403)
             assert client.get("/api/audit/events").status_code in (401, 403)
             assert client.post("/api/audit/shadow", headers={"X-Phase2-Request": "1"}, json={"decision": "accepted"}).status_code in (401, 403)
             root_resp = client.get("/", follow_redirects=False)

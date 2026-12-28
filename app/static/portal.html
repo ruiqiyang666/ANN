@@ -33,6 +33,8 @@
     <link rel="stylesheet" href="/static/css/depuy-synthes.css" />
       <link rel="stylesheet" href="/static/css/display.css" />
     <link rel="stylesheet" href="/static/css/role-home.css" />
+    <link rel="stylesheet" href="/static/css/vega-copilot.css" />
+    <script defer src="/static/js/components/vega_copilot.js"></script>
 </head>
   <body>
     <aside id="sidebar">
@@ -126,6 +128,7 @@
           </div>
           <div class="overview-meta">
             <span id="systemStatus" class="system-status ds-chip ds-chip--status" role="status" hidden>正在连接</span>
+            <button id="overviewAiDiagnose" class="vega-ai-trigger" type="button" data-zh="⚡ AI 诊断" data-en="⚡ AI Diagnose">⚡ AI 诊断</button>
             <button id="equipmentPause" class="ds-btn ds-btn--tonal ds-btn--sm" disabled hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-pause" d="M9 6v12M15 6v12" /><path class="icon-play" d="M8 5.500v13l10.500-6.500z" /></svg
               ><span id="equipmentPauseLabel">暂停</span>

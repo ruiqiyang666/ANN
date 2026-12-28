@@ -13,6 +13,7 @@ from domain.real_contract import ACTIVE_FEEDRATE, ENERGIZED_CURRENT, REAL_FIELDS
 
 FIELDS = {f["key"]: f for f in REAL_FIELDS}
 REF = re.compile(r"\[E(\d+)\]")
+KB_REF = re.compile(r"\[KB(\d+)\]")
 DATE = re.compile(r"(?<!\d)(20\d{2})\s*[-/年]\s*(\d{1,2})\s*[-/月]\s*(\d{1,2})\s*日?")
 MONTH_DAY = re.compile(r"(?<![\d.])(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]")
 # "8 月 15 日–20 日", "8月15-20日": both days belong to the month written once.
@@ -383,7 +384,7 @@ class Ledger:
                 # Dates and times are whole strings: any result of this turn can back an
                 # uncited one, and invented dates appear in none.
                 pool = records if refs else every
-                text = IDENTIFIER.sub(" ", REF.sub("", sentence))
+                text = IDENTIFIER.sub(" ", KB_REF.sub("", REF.sub("", sentence)))
                 text = DAY_RANGE.sub(lambda m: f"{m[1]}月{m[2]}日至{m[1]}月{m[3]}日", text)
                 text = CROSS_MONTH.sub(lambda m: f"{m[1]}月{m[2]}日", text)
                 # Ignore Markdown numbering, never small measured values.

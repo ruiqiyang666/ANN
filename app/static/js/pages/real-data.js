@@ -674,6 +674,19 @@
   }
   document.querySelectorAll('[data-range-seconds]').forEach(b=>b.onclick=()=>recent(Number(b.dataset.rangeSeconds)));
   $("followLatest").onclick=()=>{if(following){following=false;renderLabels();}else recent(rangeSeconds);};
+  const dataAiAsk = $("dataAiAsk");
+  if (dataAiAsk) {
+    dataAiAsk.onclick = () => {
+      const copilot = (window.top && window.top.P2VegaCopilot) || window.P2VegaCopilot;
+      if (!copilot) return;
+      copilot.open({
+        page: "real-data",
+        alert: false,
+        data_view: { start, end, fields: [...fieldKeys].slice(0, 6) },
+        summary: start && end ? `数据中心 · ${start.slice(0, 16).replace("T", " ")} ~ ${end.slice(5, 16).replace("T", " ")}` : "数据中心",
+      });
+    };
+  }
   setInterval(refreshOverview,30000);
   window.P2RealData = { show(next){window.dispatchEvent(new CustomEvent('phase2:real-view',{detail:{tab:next}}));return show(next);}, explore,ensureReady,
     enableLive(){liveMode=true;}, refreshOverview, getState: () => ({ tab, start, end, following, rangeSeconds, overviewEnd:overview?.end, selected: [...fieldKeys], eventField, timelineScope, plotMode, overlayScale, focusedEvent, hiddenSignals: [...hiddenSignals], offset, sourceRows: series?.source_rows, busy: $("dataBoard").getAttribute("aria-busy") === "true" }) };

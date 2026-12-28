@@ -45,12 +45,18 @@ BASE_PROMPT = """你是 Vega，等离子喷涂产线看板里的数据助手。
 - 什么时候换过枪、上次换枪 → find_gun_change_candidates（推断，需人工确认）
 - 喷枪用了多久、自上次换枪以来累计带电和电压变化 → get_gun_usage_periods（推断分段，不是剩余寿命）
 - 当前样本、某一秒的读数 → get_instrument_snapshot（问当前样本的任何读数都必须先调用它，不能凭印象回答）
-时间：仪器本地时间，未注明时区。{year_rule}只有用户询问数据覆盖范围，或需要解析"最近""最新"、缺少年份等模糊时间时，才调用 get_data_coverage。用户给出完整日期时，直接查询指定参数和时段。数据范围不能作为每次回答的开场白。"最近""最新"指历史数据的末尾，不是今天；用户问实时情况时说明当前是历史数据。
+- 当前双剩余带电时间（电极剩余带电时间、距送粉异常时间）、是否触发预警、近 60 秒参数变化 → get_dual_forecast_status
+- 报警台账、Shadow 人工反馈统计（采纳/延后/忽略）与操作审计 → get_alarm_and_shadow_summary
+- 系统健康、采集状态、索引存储容量、模型延迟/超时诊断 → get_system_health_and_diagnostics
+- 工艺规范、双预测口径、33 测点说明、FMEA 排查清单、TRL 4 报警处理流程、模型局限 → search_knowledge_base
+- 生成现场检查清单或工单/Shadow 草稿 → draft_inspection_checklist
+时间：仪器本地时间，未注明时区。{year_rule}只有用户询问数据覆盖范围，或需要解析"最近""最新"、缺少年份等模糊时间时，才调用 get_data_coverage。用户给出完整日期时，直接查询指定参数和时段。数据范围不能作为每次回答的开场白。"最近""最新"指历史数据的末尾，不是今天；用户问实时情况时优先调用 get_dual_forecast_status 或 get_live_status 并如实说明当前运行模式。
 解读：
 - 这是历史实测数据，不是现场实时连接；数据来源目录不代表已确认的设备编号。
 - 设备未带电时电压、电流接近 0 是正常停机状态，不是故障。读数 0 是有效值，只有工具列出的无效值（invalid）才算无效。
 - 阈值越界是瞬时判定，不等于产品不合格或已确认故障。
-- 28 参数实测数据尚未接入经验证的预测模型，不得编造剩余寿命、健康评分、未来风险或换枪时间。
+- 看板核心双预测为「电极剩余带电时间」（距下件 < 51 V 低压产品开工）与「距送粉异常时间」（距下件送粉速率 < 9.1 或 > 11.1 g/min 产品开工），均按带电工作时长计算（预警门槛 150 工作分钟），必须由工具返回，不得编造预测值或把工作时长直接换算为绝对日历故障日。
+- 回答时明确分层：实测与系统数据写 [E编号] 引用，离线 SOP/FMEA 规程写 [KB编号] 引用，待核实原因写推测。
 - 数据只显示数值和同一时段的变化，不能证明原因。原因只能写成"可能与…有关（推测，需现场核实）"，且只依据本轮工具结果中同一时段出现的变化；没有这样的结果就说"现有数据无法确定原因"。不要用"因为""由于""导致"断言原因，不要凭常识补充数据里没有的原因，也不要下"正常""非故障"的结论（未带电时读数接近 0 属于正常停机、是否超出标注阈值除外）。
 工具报错时根据提示修正参数再试一次；单次查询不超过 31 天。
 回答方式：先给结论，再列关键数字（带单位和时间）；只使用工具结果里出现的数字，系统会逐个核对答案中的数字；不要写'约 X'这类估计；get_data_coverage 只有覆盖范围和日期排名，没有参数读数，问参数变化必须再查 get_parameter_trend 等工具；没有的数据就说不知道。不要复述原始 JSON；不要使用表情符号；不要输出链接，界面会自动附上跳转按钮。
@@ -203,11 +209,14 @@ def register_agent(app):
 
     @app.get("/api/agent/status")
     async def agent_status():
+        from domain.knowledge_base import list_catalog
+
         state = await run_in_threadpool(model_status)
         capable = [
             m for m in state["models"] if "tools" in await run_in_threadpool(loop.capabilities, m)
         ]
-        default = preferred if preferred in capable else (capable[0] if capable else None)
+        routing = await run_in_threadpool(loop.select_models, capable, preferred)
+        default = routing["fast_model"] or (capable[0] if capable else None)
         store = app.state.real_data
         data = None
         if store.status()["ready"]:
@@ -220,10 +229,14 @@ def register_agent(app):
             )
         return dict(
             connected=bool(capable),
-            mode='company_live' if getattr(app.state,'field_observer',None) is not None else 'historical',
+            mode='company_live' if getattr(app.state,'field_observer',None) is not None else getattr(app.state, 'runtime_mode', 'historical'),
             service_running=state["service_running"],
             models=capable,
             default_model=default,
+            fast_model=routing["fast_model"],
+            deep_model=routing["deep_model"],
+            model_profiles=routing["profiles"],
+            kb_count=len(list_catalog()),
             endpoint=state["endpoint"],
             message=state["message"]
             if capable or not state["connected"]
@@ -233,6 +246,14 @@ def register_agent(app):
             queue=queue.status(),
             version=os.environ.get("PHASE2_VERSION", "development"),
         )
+
+    @app.get("/api/agent/kb")
+    async def agent_kb(q: str = "", category: str = "all", language: str = "zh"):
+        from domain.knowledge_base import list_catalog, search_knowledge
+
+        lang = "en" if language == "en" else "zh"
+        entries = search_knowledge(q, category=category, limit=7, language=lang) if q.strip() else list_catalog(language=lang)
+        return dict(offline=True, count=len(entries), entries=entries)
 
     @app.get("/api/agent/readiness")
     async def agent_readiness(request: Request):
@@ -281,11 +302,21 @@ def register_agent(app):
             context['auth_user'] = auth['user']['id']
         # Tools read the question only to resolve dates written without a year.
         context["question"] = history[-1]["content"]
+        context["language"] = "en" if body.get("language") == "en" else "zh"
         key = body.get("request_id") or secrets.token_hex(16)
         if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{32}", key):
             raise HTTPException(422, "请求编号无效。")
         state = await run_in_threadpool(model_status)
-        model = body.get("model")
+        think_flag = body.get("think") is True
+        requested_model = body.get("model")
+        if requested_model in (None, "", "auto"):
+            capable = [
+                m for m in state["models"] if "tools" in await run_in_threadpool(loop.capabilities, m)
+            ]
+            routing = await run_in_threadpool(loop.select_models, capable, preferred)
+            model = routing["deep_model"] if think_flag else routing["fast_model"]
+        else:
+            model = requested_model
         if not state["connected"] or model not in state["models"]:
             raise HTTPException(503 if not state["connected"] else 422, "请选择已连接的本地模型。")
         if "tools" not in await run_in_threadpool(loop.capabilities, model):
@@ -363,6 +394,144 @@ def register_agent(app):
 
         return StreamingResponse(
             stream(),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/api/agent/diagnose")
+    async def agent_diagnose(request: Request):
+        """One-click structured AI alert/status diagnosis with parallel pre-fetch & offline fallback."""
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise HTTPException(422, "请求必须为 JSON 对象")
+        lang = "en" if body.get("language") == "en" else "zh"
+        channel = str(body.get("channel") or "auto").lower()
+        if channel not in ("auto", "voltage", "feed", "both"):
+            channel = "auto"
+        context = _clean_context(body.get("context"))
+        context["language"] = lang
+        auth = getattr(request.state, "auth", None)
+        if auth:
+            context["auth_user"] = auth["user"]["id"]
+        custom_prompt = str(body.get("prompt") or "").strip()[:1500]
+        if not custom_prompt:
+            custom_prompt = (
+                "Perform a structured live alert & health diagnosis using the pre-fetched forecast, system health, "
+                "and FMEA checklist. Output 4 short sections: Current status, Key 60s sensor shifts, "
+                "Recommended on-site checklist (cite [KB#]), and Read-only safety note."
+                if lang == "en"
+                else "请根据已预取的双剩余时间预测、系统健康诊断和 FMEA 排查清单，输出简洁的 4 段式现场排查建议："
+                "1) 当前预测与预警状态（写 [E1]）；2) 关键传感器近 60 秒变化与采集健康；3) 建议现场排查清单（写 [KB编号]）；4) 只读辅助边界提醒。"
+            )
+        context["question"] = custom_prompt
+        pre_queries = [
+            dict(name="get_dual_forecast_status", arguments={}),
+            dict(name="get_system_health_and_diagnostics", arguments={}),
+            dict(name="draft_inspection_checklist", arguments={"channel": channel}),
+        ]
+        state = await run_in_threadpool(model_status)
+        capable = [
+            m for m in state["models"] if "tools" in await run_in_threadpool(loop.capabilities, m)
+        ] if state["connected"] else []
+
+        def encode(event):
+            return json.dumps(event, ensure_ascii=False, default=str) + "\n"
+
+        # Graceful deterministic offline fallback when local Ollama is not connected on dev laptops
+        if not capable:
+            live = await run_in_threadpool(tools.tool_get_dual_forecast_status, context)
+            health = await run_in_threadpool(tools.tool_get_system_health_and_diagnostics, context)
+            draft = await run_in_threadpool(tools.tool_draft_inspection_checklist, context, channel)
+
+            async def offline_stream():
+                yield encode(dict(type="tool", name="get_dual_forecast_status", arguments={}, ok=True, seconds=0.01))
+                yield encode(dict(type="tool", name="get_system_health_and_diagnostics", arguments={}, ok=True, seconds=0.01))
+                yield encode(dict(type="tool", name="draft_inspection_checklist", arguments={"channel": channel}, ok=True, seconds=0.01))
+                elec = live.get("electrode") or {}
+                feed = live.get("feed") or {}
+                if lang == "en":
+                    lines = [
+                        "**Offline Rule Diagnosis** (Local Ollama LLM not connected; displaying verified telemetry & FMEA SOP)",
+                        f"- **Electrode working life**: {elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} h "
+                        f"({'ALERT' if elec.get('alert_active') else 'Normal'}) [E1]",
+                        f"- **Time to feed anomaly**: {feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} h "
+                        f"({'ALERT' if feed.get('alert_active') else 'Normal'}) [E1]",
+                        f"- **Collector / Index**: connected={health['collector']['connected']}, index_ready={health['data_index']['ready']} [E2]",
+                        "",
+                        "**Recommended On-Site Checklist:**",
+                    ]
+                else:
+                    lines = [
+                        "**离线规则排查摘要**（当前未连接本地 Ollama 大模型，以下由系统实时数据与离线 FMEA 规程直接生成）",
+                        f"- **电极剩余带电时间**：{elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} 小时"
+                        f"（{'预警已触发' if elec.get('alert_active') else '未触发预警'}）[E1]",
+                        f"- **距送粉异常时间**：{feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} 小时"
+                        f"（{'预警已触发' if feed.get('alert_active') else '未触发预警'}）[E1]",
+                        f"- **采集与索引状态**：连接={ '正常' if health['collector']['connected'] else '未连接' }，历史数据中心={ '就绪' if health['data_index']['ready'] else '未挂载/索引中' } [E2]",
+                        "",
+                        "**建议现场排查清单：**",
+                    ]
+                for g in draft.get("checklists") or []:
+                    lines.append(f"- **[{g['kb_id']}] {g['title']}**")
+                    for item in g.get("checklist") or []:
+                        lines.append(f"  - {item}")
+                yield encode(dict(type="token", text="\n".join(lines)))
+                yield encode(dict(type="done", model="offline_rules", tool_calls=3, revised=False, seconds=0.05, response_mode="offline_checklist"))
+
+            return StreamingResponse(
+                offline_stream(),
+                media_type="application/x-ndjson",
+                headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+            )
+
+        think_flag = body.get("think") is True
+        routing = await run_in_threadpool(loop.select_models, capable, preferred)
+        req_model = body.get("model")
+        model = req_model if req_model in capable else (routing["deep_model"] if think_flag else routing["fast_model"])
+        system_prompt, facts = await run_in_threadpool(_system_prompt, app, context, lang)
+        key = body.get("request_id") or secrets.token_hex(16)
+        if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{32}", key):
+            key = secrets.token_hex(16)
+        try:
+            job = queue.reserve(key)
+            if auth:
+                job.auth_owner = auth["user"]["id"]
+        except ValueError as exc:
+            raise HTTPException(429, "AI 请求队列已满，请稍后重试。") from exc
+
+        def produce():
+            return loop.run(
+                model,
+                system_prompt,
+                [{"role": "user", "content": custom_prompt}],
+                tools,
+                context,
+                think=think_flag,
+                facts=facts,
+                job=job,
+                initial_queries=pre_queries,
+            )
+
+        async def live_stream():
+            bridge = None
+            try:
+                yield encode(dict(type="queued", request_id=key, **queue.status()))
+                await queue.acquire(job)
+                yield encode(dict(type="running", timeout_seconds=job.timeout, model=model))
+                bridge = events(job, produce)
+                async for event in bridge:
+                    yield encode(event)
+            except Interrupted as exc:
+                yield encode(dict(type="error", message="诊断请求已中断。", reason=str(exc)))
+            finally:
+                job.stop()
+                with anyio.CancelScope(shield=True):
+                    if bridge:
+                        await bridge.aclose()
+                    queue.release(job)
+
+        return StreamingResponse(
+            live_stream(),
             media_type="application/x-ndjson",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )

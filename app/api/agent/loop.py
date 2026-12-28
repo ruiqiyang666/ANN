@@ -12,6 +12,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 
@@ -51,16 +52,85 @@ def _open(path, payload, timeout):
 
 
 _capabilities = {}
+_profiles = {}
+
+
+def model_profile(model):
+    """Fetch & cache model capabilities, parameter size, and quantization from local Ollama."""
+    if model not in _profiles:
+        try:
+            with _open("/api/show", {"model": model}, 5) as response:
+                data = json.load(response)
+            caps = data.get("capabilities") or []
+            details = data.get("details") or {}
+            model_info = data.get("model_info") or {}
+            param_size = details.get("parameter_size") or ""
+            param_b = 0.0
+            m = re.search(r"(\d+(?:\.\d+)?)\s*B", str(param_size), re.I)
+            if m:
+                param_b = float(m.group(1))
+            elif model_info.get("general.parameter_count"):
+                param_b = round(float(model_info["general.parameter_count"]) / 1e9, 1)
+            prof = {
+                "name": model,
+                "capabilities": caps,
+                "tools": "tools" in caps,
+                "thinking": "thinking" in caps,
+                "vision": "vision" in caps,
+                "family": details.get("family") or "",
+                "parameter_size": param_size or (f"{param_b:.1f}B" if param_b else ""),
+                "parameter_b": param_b,
+                "quantization": details.get("quantization_level") or "",
+            }
+            _profiles[model] = prof
+            _capabilities[model] = caps
+        except (OSError, ValueError, urllib.error.URLError):
+            return {
+                "name": model,
+                "capabilities": [],
+                "tools": False,
+                "thinking": False,
+                "vision": False,
+                "family": "",
+                "parameter_size": "",
+                "parameter_b": 0.0,
+                "quantization": "",
+            }
+    return _profiles[model]
 
 
 def capabilities(model):
     if model not in _capabilities:
-        try:
-            with _open("/api/show", {"model": model}, 5) as response:
-                _capabilities[model] = json.load(response).get("capabilities") or []
-        except (OSError, ValueError, urllib.error.URLError):
-            return []
+        return model_profile(model)["capabilities"]
     return _capabilities[model]
+
+
+def select_models(capable_models, preferred=""):
+    """Pick optimal local fast & deep models from installed Ollama models (100% offline)."""
+    if not capable_models:
+        return {"fast_model": None, "deep_model": None, "profiles": []}
+    profiles = [model_profile(m) for m in capable_models]
+    env_fast = os.environ.get("PHASE2_AGENT_FAST_MODEL", "").strip()
+    env_deep = os.environ.get("PHASE2_AGENT_DEEP_MODEL", "").strip()
+
+    def rank_deep(p):
+        name = p["name"].lower()
+        gen = 40 if "qwen4" in name else 36 if "qwen3.6" in name or "qwen3.8" in name else 35 if "qwen3.5" in name or "bonsai" in name else 30 if "qwen3" in name else 20
+        return (gen, 1 if p["thinking"] else 0, p["parameter_b"])
+
+    def rank_fast(p):
+        name = p["name"].lower()
+        # Prefer snappy 7B–14B or MoE (a3b) models for fast everyday turns
+        is_moe = 1 if ("a3b" in name or "moe" in name) else 0
+        ideal = 1 if (6.0 <= p["parameter_b"] <= 15.0 or is_moe) else 0
+        gen = 40 if "qwen4" in name else 36 if "qwen3.6" in name else 35 if "qwen3.5" in name else 30 if "qwen3" in name else 20
+        return (ideal, is_moe, gen, -abs(p["parameter_b"] - 9.0))
+
+    fast = env_fast if env_fast in capable_models else (
+        preferred if preferred in capable_models else max(profiles, key=rank_fast)["name"]
+    )
+    deep = env_deep if env_deep in capable_models else max(profiles, key=rank_deep)["name"]
+    return {"fast_model": fast, "deep_model": deep, "profiles": profiles}
 
 
 def _compact(result):
@@ -193,6 +263,7 @@ def run(
     facts=(),
     job=None,
     initial_query=None,
+    initial_queries=None,
 ):
     """Yield UI events: tool, token, retract, revise, thinking, link, done or error."""
     # Keep conversational meaning. The ledger still accepts only tool results
@@ -208,37 +279,60 @@ def run(
     seen = set()
     revised = False
 
-    def execute(query):
-        """Run a server-planned query and show it to the model as its own tool call."""
+    def execute_batch(queries):
+        """Run 1+ queries (in parallel when multiple) and append deterministic evidence cards."""
         nonlocal calls
+        to_run = []
+        for q in queries:
+            if not q or calls + len(to_run) >= MAX_CALLS:
+                break
+            sig = json.dumps([q["name"], q["arguments"]], sort_keys=True, ensure_ascii=False)
+            if sig in seen:
+                continue
+            seen.add(sig)
+            to_run.append(q)
+        if not to_run:
+            return
         if job:
             job.check()
-        name, arguments = query["name"], query["arguments"]
-        began = time.time()
-        result = tools.call(name, arguments, context)
-        calls += 1
-        seen.add(json.dumps([name, arguments], sort_keys=True, ensure_ascii=False))
-        yield dict(
-            type="tool",
-            name=name,
-            arguments=arguments,
-            ok="error" not in result,
-            error=result.get("error"),
-            seconds=round(time.time() - began, 2),
-        )
-        for link in result.get("links", []):
-            yield dict(type="link", **link)
-        text, card = evidence.add(name, result)
-        if card:
-            yield card
-        messages.extend(
-            [
-                dict(role="assistant", content="", tool_calls=[{"function": query}]),
-                dict(role="tool", tool_name=name, content=text),
-            ]
-        )
+        if len(to_run) == 1:
+            q = to_run[0]
+            began = time.time()
+            res_list = [(q, tools.call(q["name"], q["arguments"], context), time.time() - began)]
+        else:
+            def _one(q):
+                t0 = time.time()
+                return q, tools.call(q["name"], q["arguments"], context), time.time() - t0
+            with ThreadPoolExecutor(max_workers=min(4, len(to_run))) as pool:
+                res_list = list(pool.map(_one, to_run))
+        tool_call_msgs = []
+        tool_resp_msgs = []
+        for q, result, elapsed in res_list:
+            calls += 1
+            yield dict(
+                type="tool",
+                name=q["name"],
+                arguments=q["arguments"] if isinstance(q["arguments"], dict) else {},
+                ok="error" not in result,
+                error=result.get("error"),
+                seconds=round(elapsed, 2),
+            )
+            for link in result.get("links", []):
+                yield dict(type="link", **link)
+            text, card = evidence.add(q["name"], result)
+            if card:
+                yield card
+            tool_call_msgs.append({"function": q})
+            tool_resp_msgs.append(dict(role="tool", tool_name=q["name"], content=text))
+        messages.append(dict(role="assistant", content="", tool_calls=tool_call_msgs))
+        messages.extend(tool_resp_msgs)
 
-    if initial_query:
+    def execute(query):
+        yield from execute_batch([query])
+
+    if initial_queries:
+        yield from execute_batch(list(initial_queries))
+    elif initial_query:
         yield from execute(initial_query)
     resample = resampled = planned = answer_only = False
     for round_index in range(MAX_ROUNDS):
@@ -255,7 +349,7 @@ def run(
                        tokens=generated,tokens_per_second=None,response_mode='verified_site_facts',verification=evidence.verify(direct,question))
             return
         final = round_index == MAX_ROUNDS - 1 or calls >= MAX_CALLS
-        options = {"num_ctx": NUM_CTX, "num_predict": 1500, **SAMPLING}
+        options = {"num_ctx": NUM_CTX, "num_predict": 2200 if think else 1600, **SAMPLING}
         if resample:
             options["temperature"] = max(0.7, options["temperature"])
         payload = {
@@ -421,10 +515,12 @@ def run(
             # Text before a tool call is narration ("let me check…"), not the answer.
             yield dict(type="retract")
         messages.append({"role": "assistant", "content": answer, "tool_calls": tool_calls})
+        pending_exec = []
+        dup_names = []
         for call in tool_calls:
             if job:
                 job.check()
-            if calls >= MAX_CALLS:
+            if calls + len(pending_exec) >= MAX_CALLS:
                 break
             function = call.get("function") or {}
             name = function.get("name", "")
@@ -436,26 +532,40 @@ def run(
                     arguments = None
             signature = json.dumps([name, arguments], sort_keys=True, ensure_ascii=False)
             if signature in seen:
-                # Small models sometimes repeat an identical call instead of answering.
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_name": name,
-                        "content": "这个查询刚才已执行过，结果见上文。请直接根据已有结果回答，或换一个查询。",
-                    }
-                )
+                dup_names.append(name)
                 continue
             seen.add(signature)
-            calls += 1
+            pending_exec.append((name, arguments))
+        for dup_name in dup_names:
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_name": dup_name,
+                    "content": "这个查询刚才已执行过，结果见上文。请直接根据已有结果回答，或换一个查询。",
+                }
+            )
+        if len(pending_exec) == 1:
+            n0, a0 = pending_exec[0]
             began = time.time()
-            result = tools.call(name, arguments, context)
+            batch_results = [(n0, a0, tools.call(n0, a0, context), time.time() - began)]
+        elif len(pending_exec) > 1:
+            def _run_call(pair):
+                nm, ag = pair
+                t0 = time.time()
+                return nm, ag, tools.call(nm, ag, context), time.time() - t0
+            with ThreadPoolExecutor(max_workers=min(4, len(pending_exec))) as pool:
+                batch_results = list(pool.map(_run_call, pending_exec))
+        else:
+            batch_results = []
+        for name, arguments, result, elapsed in batch_results:
+            calls += 1
             yield dict(
                 type="tool",
                 name=name,
                 arguments=arguments if isinstance(arguments, dict) else {},
                 ok="error" not in result,
                 error=result.get("error"),
-                seconds=round(time.time() - began, 2),
+                seconds=round(elapsed, 2),
             )
             for link in result.get("links", []):
                 yield dict(type="link", **link)

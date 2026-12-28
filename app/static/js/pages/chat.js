@@ -71,35 +71,35 @@
   const EQUIPMENT_PROMPTS = [
     {
       icon: "life",
-      title: ["理解剩余时间", "Understand remaining life"],
-      desc: ["剩余带电时间与预测范围", "Remaining energized life and range"],
+      title: ["诊断当前双预测", "Diagnose dual forecast"],
+      desc: ["电极剩余带电时间、距送粉异常时间与 FMEA 排查", "Electrode life, feed ETA & FMEA checks"],
       prompt: [
-        "解释这台设备的剩余带电时间及预测范围；若无数据请说明，不推算日历故障日期。",
-        "Explain this equipment’s remaining energized life and range. State if data is missing; do not infer a calendar failure date.",
+        "查询当前电极剩余带电时间、距送粉异常时间和系统健康状态；如有预警，结合离线 FMEA 知识库给出结构化现场排查清单。",
+        "Check current electrode working life, time to feed anomaly, and system health; if alerting, provide a structured FMEA on-site checklist.",
       ],
     },
     {
       icon: "status",
-      title: ["检查设备状态", "Review equipment status"],
-      desc: ["读数与预测中需要关注的参数", "Readings and predictions that need attention"],
+      title: ["核查采集与健康", "System & data health"],
+      desc: ["采集连接、历史索引容量、模型延迟与超时", "Collector, index storage, model runner health"],
       prompt: [
-        "结合这台设备的读数与预测，指出需要关注的参数，区分异常证据与推测。没有读数时给出接入检查项。",
-        "Review this equipment’s readings and predictions. Separate anomaly evidence from hypotheses. If data is missing, suggest connection checks.",
+        "检查当前采集连接、历史数据索引状态和存储容量，以及模型推理延迟或超时情况。",
+        "Inspect collector status, historical index storage, and model inference latency or timeouts.",
       ],
     },
     {
       icon: "plan",
-      title: ["梳理维护计划", "Review maintenance plans"],
-      desc: ["结合已录入的计划建议下一步", "Next checks from the recorded plans"],
+      title: ["报警与 Shadow 台账", "Shadow feedback ledger"],
+      desc: ["近期人工采纳/延后/忽略统计与 TRL 4 流程", "Recent Shadow feedback & TRL 4 workflow"],
       prompt: [
-        "结合这台设备的维护计划，建议下一步检查。手动计划不代表已执行维护。",
-        "Suggest next checks using this equipment’s maintenance plans. Manual plans are not proof of completed maintenance.",
+        "汇总最近的报警 Shadow 人工反馈记录，并结合离线知识库列出 TRL 4 标准报警闭环步骤。",
+        "Summarize recent Shadow feedback logs and list the TRL 4 alarm closure workflow from the offline KB.",
       ],
     },
     {
       icon: "overview",
-      title: ["改看实测数据", "Look at instrument data"],
-      desc: ["实测数据的覆盖范围与概况", "Coverage of the instrument data"],
+      title: ["实测数据概况", "Instrument data overview"],
+      desc: ["历史实测数据的覆盖范围与运行最久的日子", "Coverage and busiest days of recorded data"],
       prompt: [
         "实测数据覆盖哪些日期？哪几天带电运行最久？",
         "Which dates does the instrument data cover, and which days ran longest?",
@@ -727,11 +727,18 @@
       (connected ? `${models.length} 个本地模型可用` : "请启动本地 Ollama 后重新检查。");
     const current = $("chatModel").value,
       preferred = localStorage.getItem(MODEL_KEY);
+    const profiles = s.model_profiles || [];
+    const formatModel = (m) => {
+      const p = profiles.find((x) => x.name === m);
+      return p?.parameter_size ? `${m} (${p.parameter_size}${p.quantization ? " " + p.quantization : ""})` : m;
+    };
     $("chatModel").innerHTML = models.length
-      ? models.map((m) => `<option value="${e(m)}">${e(m)}</option>`).join("")
+      ? `<option value="auto">${e(say("智能路由（快/深自动）", "Auto router (Fast/Deep)"))}</option>` +
+        models.map((m) => `<option value="${e(m)}">${e(formatModel(m))}</option>`).join("")
       : "<option>等待连接本地模型</option>";
-    for (const choice of [current, preferred, s.default_model])
-      if (models.includes(choice)) {
+    const choices = [current, preferred, "auto", s.default_model];
+    for (const choice of choices)
+      if (choice === "auto" || models.includes(choice)) {
         $("chatModel").value = choice;
         break;
       }

@@ -383,6 +383,25 @@
       text("equipmentLifeState", life.lifeState);
       text("equipmentLifeRange", life.lifeHint);
       $("equipmentLifeBlock").dataset.level = current.stale ? "unknown" : life.lifeLevel;
+      const aiBtn = $("overviewAiDiagnose");
+      if (aiBtn) {
+        const vAl = !current.stale && life.lifeLevel === "critical";
+        const fAl = !current.stale && life.etaLevel === "critical";
+        const anyAl = vAl || fAl;
+        aiBtn.dataset.alert = String(anyAl);
+        aiBtn.textContent = anyAl ? say("⚡ AI 预警诊断", "⚡ AI Alert Triage") : say("⚡ 问 Vega", "⚡ Ask Vega");
+        aiBtn.onclick = () => {
+          const copilot = window.P2VegaCopilot;
+          if (!copilot) return;
+          const ch = vAl && fAl ? "both" : vAl ? "voltage" : fAl ? "feed" : "auto";
+          const summary = say(
+            `总览 · 电极 ${life.life}${life.lifeUnit} · 送粉 ${life.eta}${life.etaUnit}`,
+            `Overview · Electrode ${life.life}${life.lifeUnit} · Feed ${life.eta}${life.etaUnit}`
+          );
+          if (anyAl) copilot.diagnose({ page: "overview", device_id: selected, channel: ch, alert: true, summary });
+          else copilot.open({ page: "overview", device_id: selected, channel: ch, alert: false, summary });
+        };
+      }
       // Both hero tiles carry a symmetrical short trace of the estimates shown in this session.
       const sparkKey = `${selected}:${state.sessionId}:${current.snapshot?.model_id}`;
       if (window.DS && current.snapshot && sparkSeq !== `${sparkKey}:${current.snapshot.seq}`) {

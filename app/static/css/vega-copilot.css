@@ -1,0 +1,446 @@
+/* Global Vega AI Copilot slide-over drawer & alert diagnosis triggers (Light & Dark cohesive) */
+.vega-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  background: rgba(15, 12, 24, 0.24);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+.vega-drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.vega-drawer {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(440px, calc(100vw - 24px));
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #d8d4e8) 80%, transparent);
+  background: color-mix(in srgb, var(--ds-surface, #ffffff) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(1.25);
+  box-shadow: 0 24px 64px -16px rgba(24, 16, 48, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  color: var(--ds-on-surface, #1d1b26);
+  transform: translateX(calc(100% + 28px));
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+  font-family: var(--ds-font-body, system-ui, -apple-system, sans-serif);
+}
+:root[data-theme="dark"] .vega-drawer {
+  background: color-mix(in srgb, #181421 94%, transparent);
+  border-color: rgba(216, 130, 180, 0.22);
+  box-shadow: 0 28px 72px -14px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  color: #f3eff7;
+}
+.vega-drawer.open {
+  transform: translateX(0);
+}
+.vega-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ds-outline-variant, #e2dfee) 70%, transparent);
+}
+.vega-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.vega-drawer-brand img {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.vega-drawer-brand h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.vega-drawer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ds-on-surface-muted, #6b657d);
+  margin-top: 2px;
+}
+.vega-drawer-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  display: inline-block;
+}
+.vega-drawer-status[data-state="offline"] i {
+  background: #f59e0b;
+}
+.vega-drawer-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vega-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.vega-icon-btn:hover {
+  background: color-mix(in srgb, var(--ds-primary, #6226d4) 10%, transparent);
+  border-color: color-mix(in srgb, var(--ds-primary, #6226d4) 24%, transparent);
+}
+.vega-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vega-context-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 14px 0;
+  padding: 7px 11px;
+  border-radius: 11px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--ds-primary, #6226d4) 8%, transparent);
+  color: var(--ds-on-surface-variant, #474259);
+  border: 1px solid color-mix(in srgb, var(--ds-primary, #6226d4) 18%, transparent);
+}
+:root[data-theme="dark"] .vega-context-pill {
+  background: rgba(214, 76, 147, 0.12);
+  border-color: rgba(214, 76, 147, 0.25);
+  color: #e4d8eb;
+}
+.vega-context-pill[data-alert="true"] {
+  background: color-mix(in srgb, #e0314b 11%, transparent);
+  border-color: color-mix(in srgb, #e0314b 36%, transparent);
+  color: #c9203d;
+}
+:root[data-theme="dark"] .vega-context-pill[data-alert="true"] {
+  color: #ff8a9c;
+}
+.vega-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ds-outline-variant, #e2dfee) 55%, transparent);
+}
+.vega-chip-btn {
+  border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #d5d0e6) 90%, transparent);
+  background: color-mix(in srgb, var(--ds-surface, #fff) 75%, transparent);
+  color: inherit;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.vega-chip-btn:hover {
+  border-color: var(--ds-primary, #6226d4);
+  background: color-mix(in srgb, var(--ds-primary, #6226d4) 10%, transparent);
+}
+.vega-chip-btn--alert {
+  border-color: color-mix(in srgb, #e0314b 45%, transparent);
+  color: #c9203d;
+  background: color-mix(in srgb, #e0314b 9%, transparent);
+  font-weight: 600;
+}
+:root[data-theme="dark"] .vega-chip-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+:root[data-theme="dark"] .vega-chip-btn--alert {
+  color: #ff8a9c;
+  border-color: rgba(255, 107, 129, 0.45);
+  background: rgba(224, 49, 75, 0.16);
+}
+.vega-messages {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vega-empty {
+  margin: auto 0;
+  text-align: center;
+  padding: 20px 12px;
+  color: var(--ds-on-surface-muted, #6b657d);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.vega-empty strong {
+  display: block;
+  color: inherit;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.vega-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+}
+.vega-msg--user .vega-bubble {
+  align-self: flex-end;
+  background: linear-gradient(135deg, #6226d4, #7e42e8);
+  color: #fff;
+  border-radius: 14px 14px 4px 14px;
+  padding: 9px 13px;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 88%;
+}
+:root[data-theme="dark"] .vega-msg--user .vega-bubble {
+  background: linear-gradient(135deg, #b83b7c, #7e2e84);
+}
+.vega-msg--assistant .vega-bubble {
+  background: color-mix(in srgb, var(--ds-surface-container, #f5f3fa) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #e2dfee) 75%, transparent);
+  border-radius: 14px 14px 14px 4px;
+  padding: 11px 13px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .vega-msg--assistant .vega-bubble {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+.vega-bubble p { margin: 0 0 6px; }
+.vega-bubble p:last-child { margin-bottom: 0; }
+.vega-bubble ul, .vega-bubble ol { margin: 4px 0 6px; padding-left: 18px; }
+.vega-bubble li { margin: 2px 0; }
+.vega-bubble code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ds-primary, #6226d4) 11%, transparent);
+}
+.vega-cite {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 0 5px;
+  margin: 0 2px;
+  border-radius: 5px;
+  vertical-align: baseline;
+  background: color-mix(in srgb, var(--ds-primary, #6226d4) 14%, transparent);
+  color: var(--ds-primary, #6226d4);
+}
+.vega-cite--kb {
+  background: color-mix(in srgb, #0f766e 14%, transparent);
+  color: #0f766e;
+}
+:root[data-theme="dark"] .vega-cite {
+  background: rgba(214, 76, 147, 0.22);
+  color: #f9a8d4;
+}
+:root[data-theme="dark"] .vega-cite--kb {
+  background: rgba(45, 212, 191, 0.18);
+  color: #5eead4;
+}
+.vega-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vega-tool-tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ds-on-surface, #1d1b26) 6%, transparent);
+  color: var(--ds-on-surface-muted, #6b657d);
+}
+.vega-thinking {
+  font-size: 12px;
+  border-radius: 10px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--ds-on-surface, #1d1b26) 4%, transparent);
+  color: var(--ds-on-surface-muted, #6b657d);
+}
+.vega-thinking summary { cursor: pointer; font-weight: 500; }
+.vega-thinking pre {
+  white-space: pre-wrap;
+  margin: 6px 0 0;
+  font: inherit;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.vega-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ds-on-surface-muted, #6b657d);
+}
+.vega-mini-btn {
+  border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #d5d0e6) 80%, transparent);
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.vega-mini-btn:hover {
+  border-color: var(--ds-primary, #6226d4);
+  color: var(--ds-primary, #6226d4);
+}
+.vega-composer {
+  padding: 10px 14px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--ds-outline-variant, #e2dfee) 70%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vega-composer textarea {
+  width: 100%;
+  resize: none;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #d5d0e6) 90%, transparent);
+  background: color-mix(in srgb, var(--ds-surface, #fff) 85%, transparent);
+  color: inherit;
+  padding: 9px 11px;
+  font: 13px/1.45 inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+:root[data-theme="dark"] .vega-composer textarea {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.vega-composer textarea:focus {
+  border-color: var(--ds-primary, #6226d4);
+}
+.vega-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vega-composer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.vega-model-select {
+  max-width: 175px;
+  font-size: 11.5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #d5d0e6) 85%, transparent);
+  background: transparent;
+  color: inherit;
+}
+:root[data-theme="dark"] .vega-model-select option {
+  background: #1b1724;
+  color: #f3eff7;
+}
+.vega-think-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--ds-on-surface-muted, #6b657d);
+  cursor: pointer;
+  user-select: none;
+}
+.vega-send-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #6226d4, #7e42e8);
+  cursor: pointer;
+}
+:root[data-theme="dark"] .vega-send-btn {
+  background: linear-gradient(135deg, #c63f86, #9333ea);
+}
+.vega-send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.vega-stop-btn {
+  border: 1px solid color-mix(in srgb, #e0314b 45%, transparent);
+  background: color-mix(in srgb, #e0314b 12%, transparent);
+  color: #e0314b;
+  border-radius: 10px;
+  padding: 5px 11px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Embedded "AI 诊断" triggers on Overview, Realtime, and Data Center */
+.vega-ai-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--ds-primary, #6226d4) 36%, transparent);
+  background: color-mix(in srgb, var(--ds-primary, #6226d4) 10%, transparent);
+  color: var(--ds-primary, #6226d4);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+.vega-ai-trigger:hover {
+  background: color-mix(in srgb, var(--ds-primary, #6226d4) 18%, transparent);
+  transform: translateY(-0.5px);
+}
+:root[data-theme="dark"] .vega-ai-trigger {
+  border-color: rgba(214, 76, 147, 0.44);
+  background: rgba(214, 76, 147, 0.14);
+  color: #f9a8d4;
+}
+.vega-ai-trigger[data-alert="true"] {
+  border-color: color-mix(in srgb, #e0314b 65%, transparent);
+  background: color-mix(in srgb, #e0314b 14%, transparent);
+  color: #c9203d;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #e0314b 28%, transparent);
+  animation: vega-trigger-pulse 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+:root[data-theme="dark"] .vega-ai-trigger[data-alert="true"] {
+  color: #ff8a9c;
+  background: rgba(224, 49, 75, 0.2);
+}
+@keyframes vega-trigger-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, #e0314b 30%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, #e0314b 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vega-drawer, .vega-drawer-backdrop, .vega-ai-trigger[data-alert="true"] {
+    transition: none;
+    animation: none;
+  }
+}
