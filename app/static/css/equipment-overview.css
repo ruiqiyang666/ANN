@@ -1,3 +1,4 @@
+@layer pages {
 /* Equipment overview: a bento of tiles. One hero figure (remaining life), the warning,
  * two live readings, the sample trend and the current anomaly; equipment cards below.
  * The grid places grandchildren directly: the old wrapper elements stay in the markup
@@ -842,4 +843,5 @@ html[data-page="portal"] .equipment-title h1 {
   font-size: 11px;
   color: var(--ds-link, var(--ds-primary));
   margin-left: auto;
+}
 }

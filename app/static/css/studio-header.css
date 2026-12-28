@@ -1,3 +1,4 @@
+@layer pages {
 /* Page header shared by the workbench, the data centre and the simulated-model reports:
    a headline title, the page's views as a segmented control, actions as tonal buttons. */
 html[data-page] .studio-header {
@@ -134,4 +135,5 @@ html[data-page="training"] .side-metric { background:transparent; border-color:v
   html[data-page="training"] .detail-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   html[data-page="training"] .report-main { padding:12px; }
   html[data-page="training"] .report-main .chart { min-height:260px; }
+}
 }

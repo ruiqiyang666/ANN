@@ -1,3 +1,4 @@
+@layer components {
 /* Minimal Gemini-style inline visual cards (dual forecast, smooth SVG trend cards, period comparison) */
 .vega-visuals {
   display: flex;
@@ -241,3 +242,4 @@
 .vv-delta[data-sign="neg"] { color: #0f766e; }
 :root[data-theme="dark"] .vv-delta[data-sign="pos"] { color: #ff7b90; }
 :root[data-theme="dark"] .vv-delta[data-sign="neg"] { color: #5eead4; }
+}

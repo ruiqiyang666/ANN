@@ -1,3 +1,4 @@
+@layer pages {
 /* Realtime page: Material layer in DePuy Synthes colours.
  * Loaded after depuy-synthes.css (which keeps the rules that fit the three columns into the
  * window). This file changes surfaces, shape, type and controls; it does not change the
@@ -788,3 +789,4 @@ html[data-field-live="true"] .neural-overlay[data-state="waiting"] .nn-empty { p
 html[data-field-live="true"] #riskSummary[data-tone="normal"] .risk-word { color:var(--ds-on-surface); }
 html[data-field-live="true"] #riskSummary[data-tone="watch"] .risk-word { color:var(--ds-warning); }
 html[data-field-live="true"] #riskSummary[data-tone="alarm"] .risk-word { color:var(--ds-error); }
+}

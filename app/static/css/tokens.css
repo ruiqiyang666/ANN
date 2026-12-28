@@ -1,3 +1,4 @@
+@layer tokens {
 /**
  * Shared design tokens for the training workbench — the single source of truth.
  *
@@ -110,4 +111,5 @@
   --accent-strong: #7f540c;
 
   --shadow: 0 1px 2px rgba(33, 55, 87, 0.1), 0 8px 22px rgba(33, 55, 87, 0.1);
+}
 }

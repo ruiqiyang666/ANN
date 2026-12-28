@@ -1,3 +1,4 @@
+@layer components {
 /* Two production decisions, with the existing DePuy surfaces and red data accent. */
 html[data-production-view] body .output-panel {
   display:flex;flex-direction:column;gap:0;overflow:auto;
@@ -139,4 +140,5 @@ html[data-theme="dark"][data-production-view] body .output-panel > .rul-card[dat
   .rul-card[data-alert="true"] .rul-alert-state::before {
     animation:none;
   }
+}
 }

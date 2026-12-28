@@ -277,6 +277,7 @@ def run(
     first_token = None
     calls = 0
     seen = set()
+    emitted_visual_kinds = set()
     revised = False
 
     def execute_batch(queries):
@@ -320,7 +321,8 @@ def run(
             for link in result.get("links", []):
                 yield dict(type="link", **link)
             vis = extract_visual(q["name"], result)
-            if vis:
+            if vis and vis.get("kind") not in emitted_visual_kinds:
+                emitted_visual_kinds.add(vis.get("kind"))
                 yield dict(type="visual", visual=vis)
             text, card = evidence.add(q["name"], result)
             if card:
@@ -553,7 +555,8 @@ def run(
             for link in result.get("links", []):
                 yield dict(type="link", **link)
             vis = extract_visual(name, result)
-            if vis:
+            if vis and vis.get("kind") not in emitted_visual_kinds:
+                emitted_visual_kinds.add(vis.get("kind"))
                 yield dict(type="visual", visual=vis)
             text, card = evidence.add(name, result)
             if card:

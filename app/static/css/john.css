@@ -1,3 +1,4 @@
+@layer pages {
 /* Vega: the dock in the navigation and the briefing sheet (dialog.john-panel.ds-sheet). */
 .john-dock {
   display: flex;
@@ -361,4 +362,5 @@ body:is([data-nav="rail"], [data-nav="bar"]) .john-dock {
   .john-notification {
     animation: none !important;
   }
+}
 }

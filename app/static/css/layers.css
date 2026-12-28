@@ -1,0 +1,3 @@
+/* Canonical CSS cascade layer order for the DePuy Synthes Phase 2 dashboard.
+ * Loaded first on every page so reusable components never clash with bare global rules. */
+@layer reset, tokens, base, layout, pages, components, overrides;

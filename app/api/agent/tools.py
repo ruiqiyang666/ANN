@@ -417,8 +417,8 @@ class AgentTools(AnalysisTools):
             if equipment or spec["function"]["name"] != "get_equipment_status"
         ]
         if getattr(self.app.state, 'field_observer', None) is not None:
-            result.append(_schema('get_live_status', '公司现场当前读数、采集连接和所选模型真实推理结果。实时、现在设备、剩余寿命问题用此工具。停机或输入不足时没有预测；GRU-16只提供预警。',
-                {'model': {'type':'string','enum':['active','electrode','life','life_tree','life_gru','life_fusion'],'description':'默认 active；寿命模型 life、life_tree、life_gru、life_fusion'}}))
+            result.append(_schema('get_live_status', '公司现场当前读数、采集连接与实时模型推理状态。停机或输入不足时无预测输出。',
+                {'model': {'type':'string','enum':['active','electrode','life','life_tree','life_gru','life_fusion'],'description':'默认 active'}}))
         if getattr(self.app.state, 'history', None):
             result.append(_schema('get_gun_change_records',
                 '查询公司PLC枪号切换及点火次数、Gun_Hours计数重置的原始记录。换枪、枪号、点火计数问题优先使用。'

@@ -106,6 +106,7 @@
   line-gap-override: 0%;
 }
 
+@layer pages {
 /* ---------- Tokens shared by both themes ---------- */
 :root {
   --ds-brand-purple: #2f1849;
@@ -1261,4 +1262,5 @@ html, body, * { scrollbar-color: var(--scroll-thumb) transparent; }
 }
 @media (forced-colors: active) {
   :root :is(.ds-btn, .ds-chip, .ds-segmented, .ds-card, .ds-hero, .ds-menu, dialog.ds-sheet) { border: 1px solid CanvasText; }
+}
 }

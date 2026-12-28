@@ -1,3 +1,4 @@
+@layer base {
 :root { color-scheme:dark; --font-body:"Segoe UI","Microsoft YaHei",sans-serif; }
 :root[data-theme="light"] { color-scheme:light; }
 * { box-sizing:border-box; }
@@ -14,6 +15,9 @@ input,select { background:var(--panel); min-width:0; } select { cursor:pointer; 
 input::placeholder { color:var(--muted); }
 button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5; }
 :is(button,input,select,summary,a,[tabindex]):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+}
+
+@layer pages {
 /* Every row shares one grid: a rail for labels (--rail + --axis) and a data column.
    --axis must match AXIS_LEFT in real-data.js, so timeline bars and plots start together. */
 :root { --rail:216px; --axis:52px; }
@@ -471,3 +475,4 @@ html[data-page="real-data"] dialog.records-drawer { position:fixed;inset:0 0 0 a
 
 /* Segmented controls on this page share the travelling thumb (ds-motion.js, data-ds-slide). */
 :is(.timeline-scope, .range-presets, .plot-mode)[data-ds-sliding] > button { position:relative; z-index:1; }
+}

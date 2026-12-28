@@ -1,3 +1,4 @@
+@layer base {
 /* Conversation-first shell; connection details stay in the settings popover. */
 * {
   box-sizing: border-box;
@@ -36,6 +37,9 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+}
+
+@layer pages {
 .ai-shell {
   display: grid;
   height: 100dvh;
@@ -1427,4 +1431,5 @@ html[data-page="chat"] body { background: var(--ds-surface); color: var(--ds-on-
 .history-del:hover {
   color: #e0314b;
   background: color-mix(in srgb, #e0314b 12%, transparent);
+}
 }

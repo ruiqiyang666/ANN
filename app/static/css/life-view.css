@@ -1,3 +1,4 @@
+@layer pages {
 /* Electrode life models on the realtime page: the probability curve that stands where a neural
    network would show its neurons (components/life_view.js). Colours come from the design-system
    role tokens; the fallbacks are the older page tokens. */
@@ -125,4 +126,5 @@
   clip-path: inset(50%);
   white-space: nowrap;
   contain: strict;
+}
 }

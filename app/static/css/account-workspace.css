@@ -1,3 +1,4 @@
+@layer pages {
 /* A viewport-sized account workspace. Long records use pages, not a taller sheet. */
 html:has(body[data-access="account"]) { height:100%;overflow:hidden; }
 body[data-access="account"] {
@@ -238,4 +239,5 @@ html[data-theme="light"] body[data-access="account"] .account-layout {
   .permission-summary strong { font-size:15px;margin-bottom:4px; }.permission-card .text-button { display:none; }
   #passwordForm { grid-template-columns:1fr 1fr;gap:8px; }#passwordForm .current-password-field { grid-column:1/-1; }
   .security-grid .form-surface { padding:14px; }#passwordForm input { min-height:38px;padding:7px 10px; }
+}
 }

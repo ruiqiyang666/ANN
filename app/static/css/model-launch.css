@@ -1,3 +1,4 @@
+@layer pages {
 /* 18769 presentation. Dashboard tokens own every colour; motion follows reduced-motion. */
 html[data-demo] { --launch-signal:#d64c93; --launch-glow:drop-shadow(0 0 4px color-mix(in srgb, var(--launch-signal) 46%, transparent)); --launch-halo:color-mix(in srgb, var(--launch-signal) 34%, transparent); --launch-ease:cubic-bezier(.2,.7,.2,1);
   --lp-wire-idle:rgba(226,214,234,.42); --lp-wire-live:color-mix(in srgb, var(--launch-signal) 26%, rgba(226,214,234,.40)); --lp-wire-hot:color-mix(in srgb, var(--launch-signal) 72%, #fff3f8);
@@ -351,7 +352,7 @@ html[data-model-kind="real28"]:not([data-neural-ready="true"]) :is(#networkCanva
 .model-launch { color: var(--ds-on-surface); background: var(--ds-surface); }
 .model-launch::backdrop { background: var(--ds-surface); }
 /* taste-skill-ignore: the user explicitly requested this existing brand imagery and motion. */
-.model-launch { --launch-dark-image: url("/static/img/ds-launch-petals-stream.jpg?v=20261127-soft"); --launch-light-image: url("/static/img/ds-launch-clouds-stream.jpg?v=20261128-cloud-motion"); --launch-wash-opacity: .44; --launch-veil-opacity: .10; --launch-wash-saturation: 1.25; --launch-drift-duration: 96s; --launch-counter-duration: 128s; --launch-billow-duration: 42s; --launch-veil-billow-duration: 59s; --launch-stream-width: max(200vw, 355.556vh); isolation: isolate; }
+.model-launch { --launch-dark-image: url("/static/img/ds-launch-petals-stream.jpg"); --launch-light-image: url("/static/img/ds-launch-clouds-stream.jpg"); --launch-wash-opacity: .44; --launch-veil-opacity: .10; --launch-wash-saturation: 1.25; --launch-drift-duration: 96s; --launch-counter-duration: 128s; --launch-billow-duration: 42s; --launch-veil-billow-duration: 59s; --launch-stream-width: max(200vw, 355.556vh); isolation: isolate; }
 [data-theme="light"] .model-launch { --launch-wash-opacity: 1; --launch-veil-opacity: .14; --launch-wash-brightness: .95; --launch-wash-saturation: 1; --launch-drift-duration: 64s; --launch-counter-duration: 88s; --launch-billow-duration: 34s; --launch-veil-billow-duration: 47s; }
 [data-theme="light"] .model-launch :is(.launch-product, .launch-utilities button, .launch-footer) { color: var(--ds-on-surface); }
 .launch-atmosphere { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
@@ -495,3 +496,4 @@ html[data-launch-visible="false"] .model-launch *, html[data-launch-visible="fal
 [data-theme="light"] .model-launch .launch-pipeline .lp-gauge .lp-band-green{stroke:#249e77;stroke-width:6.5;opacity:.86}
 .model-launch .lp-gauge-span{stroke:var(--launch-signal);stroke-width:2;opacity:.3}
 .model-launch .lp-gauge .lp-tick{font-size:10px}
+}

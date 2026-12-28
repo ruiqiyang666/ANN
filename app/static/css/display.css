@@ -1,3 +1,4 @@
+@layer overrides {
 /* Consistent figures, unit hierarchy and inspection controls. */
 :is(.real-reading,.sd-tag strong,.signal-card [data-reading],.metric-tile strong,.p2-kv b,.p2-kv strong,.risk-score-row strong,.life-table,.equipment-value,#rulValue,#equipmentVoltage,#equipmentPressure,#equipmentLife,#equipmentEta) { font-variant-numeric:lining-nums tabular-nums; }
 #rulValue { display:inline-block;min-width:5ch;white-space:nowrap;text-align:center; }
@@ -6,3 +7,4 @@
 
 #equipmentTrendSvg { touch-action:pan-y; }
 .signal-card .signal-reading span { min-width:0;overflow:hidden;text-overflow:ellipsis; }
+}

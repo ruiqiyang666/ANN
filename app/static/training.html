@@ -6,13 +6,13 @@
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1" name="viewport" />
     <title>HA 训练工作台</title>
+    <link rel="stylesheet" href="/static/css/layers.css" />
     <link href="/static/css/tokens.css" rel="stylesheet" />
     <link href="/static/css/phase2.css" rel="stylesheet" />
     <script>
       window.__wbRecord = fetch("/api/real/experiments").then((r) => (r.ok ? r.json() : null)).catch(() => null);
       window.__wbResearch = fetch("/static/research/life-research.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
     </script>
-    <link as="style" href="/static/css/ds-system.css" rel="preload" />
     <link as="font" crossorigin href="/static/fonts/DSBodyCopy-Regular.woff2" rel="preload" type="font/woff2" />
     <link as="font" crossorigin href="/static/fonts/DSBodyHeadline-Thin.woff2" rel="preload" type="font/woff2" />
     <link as="script" href="/static/vendor/plotly.min.js" rel="preload" />
@@ -24,6 +24,7 @@
     <script defer src="/static/js/pages/workbench.js"></script>
     <link href="/static/css/theme.css" rel="stylesheet" />
     <link href="/static/css/studio-header.css" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/css/ds-system.css" />
     <link href="/static/css/depuy-synthes.css" rel="stylesheet" />
     <link href="/static/css/workbench.css" rel="stylesheet" />
       <link rel="stylesheet" href="/static/css/display.css" />

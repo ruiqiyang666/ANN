@@ -1,3 +1,4 @@
+@layer pages {
 /* Desktop role workspace: one operational focus, one explanation, two support panels. */
 .role-home[hidden],#equipmentFloor>.equipment-layout[hidden]{display:none!important}
 .role-home{flex:1;min-width:0;color:var(--ds-on-surface);display:flex;flex-direction:column;gap:18px}
@@ -38,3 +39,4 @@ html[data-theme="light"] .role-home[data-role="developer"] .role-focus{backgroun
 @media(max-width:1100px){.role-home-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.role-service-path{gap:10px}.role-home-grid footer{flex-wrap:wrap}.role-readings{gap:16px}}
 @media(max-width:850px){.role-home-grid{grid-template-columns:1fr;grid-template-rows:auto}.role-home-grid>section{min-height:200px}.role-home-heading{flex-wrap:wrap}}
 @media(prefers-reduced-motion:no-preference){.role-home button{transition:background .18s,color .18s,transform .18s}.role-home button:active{transform:translateY(1px)}}
+}

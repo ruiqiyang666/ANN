@@ -1,3 +1,4 @@
+@layer base {
 /* Suite shell: navigation (drawer, rail, bottom bar) and the stage that hosts each view.
  * portal.js sets body[data-nav]:
  *   drawer  216px, labels beside icons (wide windows)
@@ -39,7 +40,9 @@ button {
 [hidden] {
   display: none !important;
 }
+}
 
+@layer pages {
 /* ---------- Navigation ---------- */
 #sidebar {
   position: relative;
@@ -413,4 +416,5 @@ html[data-launch] body.launch-stage #stage {
 }
 @media (prefers-reduced-motion: reduce) {
   body:not([data-nav="bar"]) { transition: none; }
+}
 }

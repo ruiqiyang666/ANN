@@ -1,3 +1,4 @@
+@layer pages {
 /* Maintenance calendar: a month sheet with event chips, a daily agenda beside it,
  * and the plan form as a dialog (bottom sheet on phones). Built by components/maintenance.js. */
 .maintenance-view {
@@ -507,4 +508,5 @@ i[data-status="suggested"] { background: transparent; border: 1.5px dashed var(-
 @media (prefers-reduced-motion: reduce) {
   .calendar-day,
   .calendar-number { transition: none; }
+}
 }

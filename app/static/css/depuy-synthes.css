@@ -1,3 +1,4 @@
+@layer pages {
 /* DePuy Synthes application layer for the unified dashboard. Loaded last in every document.
  *
  * The design system lives in ds-system.css (role tokens, components, motion; see its header
@@ -6,8 +7,6 @@
  *   portal.css (navigation + stage)  equipment-overview.css  maintenance.css  john.css
  *   workbench.css  chat.css  model-launch.css
  */
-@import url("/static/css/ds-system.css?v=20261127-interaction");
-
 /* ---------- Type ---------- */
 /* Page titles: DS Body Headline, sentence case, set tight. */
 html[data-page="realtime"] .topbar h1,
@@ -289,3 +288,4 @@ html[data-page="realtime"][data-model-kind="real28"] #inspectionModal:has([data-
 #electrodeInputs .risk-decision-head, #electrodeInputs .risk-decision-row { padding: 5px 0; }
 /* Four read-outs do not fit name and value in the pipeline card; names stay in the list beside it and in the detail view. */
 .neural-overlay[data-view="compact"][data-heads="4"] .nn-head b { display: none; }
+}

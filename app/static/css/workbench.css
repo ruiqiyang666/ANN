@@ -1,3 +1,4 @@
+@layer pages {
 /* Training workbench (js/pages/workbench.js) and the pieces the plant-history data centre shares
    with it (site-data.html: .wb, .wb-page, .wb-card, .wb-hero, .wb-kpi, .wb-table, .wb-scroll,
    .wb-chips, .wb-legend, .wb-sub, .wb-tip, .wb-empty, .wb-seg).
@@ -339,4 +340,5 @@ button.wb-end.is-active small { color: inherit; opacity: 0.86; }
 @media (prefers-reduced-motion: reduce) {
   .wb-main.is-enter > *, .is-enter .wb-pt, .is-enter .wb-rec, .wb-inspect > *, .wb-out, .wb-lanes .link { animation: none; }
   .wb-pt, .wb-pt .dot, .wb-pt .halo, .wb-rec, .wb-rec::before, .wb-icon, .wb-row, button.wb-end { transition: none; }
+}
 }

@@ -1,3 +1,4 @@
+@layer components {
 /* Global Vega AI Copilot slide-over drawer & alert diagnosis triggers (Light & Dark cohesive) */
 .vega-drawer-backdrop {
   position: fixed;
@@ -549,4 +550,5 @@
     transition: none;
     animation: none;
   }
+}
 }

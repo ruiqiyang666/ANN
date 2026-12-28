@@ -1,3 +1,4 @@
+@layer pages {
 /* A single-screen parameter table, with aligned values for both physical channels. */
 html[data-page="realtime"] .neural-card {
   grid-template-rows: 36px minmax(0, 1fr) !important;
@@ -211,4 +212,5 @@ html[data-page="realtime"] .neural-modal {
   .neural-modal .neural-detail-note {
     font-size: 10px;
   }
+}
 }

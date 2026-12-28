@@ -1,3 +1,4 @@
+@layer base {
 /* Existing DS palette and type; a framed workspace with one flat content sheet.
    Desktop: 1160px maximum, 24px gutters; profile columns 0.9fr + 1.1fr, gap 64px. */
 * { box-sizing:border-box; }
@@ -16,6 +17,9 @@ h1,h2,p { margin:0; }
 h1 { font-family:var(--ds-font-display);font-size:30px;font-weight:400;line-height:1.25;letter-spacing:-.025em; }
 h2 { font-size:18px;font-weight:600;line-height:1.4; }
 p { color:var(--ds-on-surface-variant); }
+}
+
+@layer pages {
 .access-top { max-width:1360px;min-height:88px;margin:auto;padding:20px 36px;display:flex;align-items:center;justify-content:space-between;gap:24px; }
 .access-brand { display:block;flex:none;width:172px;height:33px;background:var(--ds-on-surface);mask:url('/static/img/depuy-synthes-wordmark.svg') center/contain no-repeat; }
 body[data-access] #local-replay-label { display:none!important; }
@@ -221,3 +225,4 @@ html[data-theme="light"] .account-layout { background:#fff; }
   body[data-access="login"] .login-footer { margin-top:20px;padding-top:0; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important;animation:none!important; } }
+}

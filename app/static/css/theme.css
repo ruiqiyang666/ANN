@@ -1,3 +1,4 @@
+@layer base {
 /* Shared palette is loaded by each page; this file owns component styling. */
 :root {
   --font-body: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
@@ -53,6 +54,9 @@ select {
 [hidden] {
   display: none !important;
 }
+}
+
+@layer pages {
 .app-shell .topbar,
 .app-shell .panel,
 .workspace-header,
@@ -3515,4 +3519,5 @@ html[data-page="training"] #phase2Error:not([hidden]) {
     transition: none;
     transform: none;
   }
+}
 }
