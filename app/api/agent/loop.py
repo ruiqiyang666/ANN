@@ -434,27 +434,31 @@ def run(
             # Verify figures silently against this turn's tool outputs without requiring inline [E#]/[KB#] tags.
             unverified = list(dict.fromkeys(verification["unverified"]))
             causal = verification["causal"]
-            # Only revise silently in the backend (nothing has been streamed yet, so zero screen wipe!).
-            if evidence.results and (unverified or causal) and not revised and not final:
+            # Silently recover in the backend if the model forgot to call tools or fabricated a number.
+            if (unverified or causal) and not revised and not final:
                 revised = True
                 rule = CAUSAL_RULE if causal else ""
                 gap = _gap(question, answer, unverified, evidence) if unverified else []
                 query = None
-                if gap and hasattr(tools, "gap_query"):
+                if not evidence.results and unverified:
+                    # Model answered from memory without querying any tool: fetch the right grounding tool silently.
+                    if re.search(r'实时|当前|现在|模型|输出|预测|预警|报警|剩余|live|forecast|model', question, re.I):
+                        query = dict(name="get_dual_forecast_status", arguments={})
+                    else:
+                        query = dict(name="get_data_coverage", arguments={})
+                elif gap and hasattr(tools, "gap_query"):
                     try:
                         query = tools.gap_query(question, gap)
                     except Exception:
                         query = None
                 if query:
                     yield from execute(query)
-                    names = "、".join(FIELDS[k]["name"] for k in gap)
                     messages.append(
                         {
                             "role": "user",
-                            "content": f"（系统）你的草稿写了本轮没有查询过的 {names} 数字。"
-                            "上面是系统按问题补查的结果；"
+                            "content": "（系统）上面是系统已为你查好的最新数据；"
                             + rule
-                            + "请只根据本轮工具结果重新回答当前问题，不要输出内部编号：" + question,
+                            + "请只根据本轮工具结果直接给出最终回答，不要输出内部编号或免责套话：" + question,
                         }
                     )
                 else:

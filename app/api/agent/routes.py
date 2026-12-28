@@ -176,9 +176,9 @@ def _system_prompt(app, context, language):
 
 def _site_initial_query(app, question):
     """Proactively pre-fetch live dual forecast or PLC gun records so small local models answer directly."""
-    has_past_date = bool(re.search(r'\d\s*月|\d{4}[-/]\d|历史|那一天|哪几天|覆盖|趋势对比|排名', question, re.I))
+    has_past_date = bool(re.search(r'\d\s*月|\d{4}[-/]\d|历史|那一天|哪几天|覆盖|趋势对比|排名|昨天|上周|前几天', question, re.I))
     if not has_past_date and re.search(
-        r'模型输出|预测输出|预测结果|当前预测|剩余时间|剩余寿命|电极.*时间|送粉.*时间|当前.*预警|现在.*报警|model\s+output|forecast|remaining',
+        r'模型.{0,8}(?:输出|预测|结果|状态)|(?:实时|当前|现在|目前).{0,8}(?:输出|预测|读数|状态|寿命|时间|预警|报警)|剩余(?:带电)?(?:时间|寿命)|电极.{0,6}(?:时间|寿命|预警)|送粉.{0,6}(?:时间|异常|预警)|model.{0,12}(?:output|forecast|predict)|live\s+(?:status|output)|remaining',
         question,
         re.I,
     ):
