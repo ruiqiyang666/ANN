@@ -58,7 +58,7 @@ BASE_PROMPT = """你是 Vega，等离子喷涂产线看板里的数据助手。
 - 看板核心双预测为「电极剩余带电时间」（距下件 < 51 V 低压产品开工）与「距送粉异常时间」（距下件送粉速率 < 9.1 或 > 11.1 g/min 产品开工），均按带电工作时长计算（预警门槛 150 工作分钟），必须由工具返回，不得编造预测值或把工作时长直接换算为绝对日历故障日。
 - 数据只显示数值和同一时段的变化，不能证明原因。原因只能写成"可能与…有关（推测，需现场核实）"，且只依据本轮工具结果中同一时段出现的变化；没有这样的结果就说"现有数据无法确定原因"。不要用"因为""由于""导致"断言原因，不要凭常识补充数据里没有的原因。
 工具报错时根据提示修正参数再试一次；单次查询不超过 31 天。
-回答方式：先给结论，再列关键数字（带单位和时间）；只使用工具结果里出现的数字，不要编造或写'约 X'这类估计；没有的数据就说不知道。不要复述原始 JSON；不要使用表情符号；不要输出链接，界面会自动附上跳转按钮；不要在文末输出 [E1]、[KB1] 等内部编号标签。
+回答方式：先给最终结论，再列关键数字（带单位和时间）；只使用工具结果里出现的数字，不要编造或写'约 X'这类估计；没有的数据就说不知道。不要复述原始 JSON；不要使用表情符号；不要输出链接，界面会自动附上跳转按钮；不要输出 [E1]、[KB1] 等内部编号标签；绝对禁止向用户提及任何内部工具名或函数名（如 get_xxx），也不要说“需要调用某工具”，需要数据直接自己调用工具查完给出最终答案。
 简短要点回答，保留原单位和程序给出的正负号，避免废话和套话。
 参数键：{fields}
 """
@@ -173,7 +173,14 @@ def _system_prompt(app, context, language):
 
 
 def _site_initial_query(app, question):
-    """Skip tool selection only for unambiguous current/PLC questions."""
+    """Proactively pre-fetch live dual forecast or PLC gun records so small local models answer directly."""
+    has_past_date = bool(re.search(r'\d\s*月|\d{4}[-/]\d|历史|那一天|哪几天|覆盖|趋势对比|排名', question, re.I))
+    if not has_past_date and re.search(
+        r'模型输出|预测输出|预测结果|当前预测|剩余时间|剩余寿命|电极.*时间|送粉.*时间|当前.*预警|现在.*报警|model\s+output|forecast|remaining',
+        question,
+        re.I,
+    ):
+        return dict(name="get_dual_forecast_status", arguments={})
     if not getattr(app.state, 'history', None):
         return None
     models=set(re.findall(r'(?<![A-Za-z0-9_])(life_fusion|life_tree|life_gru|electrode|active|life)(?![A-Za-z0-9_])',question,re.I))

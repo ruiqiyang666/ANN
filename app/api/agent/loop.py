@@ -379,8 +379,6 @@ def run(
                     if chunk.get("error"):
                         raise OSError("upstream stream error")
                     message = chunk.get("message") or {}
-                    if message.get("thinking"):
-                        yield dict(type="thinking", text=message["thinking"])
                     if message.get("content"):
                         if first_token is None:
                             first_token = time.time() - started
@@ -432,9 +430,8 @@ def run(
             # Verify figures silently against this turn's tool outputs without requiring inline [E#]/[KB#] tags.
             unverified = list(dict.fromkeys(verification["unverified"]))
             causal = verification["causal"]
-            # One self-correction round when figures cannot be traced to any evidence
-            # or a cause is stated as fact.
-            if (unverified or causal) and not revised and not final:
+            # Only revise when actual tool results exist and the draft fabricated a number or stated an unproven fault cause.
+            if evidence.results and (unverified or causal) and not revised and not final:
                 revised = True
                 yield dict(type="revise", unverified=unverified, causal=causal)
                 rule = CAUSAL_RULE if causal else ""

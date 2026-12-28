@@ -195,10 +195,21 @@ def system_facts():
                     word="分钟",
                 ),
                 dict(metric="edge_minutes", unit=None, value=briefing.EDGE_MINUTES, word="分钟"),
+                dict(field="Voltage", metric="rule", unit="V", value=51.0),
+                dict(metric="rule", unit="V", value=51.0),
+                dict(metric="rule", unit="g/min", value=9.1),
+                dict(metric="rule", unit="g/min", value=11.1),
+                dict(metric="rule", unit=None, value=9.1),
+                dict(metric="rule", unit=None, value=11.1),
+                dict(metric="warning_threshold_min", unit=None, value=150, word="工作分钟|分钟|min"),
+                dict(metric="warning_threshold_min", unit=None, value=150),
+                dict(metric="warning_threshold_hours", unit=None, value=2.5, word="小时|h"),
+                dict(metric="tag_count", unit=None, value=33, word="个测点|测点|项|tags?"),
             ]
             + [
-                dict(field=f"Feedrate_{i}", metric="rule", unit="g/min", value=ACTIVE_FEEDRATE)
+                dict(field=f"Feedrate_{i}", metric="rule", unit="g/min", value=v)
                 for i in (1, 2)
+                for v in (ACTIVE_FEEDRATE, 9.1, 11.1)
             ]
         )
     return _SYSTEM

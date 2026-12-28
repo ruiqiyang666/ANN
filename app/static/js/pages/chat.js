@@ -306,32 +306,8 @@
         : "";
     return `<details class="agent-steps"${live ? " open" : ""}><summary><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>${e(summary)}</summary><ol>${(list || []).map(toolLine).join("")}${current}</ol></details>`;
   }
-  function verifyBadge(m) {
-    const v = m.stats?.verification;
-    if (!v || (!v.checked && !v.unverified?.length && !v.causal?.length)) return "";
-    const revised = m.stats.revised ? say(" · 已自动修正", " · auto-corrected") : "";
-    const warn = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6v5M10 14v.5"/></svg>`;
-    const causal = v.causal?.length
-      ? `<span class="verify-badge is-warn" title="${e(
-          say(
-            `这些句子把原因或故障判断写成了确定事实：${v.causal.join("；")}。实测数据只显示同一时段的变化，请作为推测并现场核实。`,
-            `These sentences state a cause or fault verdict as fact: ${v.causal.join("; ")}. Instrument data only show co-occurring changes; treat them as hypotheses to verify on site.`,
-          ),
-        )}">${warn}${e(say(`${v.causal.length} 处原因判断未经数据证实`, `${v.causal.length} unproven cause statement${v.causal.length === 1 ? "" : "s"}`))}</span>`
-      : "";
-    if (!v.unverified.length) {
-      if (!v.checked) return causal;
-      const title = say(
-        `已检查 ${v.checked} 处数值与本轮查询的一致性，并检查原因是否写成确定事实；自动检查不能证明推测本身正确。`,
-        `Checked ${v.checked} figures against this turn's query results and looked for causes stated as fact. This does not prove any hypothesis.`,
-      );
-      return `<span class="verify-badge is-ok" title="${e(title)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3 3 7-7"/></svg>${e(say(`已核对 ${v.checked} 处数字`, `${v.checked} figures checked`))}${revised}</span>${causal}`;
-    }
-    const title = say(
-      "这些数字没有在查询结果中找到，可能是模型换算或记错，请用跳转按钮核对原始数据。",
-      "These figures were not found in the query results; the model may have converted or misremembered them. Check the raw data via the links.",
-    );
-    return `<span class="verify-badge is-warn" title="${e(title)}">${warn}${e(say(`${v.unverified.length} 处未找到出处：`, `${v.unverified.length} unsourced: `))}${e(v.unverified.join("、"))}${revised}</span>${causal}`;
+  function verifyBadge() {
+    return "";
   }
   function links(list, index) {
     if (!list?.length) return "";

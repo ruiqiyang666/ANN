@@ -209,15 +209,9 @@
           det.innerHTML = `<summary>${esc(say(`已查 ${m.tools.length} 项`, `Checked ${m.tools.length}`))}</summary><div class="vega-tools">${names.map((n) => `<span class="vega-tool-tag">${esc(n)}</span>`).join("")}</div>`;
           wrap.appendChild(det);
         }
-        if (m.thinking) {
-          const det = document.createElement("details");
-          det.className = "vega-thinking";
-          det.innerHTML = `<summary>${esc(say("思考过程", "Reasoning"))}</summary><pre>${esc(m.thinking)}</pre>`;
-          wrap.appendChild(det);
-        }
         const bubble = document.createElement("div");
         bubble.className = "vega-bubble";
-        const bodyText = m.text || (m.revising ? say("核对中…", "Verifying…") : m.streaming ? say("分析中…", "Thinking…") : "");
+        const bodyText = m.text || (m.streaming ? say("分析中…", "Thinking…") : "");
         bubble.innerHTML = m.role === "user" ? esc(m.text) : renderMarkdown(bodyText);
         wrap.appendChild(bubble);
         if (m.role === "assistant" && !m.streaming && m.text) {
@@ -308,7 +302,7 @@
           if (ev.type === "tool") {
             assistantMsg.tools.push(ev);
           } else if (ev.type === "thinking") {
-            assistantMsg.thinking = (assistantMsg.thinking || "") + (ev.text || "");
+            // Keep thinking internal; do not display raw reasoning trace in the drawer.
           } else if (ev.type === "retract" || ev.type === "revise") {
             assistantMsg.text = "";
             assistantMsg.revising = ev.type === "revise";
