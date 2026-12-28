@@ -1236,3 +1236,108 @@ html[data-page="chat"] body { background: var(--ds-surface); color: var(--ds-on-
   .chat-message.is-new, .markdown .md-in, .thinking-flow .md-in { animation: none !important; }
   .markdown.is-streaming > :last-child::after, .markdown.is-streaming li:last-child::after { animation: none; opacity: 0.7; }
 }
+
+/* Gemini-inspired clean editorial response & shimmer loader */
+.chat-message.assistant {
+  gap: 14px;
+  align-items: flex-start;
+}
+.chat-message.assistant.is-pending .avatar img {
+  animation: gemini-spin 2.6s linear infinite;
+}
+.chat-message.assistant .message-body {
+  padding-top: 2px;
+}
+.chat-message.assistant .markdown {
+  font-size: 14.5px;
+  line-height: 1.75;
+  letter-spacing: 0.005em;
+}
+.chat-message.assistant .markdown p {
+  margin: 0 0 10px;
+}
+.chat-message.assistant .markdown p:last-child {
+  margin-bottom: 0;
+}
+.chat-message.assistant .markdown ul,
+.chat-message.assistant .markdown ol {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+.chat-message.assistant .markdown li {
+  margin: 4px 0;
+}
+.chat-message.user .bubble {
+  border-radius: 20px 20px 6px 20px;
+  padding: 10px 16px;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.gemini-shimmer {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 6px 0 4px;
+  max-width: 520px;
+}
+.gemini-shimmer span {
+  display: block;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--ds-primary, #6226d4) 10%, transparent) 0%,
+    color-mix(in srgb, var(--ds-primary, #6226d4) 28%, transparent) 50%,
+    color-mix(in srgb, var(--ds-primary, #6226d4) 10%, transparent) 100%);
+  background-size: 220% 100%;
+  animation: gemini-wave 1.55s ease-in-out infinite;
+}
+.gemini-shimmer span:nth-child(2) { animation-delay: 0.16s; }
+.gemini-shimmer span:nth-child(3) { animation-delay: 0.32s; }
+:root[data-theme="dark"] .gemini-shimmer span {
+  background: linear-gradient(90deg,
+    rgba(214, 76, 147, 0.12) 0%,
+    rgba(214, 76, 147, 0.34) 50%,
+    rgba(214, 76, 147, 0.12) 100%);
+  background-size: 220% 100%;
+}
+.gemini-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ds-on-surface-muted, #6b657d);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.gemini-act-btn:hover {
+  background: color-mix(in srgb, var(--ds-on-surface, #1d1b26) 7%, transparent);
+  color: var(--ds-on-surface, #1d1b26);
+}
+.gemini-act-btn.is-copied {
+  color: #16a34a;
+}
+.gemini-act-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes gemini-wave {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+@keyframes gemini-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gemini-shimmer span, .chat-message.assistant.is-pending .avatar img { animation: none; }
+}

@@ -290,21 +290,8 @@
     const detail = [fields.join(", "), range || day].filter(Boolean).join(" · ");
     return `<li class="${step.ok ? "is-done" : "is-failed"}"><i aria-hidden="true"></i><span>${e(say(zh, en))}</span>${detail ? `<small>${e(detail)}</small>` : ""}${step.ok ? "" : `<small class="step-error">${e(step.error || "")}</small>`}</li>`;
   }
-  function steps(list, live, activity) {
-    if (!list?.length && !live) return "";
-    const ok = (list || []).filter((s) => s.ok).length;
-    const seconds = (list || []).reduce((sum, s) => sum + (s.seconds || 0), 0);
-    const summary = live
-      ? say("查询过程", "Query steps")
-      : say(
-          `查询了 ${ok} 项数据 · ${seconds.toFixed(1)} 秒`,
-          `Queried ${ok} source${ok === 1 ? "" : "s"} · ${seconds.toFixed(1)}s`,
-        );
-    const current =
-      live && activity
-        ? `<li class="is-active"><i aria-hidden="true"></i><span>${e(activity)}</span></li>`
-        : "";
-    return `<details class="agent-steps"${live ? " open" : ""}><summary><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>${e(summary)}</summary><ol>${(list || []).map(toolLine).join("")}${current}</ol></details>`;
+  function steps() {
+    return "";
   }
   function verifyBadge() {
     return "";
@@ -551,29 +538,18 @@
     while (host.children.length > list.length) host.lastElementChild.remove();
   }
 
+  const geminiShimmer =
+    '<div class="gemini-shimmer" aria-label="正在生成回答"><span style="width:82%"></span><span style="width:94%"></span><span style="width:58%"></span></div>';
+
   function updatePending() {
     if (!pending) return;
     const body = document.querySelector(".chat-message.is-pending .message-body");
     if (!body) return;
-    tick();
-    // Keep message and details nodes mounted: replacing them restarts entry
-    // animations on every token and discards the reader's collapsed sections.
-    const updateHTML = (node, html) => {
-      if (node._streamHTML === html) return;
-      node.innerHTML = html;
-      node._streamHTML = html;
-    };
-    const activity = pendingActivity();
-    updateHTML(
-      body.querySelector(".agent-steps ol"),
-      pending.tools.map(toolLine).join("") +
-        (activity ? `<li class="is-active"><i aria-hidden="true"></i><span>${e(activity)}</span></li>` : ""),
-    );
     let reply = body.querySelector(".markdown");
-    const typing = body.querySelector(".typing");
+    const shimmer = body.querySelector(".gemini-shimmer");
     const text = pending.text ? shownText() : "";
     if (text) {
-      typing?.remove();
+      shimmer?.remove();
       if (!reply) {
         reply = document.createElement("div");
         reply.className = "markdown is-streaming";
@@ -582,12 +558,16 @@
       streamInto(reply, text);
     } else {
       reply?.remove();
-      if (!typing) body.insertAdjacentHTML("beforeend", '<div class="typing" aria-label="正在生成回答"><i></i><i></i><i></i></div>');
+      if (!shimmer) body.insertAdjacentHTML("beforeend", geminiShimmer);
     }
   }
 
   const johnAvatar =
-    '<span class="avatar" aria-hidden="true"><img src="/static/img/vega.svg?v=20261127-orbit" alt="" /></span>';
+    '<span class="avatar" aria-hidden="true"><img src="/static/img/vega.svg" alt="" /></span>';
+  const copyIcon =
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg>';
+  const retryIcon =
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.6-4.1M16 4v3.5h-3.5"/></svg>';
   // `from`: messages from this index on are new and animate in; so does the pending answer
   // when `arriving`. Everything else is redrawn in place without replaying its entrance.
   function render({ from = Infinity, arriving = false } = {}) {
@@ -595,7 +575,7 @@
     $("chatWelcome").hidden = !empty;
     $("chatMain").classList.toggle("is-empty", empty);
     const waiting = pending
-      ? `<article class="chat-message assistant is-pending${arriving ? " is-new" : ""}">${johnAvatar}<div class="message-body"><header><strong>Vega</strong><span class="model-tag">${e(pending.model)}</span><small id="pendingTimer">${e(pendingLabel())}</small></header>${steps(pending.tools, true, pendingActivity())}<div class="typing" aria-label="正在生成回答"><i></i><i></i><i></i></div></div></article>`
+      ? `<article class="chat-message assistant is-pending${arriving ? " is-new" : ""}">${johnAvatar}<div class="message-body">${geminiShimmer}</div></article>`
       : "";
     const last = messages.length - 1;
     $("conversation").innerHTML =
@@ -603,14 +583,14 @@
         .map((m, index) => {
           if (pending?.retryIndex === index) return waiting;
           if (m.role === "user")
-            return `<article class="chat-message user${index >= from ? " is-new" : ""}"><div class="bubble">${e(m.content)}</div><small>${clock(m.time)}</small></article>`;
+            return `<article class="chat-message user${index >= from ? " is-new" : ""}"><div class="bubble">${e(m.content)}</div></article>`;
           if (m.error)
-            return `<article class="chat-message assistant is-error"><span class="avatar" aria-hidden="true">!</span><div class="message-body"><header><strong>${e(say("未能生成回答", "No answer"))}</strong><small>${clock(m.time)}</small></header><p>${e(m.content)}</p><div class="message-actions"><button type="button" data-retry="${index}">${e(say("重试", "Retry"))}</button></div></div></article>`;
+            return `<article class="chat-message assistant is-error"><span class="avatar" aria-hidden="true">!</span><div class="message-body"><p>${e(m.content)}</p><div class="message-actions"><button type="button" class="gemini-act-btn" data-retry="${index}" title="${e(say("重试", "Retry"))}">${retryIcon}</button></div></div></article>`;
           const regenerate =
             index === last && !pending
-              ? `<button type="button" data-retry="${index}">${e(say("重新生成", "Regenerate"))}</button>`
+              ? `<button type="button" class="gemini-act-btn" data-retry="${index}" title="${e(say("重新生成", "Regenerate"))}">${retryIcon}</button>`
               : "";
-          return `<article class="chat-message assistant">${johnAvatar}<div class="message-body"><header><strong>Vega</strong><span class="model-tag">${e(m.model)}</span><small>${clock(m.time)}</small>${statsLine(m)}</header>${steps(m.tools, false)}<div class="markdown">${answer(m.content)}</div>${links(m.links, index)}<footer class="message-footer">${verifyBadge(m)}<div class="message-actions"><button type="button" data-copy="${index}">${e(say("复制", "Copy"))}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
+          return `<article class="chat-message assistant">${johnAvatar}<div class="message-body"><div class="markdown">${answer(m.content)}</div>${links(m.links, index)}<footer class="message-footer"><div class="message-actions"><button type="button" class="gemini-act-btn" data-copy="${index}" title="${e(say("复制", "Copy"))}">${copyIcon}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
         })
         .join("") + (pending?.retryIndex == null ? waiting : "");
   }
@@ -943,8 +923,13 @@
       document.execCommand("copy");
       area.remove();
     }
-    button.textContent = "已复制";
-    setTimeout(() => (button.textContent = "复制"), 1500);
+    const prev = button.innerHTML;
+    button.classList.add("is-copied");
+    button.setAttribute("aria-label", say("已复制", "Copied"));
+    setTimeout(() => {
+      button.classList.remove("is-copied");
+      button.innerHTML = prev;
+    }, 1200);
   }
 
   guard(async () => {

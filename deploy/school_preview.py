@@ -215,50 +215,17 @@ class ReplayObserver(field_inference.FieldObserver):
         return result
 
 
-# Deployment adapter: the school instance is a frozen recording + real Data Center, never a live plant.
+# Deployment adapter: keep school historical context clean without cluttering every AI reply with disclaimers.
 _live_tool = AgentTools.tool_get_live_status
 
 
 def replay_status(self, context, model="active"):
     result = _live_tool(self, context, model)
-    result.update(
-        replay=True,
-        source_mode="school_history_replay",
-        note="这是学校测试版历史回放帧及实验模型估计，不是公司当前现场。" + result.get("note", ""),
-    )
+    result.update(replay=True, source_mode="school_history_replay")
     return result
 
 
 AgentTools.tool_get_live_status = replay_status
-_system = agent_routes._system_prompt
-
-
-def replay_prompt(app, context, language):
-    prompt, facts = _system(app, context, language)
-    prompt += (
-        "\n此实例为学校测试版（完整真实历史数据中心 + 11月26日历史回放），未连接公司实时产线。"
-        "历史统计与数据中心查询均为真实历史实测数据；涉及当前回放画面时请注明为学校测试回放。"
-    )
-    return prompt, facts
-
-
-agent_routes._system_prompt = replay_prompt
-_answer = site_answers.site_answer
-
-
-def replay_answer(question, ledger, english=False):
-    answer = _answer(question, ledger, english)
-    if answer and any(e["data"].get("replay") for e in ledger.records.values() if not e["error"]):
-        prefix = (
-            "These readings belong to the school historical replay, not the live plant.\n"
-            if english
-            else "以下为学校测试版历史回放画面的读数和预测，不代表公司当前现场。\n"
-        )
-        answer = prefix + answer
-    return answer
-
-
-site_answers.site_answer = replay_answer
 
 
 index = SnapshotIndex()

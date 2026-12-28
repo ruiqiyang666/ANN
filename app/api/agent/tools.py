@@ -463,8 +463,7 @@ class AgentTools(AnalysisTools):
                     operating_state=operating,
                     inference_status=inference.get('status'),reason=inference.get('reason'),needed_seconds=inference.get('needed'),
                     readings={v['key']:dict(value=v['value'],unit=v['unit'],quality=v['quality'],last_change=v['received_at']) for v in snapshot['values']},
-                    prediction=prediction,prediction_risks=risks,
-                    note='模型输出为实验估计；OPC值不变时不会发送新通知。GRU-16不输出剩余寿命。')
+                    prediction=prediction,prediction_risks=risks)
 
     def call(self, name, arguments, context):
         handler = getattr(self, "tool_" + name, None)
@@ -1202,31 +1201,24 @@ class AgentTools(AnalysisTools):
                         "unit": FIELDS[key]["unit"] if key in FIELDS else "",
                     }
             return {
-                "runtime_mode": mode,
-                "environment": (snap.get("environment") or {}).get("zh") or mode,
-                "model_badge": (snap.get("model") or {}).get("zh") or (inf.get("model_id") or "booth2_display"),
                 "timestamp": snap.get("generated_at") or inf.get("timestamp"),
                 "connected": bool(snap.get("connected")),
                 "cycle_id": board.get("cycle_id") or snap.get("gun_id"),
                 "inference_status": inf.get("status"),
-                "reason": inf.get("reason"),
                 "warning_threshold_min": 150.0,
                 "clock_unit": "working_min",
                 "electrode": {
                     "remaining_hours": v_hours,
                     "remaining_working_min": _round(v_min, 1) if isinstance(v_min, (int, float)) else None,
                     "alert_active": v_alert,
-                    "model_version": v_chan.get("model_version"),
                 },
                 "feed": {
                     "remaining_hours": f_hours,
                     "remaining_working_min": _round(f_min, 1) if isinstance(f_min, (int, float)) else None,
                     "alert_active": f_alert,
-                    "model_version": f_chan.get("model_version"),
                 },
                 "key_readings": readings,
                 "recent_60s_changes": trends_60s,
-                "note": "两项输出均为带电工作时长（停机不扣减），预警门槛 150 工作分钟（2.5 小时）；本地模拟环境非真实产线。",
             }
         # Historical / school replay fallback when no live observer is active
         store_st = self.store.status() if self.store else {"ready": False}

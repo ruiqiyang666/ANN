@@ -195,41 +195,46 @@
       box.innerHTML = `<div class="vega-empty">${esc(say("有什么可以帮你？", "How can I help?"))}</div>`;
       return;
     }
+    const copySvg = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg>';
+    const shimmerHtml = '<div class="vega-shimmer"><span style="width:84%"></span><span style="width:94%"></span><span style="width:56%"></span></div>';
     box.replaceChildren(
       ...messages.map((m) => {
         const wrap = document.createElement("div");
-        wrap.className = `vega-msg vega-msg--${m.role}`;
-        if (m.tools?.length) {
-          const det = document.createElement("details");
-          det.className = "vega-tools-summary";
-          const names = m.tools.map((t) => {
-            const pair = TOOL_LABELS[t.name];
-            return pair ? say(pair[0], pair[1]) : t.name;
-          });
-          det.innerHTML = `<summary>${esc(say(`已查 ${m.tools.length} 项`, `Checked ${m.tools.length}`))}</summary><div class="vega-tools">${names.map((n) => `<span class="vega-tool-tag">${esc(n)}</span>`).join("")}</div>`;
-          wrap.appendChild(det);
+        wrap.className = `vega-msg vega-msg--${m.role}${m.streaming ? " is-streaming" : ""}`;
+        if (m.role === "user") {
+          const bubble = document.createElement("div");
+          bubble.className = "vega-bubble";
+          bubble.textContent = m.text;
+          wrap.appendChild(bubble);
+          return wrap;
         }
+        const avatar = document.createElement("span");
+        avatar.className = "vega-spark-avatar";
+        avatar.innerHTML = '<img src="/static/img/vega.svg" alt="" />';
+        const col = document.createElement("div");
+        col.className = "vega-msg-col";
         const bubble = document.createElement("div");
         bubble.className = "vega-bubble";
-        const bodyText = m.text || (m.streaming ? say("分析中…", "Thinking…") : "");
-        bubble.innerHTML = m.role === "user" ? esc(m.text) : renderMarkdown(bodyText);
-        wrap.appendChild(bubble);
-        if (m.role === "assistant" && !m.streaming && m.text) {
+        bubble.innerHTML = m.text ? renderMarkdown(m.text) : m.streaming ? shimmerHtml : "";
+        col.appendChild(bubble);
+        if (!m.streaming && m.text) {
           const actions = document.createElement("div");
           actions.className = "vega-msg-actions";
           const copyBtn = document.createElement("button");
           copyBtn.type = "button";
-          copyBtn.className = "vega-mini-btn";
-          copyBtn.textContent = say("复制", "Copy");
+          copyBtn.className = "vega-copy-icon";
+          copyBtn.title = say("复制", "Copy");
+          copyBtn.innerHTML = copySvg;
           copyBtn.onclick = () => {
             navigator.clipboard?.writeText(stripRefs(m.text).trim()).then(() => {
-              copyBtn.textContent = say("已复制", "Copied");
-              setTimeout(() => (copyBtn.textContent = say("复制", "Copy")), 1400);
+              copyBtn.classList.add("is-copied");
+              setTimeout(() => copyBtn.classList.remove("is-copied"), 1200);
             });
           };
           actions.append(copyBtn);
-          wrap.appendChild(actions);
+          col.appendChild(actions);
         }
+        wrap.append(avatar, col);
         return wrap;
       })
     );

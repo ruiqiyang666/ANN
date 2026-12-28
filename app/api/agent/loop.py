@@ -383,7 +383,6 @@ def run(
                         if first_token is None:
                             first_token = time.time() - started
                         content.append(message["content"])
-                        yield dict(type="token", text=message["content"])
                     tool_calls.extend((message.get("tool_calls") or [])[:MAX_CALLS])
                     tool_calls = tool_calls[:MAX_CALLS]
                     if chunk.get("done"):
@@ -412,16 +411,14 @@ def run(
                     {
                         "role": "user",
                         "content": "（系统）上一步没有生成有效的工具调用，系统已按问题查询了上面的数据。"
-                        "请只根据本轮工具结果回答当前问题，每行写 [E编号] 引用：" + question,
+                        "请只根据本轮工具结果直接给出最终回答：" + question,
                     }
                 )
                 continue
-            if content:
-                yield dict(type="retract")
             yield dict(type="error", message="本地模型未完整返回结果，请检查连接后重试。")
             return
         resample = False
-        answer = "".join(content)
+        answer = re.sub(r"<think>[\s\S]*?(?:</think>|$)", "", "".join(content), flags=re.I)
         if final and tool_calls and not answer.strip():
             yield dict(type="error", message="查询步骤过多，已停止。请把问题拆小后重试。")
             return
@@ -430,10 +427,9 @@ def run(
             # Verify figures silently against this turn's tool outputs without requiring inline [E#]/[KB#] tags.
             unverified = list(dict.fromkeys(verification["unverified"]))
             causal = verification["causal"]
-            # Only revise when actual tool results exist and the draft fabricated a number or stated an unproven fault cause.
+            # Only revise silently in the backend (nothing has been streamed yet, so zero screen wipe!).
             if evidence.results and (unverified or causal) and not revised and not final:
                 revised = True
-                yield dict(type="revise", unverified=unverified, causal=causal)
                 rule = CAUSAL_RULE if causal else ""
                 gap = _gap(question, answer, unverified, evidence) if unverified else []
                 query = None
@@ -443,9 +439,6 @@ def run(
                     except Exception:
                         query = None
                 if query:
-                    # The draft quoted parameters nobody queried (small models estimate
-                    # trends from the coverage). Query them and re-plan; the draft itself
-                    # is not repeated, so its invented figures are not primed.
                     yield from execute(query)
                     names = "、".join(FIELDS[k]["name"] for k in gap)
                     messages.append(
@@ -454,27 +447,10 @@ def run(
                             "content": f"（系统）你的草稿写了本轮没有查询过的 {names} 数字。"
                             "上面是系统按问题补查的结果；"
                             + rule
-                            + "请只根据本轮工具结果重新回答当前问题，"
-                            "每行写 [E编号] 引用：" + question,
-                        }
-                    )
-                elif unverified and not evidence.results:
-                    # Repeating an invented draft primes small models to repeat its
-                    # figures, and asking again rarely makes them query. Start from the
-                    # dataset's coverage and re-plan from the current question.
-                    yield from execute(dict(name="get_data_coverage", arguments={}))
-                    messages.append(
-                        {
-                            "role": "user",
-                            "content": "（系统）本轮尚未查询数据，不能凭印象回答实测数字；上面是系统先查询的数据覆盖范围。"
-                            + rule
-                            + "需要更具体的数据就继续调用工具，再根据结果回答当前问题："
-                            + question,
+                            + "请只根据本轮工具结果重新回答当前问题，不要输出内部编号：" + question,
                         }
                     )
                 else:
-                    # Traceable figures (or none): the draft is safe to show again, and the
-                    # note quotes what to rewrite.
                     messages += [
                         {"role": "assistant", "content": answer},
                         {"role": "user", "content": _chat_revision_note(unverified, causal)},
@@ -483,14 +459,18 @@ def run(
             if unverified and not evidence.results:
                 yield dict(type="error", message="本轮未取得可核对的数据，请明确参数和时段后重试。")
                 return
+            clean_answer = re.sub(r"[ \t]*\[(?:E|KB)\d+(?:\s*[,，、]\s*(?:E|KB)?\d+)*\](?!\()", "", answer, flags=re.I).strip()
             if (
                 evidence.results
                 and WHY.search(question)
-                and not re.search(r"原因|\bcause", answer, re.I)
-                and not HEDGE.search(answer)
+                and not re.search(r"原因|\bcause", clean_answer, re.I)
+                and not HEDGE.search(clean_answer)
             ):
-                # Program text, not model output: it states the limit the answer left out.
-                yield dict(type="token", text="\n\n" + CAUSE_LIMIT[question.isascii()])
+                clean_answer += "\n\n" + CAUSE_LIMIT[question.isascii()]
+            # Emit the single verified final answer smoothly in small chunks — zero retract/flash!
+            step_size = 18
+            for pos in range(0, len(clean_answer), step_size):
+                yield dict(type="token", text=clean_answer[pos : pos + step_size])
             yield dict(
                 type="done",
                 model=model,
@@ -505,9 +485,7 @@ def run(
                 verification=verification,
             )
             return
-        if content:
-            # Text before a tool call is narration ("let me check…"), not the answer.
-            yield dict(type="retract")
+        # Pre-tool narration was never sent to the client, so simply proceed to execute tools silently.
         messages.append({"role": "assistant", "content": answer, "tool_calls": tool_calls})
         pending_exec = []
         dup_names = []
