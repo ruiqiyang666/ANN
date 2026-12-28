@@ -37,6 +37,8 @@ def required(path, method):
         return 'workbench.read'
     if path in ['/api/agent/chat', '/api/agent/cancel', '/api/agent/diagnose', '/api/chat/message', '/api/agent/briefing/note'] and method == 'POST':
         return 'ai.use'
+    if (path == '/api/agent/sessions' or path.startswith('/api/agent/sessions/')) and method in ['GET', 'DELETE']:
+        return 'ai.use'
     if method in ['GET', 'HEAD'] and (path in READ_PATHS or path.startswith('/api/portal-health/')):
         return 'data.read'
     # Existing writes ingest data or alter simulation state; only the developer has these.

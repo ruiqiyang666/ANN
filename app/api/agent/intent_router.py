@@ -46,17 +46,25 @@ _HEALTH_RE = re.compile(
 )
 
 
+_KB_RE = re.compile(
+    r"怎么排查|如何排查|排查步骤|排查清单|处理流程|报警流程|SOP|FMEA|TRL\s*4|规范口径|操作流程|检查清单|how\s+to\s+troubleshoot|procedure",
+    re.I,
+)
+
+
 def route_initial_query(app, question: str):
     """Return a single proactive tool call dict when the user's intent is unambiguously live/site-specific."""
     if not isinstance(question, str) or not question.strip():
         return None
     q = question.strip()
 
-    # 0. Explicit data coverage or system health queries
+    # 0. Explicit data coverage, system health, or offline KB troubleshooting/SOP queries
     if _COVERAGE_RE.search(q):
         return dict(name="get_data_coverage", arguments={})
     if _HEALTH_RE.search(q):
         return dict(name="get_system_health_and_diagnostics", arguments={})
+    if not _PAST_DATE_RE.search(q) and _KB_RE.search(q):
+        return dict(name="search_knowledge_base", arguments={"query": q, "limit": 3})
 
     # 1. Live dual-output forecast questions (unless asking about a past date or pure conceptual SOP/FMEA)
     if not _PAST_DATE_RE.search(q) and not _CONCEPT_ONLY_RE.search(q) and _LIVE_FORECAST_RE.search(q):

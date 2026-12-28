@@ -148,13 +148,16 @@ def test_agent_unit_contracts():
     should_not_live = [
         "看看8月15日15点到16点喷枪电压和电流趋势",
         "对比8月15日和8月16日的喷枪电压",
-        "送粉波动大怎么排查",
-        "什么是TRL 4报警流程",
         "你好",
     ]
     for q in should_not_live:
         r = route_initial_query(fake_app, q)
         assert r is None, f"Should NOT force live route for {q!r}, got {r}"
+
+    kb_r = route_initial_query(fake_app, "送粉波动大怎么排查")
+    assert kb_r and kb_r["name"] == "search_knowledge_base", f"Expected KB route, got {kb_r}"
+    trl_r = route_initial_query(fake_app, "什么是TRL 4报警流程")
+    assert trl_r and trl_r["name"] == "search_knowledge_base", f"Expected KB route, got {trl_r}"
 
     cov_r = route_initial_query(fake_app, "历史实测数据覆盖了哪些日期")
     assert cov_r and cov_r["name"] == "get_data_coverage", f"Expected coverage route, got {cov_r}"
@@ -178,7 +181,37 @@ def test_agent_unit_contracts():
     for val in (51.0, 9.1, 11.1, 150, 2.5, 33):
         assert val in sf_vals, f"Missing system constant {val} in evidence.system_facts()"
 
-    print("PASS: Agent module unit contracts (prompts, router, cache, visuals, evidence)")
+    # 5. New modular app/agent/ engine contracts (provider, SQLite SessionStore, guardrails)
+    from agent.provider import OllamaProvider, OpenAICompatProvider
+    from agent.memory import SessionStore
+    from agent.guardrails import sanitize_output, has_leaked_tool_name
+
+    oai = OpenAICompatProvider("http://127.0.0.1:8000", "qwen3-32b")
+    assert oai.kind == "openai_compat" and "tools" in oai.capabilities("qwen3-32b")
+    oll = OllamaProvider("http://127.0.0.1:11434", "qwen3:8b")
+    assert oll.kind == "ollama"
+
+    store = SessionStore(":memory:")
+    sid = store.append_turn(
+        "sess_test_001",
+        "owner_a",
+        user_text="看看8月15日电压",
+        assistant_text="平均 51.0 V",
+        tool_context={"last_start": "2026-08-15 15:00", "last_end": "2026-08-15 16:00", "last_fields": ["Voltage"]},
+    )
+    assert sid == "sess_test_001"
+    assert store.get_session(sid, "owner_b") is None  # strict per-owner isolation
+    loaded = store.get_session(sid, "owner_a")
+    assert loaded and len(loaded["messages"]) == 2
+    hint = store.format_memory_hint(sid, "owner_a")
+    assert "2026-08-15 15:00" in hint and "Voltage" in hint
+    assert store.delete_session(sid, "owner_a") is True
+
+    cleaned = sanitize_output("<think>secret</think>电压 54 V [E1] [KB2]\n注：此为本地模拟接口演示，非真实产线数据。")
+    assert "<think>" not in cleaned and "[E1]" not in cleaned and "本地模拟接口演示" not in cleaned
+    assert has_leaked_tool_name("请调用 get_dual_forecast_status 获取") is True
+
+    print("PASS: Agent module unit contracts (prompts, router, cache, visuals, evidence, app/agent core)")
 
 
 def _post_ndjson(base_url: str, path: str, payload: dict, timeout: int = 120) -> list[dict]:
@@ -211,6 +244,7 @@ def _assert_clean_reply(label: str, events: list[dict], expect_visual: str | Non
     )
     text = "".join(e.get("text", "") for e in events if e.get("type") == "token").strip()
     assert len(text) >= 6, f"[{label}] Empty or too-short reply: {text!r}"
+    assert "未能从当前工具结果中生成有效回复" not in text, f"[{label}] Hit empty fallback reply: {text!r}"
     for tool in LEAKED_TOOLS:
         assert tool not in text, f"[{label}] Leaked internal tool name {tool!r} in: {text!r}"
     assert not re.search(r"\[(?:E|KB)\d+\]", text), f"[{label}] Leaked citation tag in: {text!r}"
@@ -271,7 +305,67 @@ def test_live_vega_regression(base_url: str):
         preview = reply[:65].replace("\n", " ")
         print(f"  [PASS] {label:18s} | visuals={vis_types} | {preview}")
 
-    print(f"PASS: Live Vega regression ({len(cases) + 1} prompts, 0 errors, 0 leaks, 0 flashes)")
+    # 3. True multi-turn SQLite session continuity test (Turn 1 -> Turn 2 follow-up + CRUD)
+    turn1_events = _post_ndjson(
+        base_url,
+        "/api/agent/chat",
+        {
+            "messages": [{"role": "user", "content": "看看2026年8月15日15点到16点喷枪电压趋势"}],
+            "context": {"page": "chat"},
+            "model": "auto",
+            "think": False,
+            "language": "zh",
+        },
+    )
+    t1_txt, t1_vis = _assert_clean_reply("multiturn:t1", turn1_events, expect_visual="trend_spark")
+    done1 = [e for e in turn1_events if e.get("type") == "done"][-1]
+    sid = done1.get("session_id")
+    assert sid, f"Expected server session_id in done event: {done1}"
+
+    turn2_events = _post_ndjson(
+        base_url,
+        "/api/agent/chat",
+        {
+            "session_id": sid,
+            "messages": [
+                {"role": "user", "content": "看看2026年8月15日15点到16点喷枪电压趋势"},
+                {"role": "assistant", "content": t1_txt},
+                {"role": "user", "content": "那同一时段的喷枪电流呢？"},
+            ],
+            "context": {"page": "chat"},
+            "model": "auto",
+            "think": False,
+            "language": "zh",
+        },
+    )
+    t2_txt, t2_vis = _assert_clean_reply("multiturn:t2_followup", turn2_events)
+    print(f"  [PASS] multiturn:followup | sid={sid} | visuals={t2_vis} | {t2_txt[:60].replace(chr(10), ' ')}")
+
+    # Verify session persisted & deletable via REST
+    with urllib.request.urlopen(base_url.rstrip("/") + f"/api/agent/sessions/{sid}", timeout=10) as r:
+        sess = json.loads(r.read().decode("utf-8"))
+    assert len(sess.get("messages", [])) == 4, f"Expected 4 stored turns, got {len(sess.get('messages', []))}"
+    del_req = urllib.request.Request(
+        base_url.rstrip("/") + f"/api/agent/sessions/{sid}",
+        method="DELETE",
+        headers={"Origin": base_url.rstrip("/"), "X-Phase2-Request": "1"},
+    )
+    with urllib.request.urlopen(del_req, timeout=10) as r:
+        assert json.loads(r.read().decode("utf-8")).get("deleted") is True
+
+    # 4. Verify unified /api/agent/briefing/note no longer 503s on local model
+    bn_req = urllib.request.Request(
+        base_url.rstrip("/") + "/api/agent/briefing/note",
+        data=json.dumps({"language": "zh"}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Origin": base_url.rstrip("/"), "X-Phase2-Request": "1"},
+    )
+    with urllib.request.urlopen(bn_req, timeout=60) as r:
+        assert r.status == 200
+        bn = json.loads(r.read().decode("utf-8"))
+        assert bn.get("model"), f"Expected active local model in briefing note: {bn}"
+    print(f"  [PASS] briefing:note      | model={bn.get('model')}")
+
+    print(f"PASS: Live Vega regression ({len(cases) + 4} prompts/flows, 0 errors, 0 leaks, 0 flashes)")
 
 
 def main():

@@ -868,6 +868,7 @@
           messages: history,
           context: agentContext(context),
           request_id: pending.requestId,
+          session_id: sessionId || undefined,
           continuation: messages[userIndex].continuation,
         },
         (event) => {
@@ -891,8 +892,10 @@
             const identity = (link) => JSON.stringify([link.start, link.end, link.fields, link.view]);
             if (!pending.links.some((link) => identity(link) === identity(event)) && pending.links.length < 4)
               pending.links.push(event);
-          } else if (event.type === "done") stats = event;
-          else if (event.type === "error") failure = event.message;
+          } else if (event.type === "done") {
+            stats = event;
+            if (event.session_id && !sessionId) sessionId = event.session_id;
+          } else if (event.type === "error") failure = event.message;
           if (event.type !== "token") pending.metaDirty = true;
           paint();
         },
