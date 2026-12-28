@@ -346,7 +346,7 @@
             assistantMsg.tools.push(ev);
           } else if (ev.type === "thinking") {
             assistantMsg.thinking = (assistantMsg.thinking || "") + (ev.text || "");
-          } else if (ev.type === "retract") {
+          } else if (ev.type === "retract" || ev.type === "revise") {
             assistantMsg.text = "";
           } else if (ev.type === "token") {
             assistantMsg.text += ev.text || "";
