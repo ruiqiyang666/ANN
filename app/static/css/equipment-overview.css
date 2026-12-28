@@ -186,8 +186,8 @@ html[data-page="portal"] .equipment-title h1 {
   display: none;
 }
 .equipment-anomaly[data-level="critical"] .equipment-sample {
-  color: inherit;
-  opacity: 0.86;
+  color: var(--ds-on-surface-muted);
+  opacity: 0.92;
 }
 
 /* ---------- Hero tiles ---------- */
@@ -439,12 +439,39 @@ html[data-page="portal"] .equipment-title h1 {
   overflow-wrap: anywhere;
 }
 .equipment-anomaly[data-level="critical"] {
-  color: var(--ds-on-error-container);
-  background: var(--ds-error-container);
-  box-shadow: none;
+  color: var(--ds-on-surface);
+  background: linear-gradient(95deg, color-mix(in srgb, #e0314b 13%, var(--ds-card)) 0%, color-mix(in srgb, #e0314b 4%, var(--ds-card)) 55%, var(--ds-card) 100%);
+  border: 1px solid color-mix(in srgb, #e0314b 44%, transparent);
+  box-shadow: 0 8px 22px -14px color-mix(in srgb, #e0314b 34%, transparent);
 }
-.equipment-anomaly[data-level="critical"] :is(h3, #equipmentAnomalyOpen) {
-  color: inherit;
+.equipment-anomaly[data-level="critical"] h3 {
+  color: var(--ds-on-surface-variant);
+}
+.equipment-anomaly[data-level="critical"] p {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #c9203d;
+}
+.equipment-anomaly[data-level="critical"] p::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #e0314b 20%, transparent);
+}
+.equipment-anomaly[data-level="critical"] #equipmentAnomalyOpen {
+  color: #c9203d;
+}
+:root[data-theme="dark"] .equipment-anomaly[data-level="critical"] {
+  background: linear-gradient(95deg, color-mix(in srgb, #e0314b 16%, var(--ds-card)) 0%, color-mix(in srgb, #b83b7c 6%, var(--ds-card)) 55%, var(--ds-card) 100%);
+  border-color: color-mix(in srgb, #ff6b81 38%, transparent);
+}
+:root[data-theme="dark"] .equipment-anomaly[data-level="critical"] p,
+:root[data-theme="dark"] .equipment-anomaly[data-level="critical"] #equipmentAnomalyOpen {
+  color: #ff7b90;
 }
 .equipment-anomaly[data-level="unknown"] p {
   color: var(--ds-on-surface-muted);
