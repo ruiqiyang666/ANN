@@ -190,19 +190,15 @@ def _chat_revision_note(unverified, causal=()):
     parts = []
     if unverified:
         parts.append(
-            "以下内容没有通过本轮引用核对（也可能缺少同句 [E编号]、参数/单位/统计量不符）："
+            "以下数字或时间在本轮工具结果中找不到："
             + "、".join(unverified)
-            + "。不要使用没有查询到的数字，也不要写'约 X'这类估计：需要数据就先调用工具"
-            "（几周到几个月的走势用 get_parameter_trend，按天比较用 rank_parameter_days，两者都可跨越全部数据）；"
-            "无法查询就删掉这些数字并说明不知道。"
-            "每一行末尾都写本轮 [E编号] 引用；不要另写含日期的标题。差值保留工具给出的正负号。"
+            + "。不要使用没有查询到的数字：需要数据就先调用工具；无法查询就删掉这些数字并说明不知道。差值保留工具给出的正负号，不要输出 [E1]/[KB1] 编号。"
         )
     if causal:
         parts.append(
             "以下内容把原因或故障判断写成了确定事实："
             + "；".join(f"「{c}」" for c in causal)
-            + "。实测数据只显示同一时段的数值和变化，不能证明原因。先陈述数据显示的事实并写 [E编号]；"
-            "需要看同时段其他参数时先调用工具（如 get_parameter_trend 一次查电流、功率、气体、冷却水）。"
+            + "。实测数据只显示同一时段的数值和变化，不能证明原因。"
             + CAUSAL_RULE
         )
     return "（系统核对）" + "".join(parts) + "请直接给出修改后的完整回答，不要提及这次核对。"
@@ -433,7 +429,8 @@ def run(
             return
         if not tool_calls or final:
             verification = evidence.verify(answer, question)
-            unverified = list(dict.fromkeys(verification["unverified"] + verification["uncited"]))
+            # Verify figures silently against this turn's tool outputs without requiring inline [E#]/[KB#] tags.
+            unverified = list(dict.fromkeys(verification["unverified"]))
             causal = verification["causal"]
             # One self-correction round when figures cannot be traced to any evidence
             # or a cause is stated as fact.

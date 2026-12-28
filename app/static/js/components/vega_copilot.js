@@ -99,14 +99,18 @@
 
   const $ = (id) => drawer.querySelector("#" + id);
 
+  function stripRefs(text) {
+    return String(text || "")
+      .replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "")
+      .replace(/[ \t]*\[(?:E|KB)\d+(?:\s*[,，、]\s*(?:E|KB)?\d+)*\](?!\()/gi, "");
+  }
+
   function renderMarkdown(text) {
-    const safe = esc(text || "");
-    const withCites = safe
-      .replace(/\[E(\d+)\]/g, '<span class="vega-cite">E$1</span>')
-      .replace(/\[KB(\d+)\]/g, '<span class="vega-cite vega-cite--kb">KB$1</span>')
+    const safe = esc(stripRefs(text));
+    const withInline = safe
       .replace(/`([^`\n]+)`/g, "<code>$1</code>")
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-    const lines = withCites.split(/\r?\n/);
+    const lines = withInline.split(/\r?\n/);
     const out = [];
     let inList = false;
     for (const raw of lines) {
@@ -224,7 +228,7 @@
           copyBtn.className = "vega-mini-btn";
           copyBtn.textContent = say("复制", "Copy");
           copyBtn.onclick = () => {
-            navigator.clipboard?.writeText(m.text).then(() => {
+            navigator.clipboard?.writeText(stripRefs(m.text).trim()).then(() => {
               copyBtn.textContent = say("已复制", "Copied");
               setTimeout(() => (copyBtn.textContent = say("复制", "Copy")), 1400);
             });

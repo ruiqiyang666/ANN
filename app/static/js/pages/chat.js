@@ -249,8 +249,8 @@
   // protocol markup in the answer, streaming preview and copied text alike.
   function displayAnswer(content, partial = false) {
     let text = String(content || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "");
-    text = text.replace(/[ \t]*\[E\d+(?:\s*[,，]\s*E?\d+)*\](?!\()/g, "");
-    if (partial) text = text.replace(/(?:<t(?:h(?:i(?:n(?:k>?)?)?)?)?|[ \t]*\[(?:E\d*(?:\s*[,，]\s*E?\d*)*)?)$/i, "");
+    text = text.replace(/[ \t]*\[(?:E|KB)\d+(?:\s*[,，、]\s*(?:E|KB)?\d+)*\](?!\()/gi, "");
+    if (partial) text = text.replace(/(?:<t(?:h(?:i(?:n(?:k>?)?)?)?)?|[ \t]*\[(?:(?:E|KB)\d*(?:\s*[,，、]\s*(?:E|KB)?\d*)*)?)$/i, "");
     return text;
   }
   function answer(content) {
@@ -266,6 +266,13 @@
     get_data_quality: ["数据质量", "Data quality"],
     get_threshold_rules: ["阈值规则", "Threshold rules"],
     get_equipment_status: ["设备状态", "Equipment status"],
+    get_live_status: ["现场实时状态", "Live status"],
+    get_gun_change_records: ["换枪记录", "Gun change records"],
+    get_dual_forecast_status: ["双剩余时间预测", "Dual forecast"],
+    get_alarm_and_shadow_summary: ["报警与反馈台账", "Shadow summary"],
+    get_system_health_and_diagnostics: ["系统健康检查", "System health"],
+    search_knowledge_base: ["离线工艺知识库", "Offline KB"],
+    draft_inspection_checklist: ["排查清单", "Checklist"],
     find_gun_change_candidates: ["换枪推断", "Gun-change candidates"],
     get_gun_usage_periods: ["喷枪使用时段", "Gun usage periods"],
     get_day_summary: ["单日运行概况", "Day summary"],
@@ -922,20 +929,20 @@
     busy = true;
     updateComposer();
     // Resolve the selected context before sending, so retries retain this exact sample.
-    let context;
+    let context = {};
     try {
       if (equipmentScope) context = replay();
       else {
-        const sample = await api(`/api/real/monitor?${P2RealContext.query()}`);
-        context = P2RealContext.write(sample.source.id, sample.timestamp);
+        try {
+          const sample = await api(`/api/real/monitor?${P2RealContext.query()}`);
+          context = P2RealContext.write(sample.source.id, sample.timestamp);
+        } catch {
+          context = {};
+        }
       }
       drawContext();
-    } catch (error) {
-      busy = false;
-      updateComposer();
-      P2.fail(error);
-      if (queuedContext) openContext(queuedContext);
-      return;
+    } catch {
+      context = {};
     }
     messages.push({
       role: "user",

@@ -56,12 +56,10 @@ BASE_PROMPT = """你是 Vega，等离子喷涂产线看板里的数据助手。
 - 设备未带电时电压、电流接近 0 是正常停机状态，不是故障。读数 0 是有效值，只有工具列出的无效值（invalid）才算无效。
 - 阈值越界是瞬时判定，不等于产品不合格或已确认故障。
 - 看板核心双预测为「电极剩余带电时间」（距下件 < 51 V 低压产品开工）与「距送粉异常时间」（距下件送粉速率 < 9.1 或 > 11.1 g/min 产品开工），均按带电工作时长计算（预警门槛 150 工作分钟），必须由工具返回，不得编造预测值或把工作时长直接换算为绝对日历故障日。
-- 回答时明确分层：实测与系统数据写 [E编号] 引用，离线 SOP/FMEA 规程写 [KB编号] 引用，待核实原因写推测。
-- 数据只显示数值和同一时段的变化，不能证明原因。原因只能写成"可能与…有关（推测，需现场核实）"，且只依据本轮工具结果中同一时段出现的变化；没有这样的结果就说"现有数据无法确定原因"。不要用"因为""由于""导致"断言原因，不要凭常识补充数据里没有的原因，也不要下"正常""非故障"的结论（未带电时读数接近 0 属于正常停机、是否超出标注阈值除外）。
+- 数据只显示数值和同一时段的变化，不能证明原因。原因只能写成"可能与…有关（推测，需现场核实）"，且只依据本轮工具结果中同一时段出现的变化；没有这样的结果就说"现有数据无法确定原因"。不要用"因为""由于""导致"断言原因，不要凭常识补充数据里没有的原因。
 工具报错时根据提示修正参数再试一次；单次查询不超过 31 天。
-回答方式：先给结论，再列关键数字（带单位和时间）；只使用工具结果里出现的数字，系统会逐个核对答案中的数字；不要写'约 X'这类估计；get_data_coverage 只有覆盖范围和日期排名，没有参数读数，问参数变化必须再查 get_parameter_trend 等工具；没有的数据就说不知道。不要复述原始 JSON；不要使用表情符号；不要输出链接，界面会自动附上跳转按钮。
-仅数据查询答案需要本轮工具引用；问候与概念解释无需引用。工具结果含 evidence_id，如 E1。每条含数字的陈述在同一句末尾写 [E1]，只引用本轮工具，日期写完整年份。保留原单位，不自行换算或计算。示例格式：某日喷枪电压均值为查询得到的数值 V [E1]。上一轮回答仅帮助理解问题，其中的数字不是本轮事实；追问也必须重新查询。优先简短要点，避免长表格。
-数据查询用简短条目回答，含读数的每一行末尾都写本轮引用，不另写含日期或数字的标题。比较时只列两段均值、差值和变化率，保留程序给出的正负号，不将负差值改写成正数。
+回答方式：先给结论，再列关键数字（带单位和时间）；只使用工具结果里出现的数字，不要编造或写'约 X'这类估计；没有的数据就说不知道。不要复述原始 JSON；不要使用表情符号；不要输出链接，界面会自动附上跳转按钮；不要在文末输出 [E1]、[KB1] 等内部编号标签。
+简短要点回答，保留原单位和程序给出的正负号，避免废话和套话。
 参数键：{fields}
 """
 
@@ -416,11 +414,11 @@ def register_agent(app):
         custom_prompt = str(body.get("prompt") or "").strip()[:1500]
         if not custom_prompt:
             custom_prompt = (
-                "Give a concise 3-bullet engineering diagnosis from the pre-fetched data (no section headers, no boilerplate disclaimers): "
-                "1) Current alert & remaining time [E1]; 2) Most notable 60s sensor shift [E1]; 3) Top 2 concrete on-site checks [KB#]."
+                "Give 3 concise engineering bullets from the pre-fetched data (no boilerplate headers, no [E#]/[KB#] tags): "
+                "1) Current alert & remaining time; 2) Key 60s sensor change; 3) Top 2 on-site checks."
                 if lang == "en"
-                else "直接用 3 条简短要点给出结论（不要模板小标题，不要写‘只读辅助边界提醒’或‘参考KB3’等套话）："
-                "1) 当前预警与剩余时间 [E1]；2) 近 60 秒关键参数变化 [E1]；3) 现场最优先检查的 2 项具体动作 [KB编号]。"
+                else "直接用 3 条简短中文要点回答（不要套用模板小标题，不要输出 [E1]/[KB1] 等引用编号，不要写免责套话）："
+                "1) 当前预警与剩余时间；2) 近 60 秒关键参数变化；3) 现场最优先检查的 2 项具体动作。"
             )
         context["question"] = custom_prompt
         pre_queries = [
@@ -450,30 +448,23 @@ def register_agent(app):
                 feed = live.get("feed") or {}
                 if lang == "en":
                     lines = [
-                        "**Offline Rule Diagnosis** (Local Ollama LLM not connected; displaying verified telemetry & FMEA SOP)",
-                        f"- **Electrode working life**: {elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} h "
-                        f"({'ALERT' if elec.get('alert_active') else 'Normal'}) [E1]",
-                        f"- **Time to feed anomaly**: {feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} h "
-                        f"({'ALERT' if feed.get('alert_active') else 'Normal'}) [E1]",
-                        f"- **Collector / Index**: connected={health['collector']['connected']}, index_ready={health['data_index']['ready']} [E2]",
+                        f"- Electrode working life: {elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} h ({'Alert' if elec.get('alert_active') else 'Normal'})",
+                        f"- Time to feed anomaly: {feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} h ({'Alert' if feed.get('alert_active') else 'Normal'})",
+                        f"- System: collector={'ok' if health['collector']['connected'] else 'offline'}, data center={'ready' if health['data_index']['ready'] else 'pending'}",
                         "",
-                        "**Recommended On-Site Checklist:**",
+                        "**On-site checks:**",
                     ]
                 else:
                     lines = [
-                        "**离线规则排查摘要**（当前未连接本地 Ollama 大模型，以下由系统实时数据与离线 FMEA 规程直接生成）",
-                        f"- **电极剩余带电时间**：{elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} 小时"
-                        f"（{'预警已触发' if elec.get('alert_active') else '未触发预警'}）[E1]",
-                        f"- **距送粉异常时间**：{feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} 小时"
-                        f"（{'预警已触发' if feed.get('alert_active') else '未触发预警'}）[E1]",
-                        f"- **采集与索引状态**：连接={ '正常' if health['collector']['connected'] else '未连接' }，历史数据中心={ '就绪' if health['data_index']['ready'] else '未挂载/索引中' } [E2]",
+                        f"- 电极剩余带电时间：{elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} 小时（{'预警' if elec.get('alert_active') else '正常'}）",
+                        f"- 距送粉异常时间：{feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} 小时（{'预警' if feed.get('alert_active') else '正常'}）",
+                        f"- 系统状态：采集{'正常' if health['collector']['connected'] else '未连接'}，数据中心{'就绪' if health['data_index']['ready'] else '未就绪'}",
                         "",
-                        "**建议现场排查清单：**",
+                        "**现场优先检查：**",
                     ]
                 for g in draft.get("checklists") or []:
-                    lines.append(f"- **[{g['kb_id']}] {g['title']}**")
-                    for item in g.get("checklist") or []:
-                        lines.append(f"  - {item}")
+                    for item in (g.get("checklist") or [])[:2]:
+                        lines.append(f"- {item}")
                 yield encode(dict(type="token", text="\n".join(lines)))
                 yield encode(dict(type="done", model="offline_rules", tool_calls=3, revised=False, seconds=0.05, response_mode="offline_checklist"))
 

@@ -516,7 +516,7 @@ class Ledger:
                             f["value"] == value and re.match(rf"\s*(?:{f['word']})", rest)
                             for f in words
                         ) and not (
-                            has_kb and any(raw in r["text"] for r in kb_records)
+                            kb_records and any(raw in r["text"] for r in kb_records)
                         ):
                             miss(match[0] + (unit or ""))
                         elif not (refs or has_kb) and records:

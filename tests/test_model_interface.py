@@ -260,7 +260,7 @@ def test_unified_local_mock_routes_and_sse_stream() -> None:
     assert diag.status_code == 200
     diag_events = [json.loads(line) for line in diag.text.splitlines() if line.strip()]
     assert any(e.get("type") == "done" for e in diag_events)
-    assert any(e.get("type") == "token" and "KB" in e.get("text", "") for e in diag_events)
+    assert any(e.get("type") == "token" and "电极" in e.get("text", "") for e in diag_events)
 
 
 def test_optional_rbac_auth_guard() -> None:
