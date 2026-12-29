@@ -26,6 +26,7 @@ models/
 *.xlsx
 *.joblib
 *.pt
+!plasmasurvnet/checkpoints/**/*.pt
 *.pth
 *.onnx
 *.npz
