@@ -97,6 +97,8 @@ class DualForecastResult:
     model_id: str = "booth2_display"
     reason: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
+    neural: dict[str, Any] | None = None
+    outputs_extra: dict[str, Any] = field(default_factory=dict)
 
     def to_inference_response(self) -> dict[str, Any]:
         """Convert to the ``inference`` object expected by ``/api/real/field-snapshot``."""
@@ -118,7 +120,7 @@ class DualForecastResult:
             "status": self.status,
             "reason": self.reason or ("模型预测正常" if self.status == "ok" else self.status),
             "outputs": None,
-            "neural": None,
+            "neural": self.neural,
             "features": [],
             "booth2": board,
         }

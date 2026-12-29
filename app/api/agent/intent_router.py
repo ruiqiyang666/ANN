@@ -52,22 +52,34 @@ _KB_RE = re.compile(
 )
 
 
+_BENCHMARK_RE = re.compile(
+    r"(?:模型|算法).{0,8}(?:对比|比较|排名|指标|误差|成绩|评测|哪个好|表现)"
+    r"|(?:v2\.?0|v1\.?0|PlasmaSurvNet|KAN|HistGBDT|Ridge).{0,10}(?:对比|比较|MAE|AUC|C-Index|指标|误差|提升|哪个好)"
+    r"|model\s+(?:benchmark|comparison|metrics)",
+    re.I,
+)
+
+
 def route_initial_query(app, question: str):
     """Return a single proactive tool call dict when the user's intent is unambiguously live/site-specific."""
     if not isinstance(question, str) or not question.strip():
         return None
     q = question.strip()
 
-    # 0. Explicit data coverage, system health, or offline KB troubleshooting/SOP queries
+    # 0. Explicit data coverage, system health, model benchmarks, or offline KB troubleshooting/SOP queries
     if _COVERAGE_RE.search(q):
         return dict(name="get_data_coverage", arguments={})
     if _HEALTH_RE.search(q):
         return dict(name="get_system_health_and_diagnostics", arguments={})
+    if _BENCHMARK_RE.search(q):
+        return dict(name="get_model_benchmarks", arguments={})
     if not _PAST_DATE_RE.search(q) and _KB_RE.search(q):
         return dict(name="search_knowledge_base", arguments={"query": q, "limit": 3})
 
     # 1. Live dual-output forecast questions (unless asking about a past date or pure conceptual SOP/FMEA)
     if not _PAST_DATE_RE.search(q) and not _CONCEPT_ONLY_RE.search(q) and _LIVE_FORECAST_RE.search(q):
+        if re.search(r"\bv1\.?0\b|plasmasurvnet_v1", q, re.I) and not re.search(r"\bv2\.?0\b", q, re.I):
+            return dict(name="get_dual_forecast_status", arguments={"model": "plasmasurvnet_v1"})
         return dict(name="get_dual_forecast_status", arguments={})
 
     # 2. Company live PLC / gun-change records (only when company history store is attached)

@@ -506,9 +506,15 @@ class AgentService:
                             yield _encode(dict(type="visual", visual=tr.visual))
                     elec = live.get("electrode") or {}
                     feed = live.get("feed") or {}
+                    m_tag = f"（{live['model_name']}）" if live.get("model_name") else ""
+                    e_iv = elec.get("interval_25_75_hours")
+                    e_iv_zh = f"，25%–75% 区间 {e_iv[0]}–{e_iv[1]} 小时" if isinstance(e_iv, list) and len(e_iv) == 2 else ""
+                    e_iv_en = f", IQR {e_iv[0]}–{e_iv[1]} h" if isinstance(e_iv, list) and len(e_iv) == 2 else ""
+                    e_rk = f"，150m 风险 {elec['risk_150m_pct']}%" if elec.get("risk_150m_pct") is not None else ""
+                    f_rk = f"，150m 风险 {feed['risk_150m_pct']}%" if feed.get("risk_150m_pct") is not None else ""
                     if lang == "en":
                         lines = [
-                            f"- Electrode working life: {elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} h ({'Alert' if elec.get('alert_active') else 'Normal'})",
+                            f"- Electrode working life ({live.get('model_name') or 'active'}): {elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} h{e_iv_en} ({'Alert' if elec.get('alert_active') else 'Normal'})",
                             f"- Time to feed anomaly: {feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} h ({'Alert' if feed.get('alert_active') else 'Normal'})",
                             f"- System: collector={'ok' if health['collector']['connected'] else 'offline'}, data center={'ready' if health['data_index']['ready'] else 'pending'}",
                             "",
@@ -516,8 +522,8 @@ class AgentService:
                         ]
                     else:
                         lines = [
-                            f"- 电极剩余带电时间：{elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} 小时（{'预警' if elec.get('alert_active') else '正常'}）",
-                            f"- 距送粉异常时间：{feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} 小时（{'预警' if feed.get('alert_active') else '正常'}）",
+                            f"- 电极剩余带电时间{m_tag}：{elec.get('remaining_hours') if elec.get('remaining_hours') is not None else '—'} 小时{e_iv_zh}{e_rk}（{'预警' if elec.get('alert_active') else '正常'}）",
+                            f"- 距送粉异常时间：{feed.get('remaining_hours') if feed.get('remaining_hours') is not None else '—'} 小时{f_rk}（{'预警' if feed.get('alert_active') else '正常'}）",
                             f"- 系统状态：采集{'正常' if health['collector']['connected'] else '未连接'}，数据中心{'就绪' if health['data_index']['ready'] else '未就绪'}",
                             "",
                             "**现场优先检查：**",

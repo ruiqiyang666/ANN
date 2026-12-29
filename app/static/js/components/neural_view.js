@@ -15,18 +15,20 @@
 (() => {
   "use strict";
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3));
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * t));
   const EDGE_MIN_MAGNITUDE = 0.02,
-    TWEEN_MS = 280,
-    ROUTE_FADE_MS = 420,
-    HOP_MS = 220,
-    RESET_MS = 100,
-    LIGHT_RISE_MS = 160,
-    REST_LIGHT = 0.18,
-    FLASH_MS = 240,
-    INTRO_STEP_MS = 140,
-    INTRO_FADE_MS = 320,
-    INTRO_PULSE_DELAY_MS = 380;
+    TWEEN_MS = 780,
+    ROUTE_FADE_MS = 980,
+    HOP_MS = 480,
+    RESET_MS = 220,
+    LIGHT_RISE_MS = 440,
+    REST_LIGHT = 0.30,
+    FLASH_MS = 640,
+    WAVE_GAP_MS = 380,
+    BREATH_PERIOD_MS = 2800,
+    INTRO_STEP_MS = 220,
+    INTRO_FADE_MS = 480,
+    INTRO_PULSE_DELAY_MS = 420;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const scratch = document.createElement("canvas").getContext("2d");
   const rgb = (name) => {
@@ -312,6 +314,8 @@
         layerIn = (i) => (intro == null ? 1 : ease((intro - i * INTRO_STEP_MS) / INTRO_FADE_MS)),
         pulse = clock.pulse && now >= clock.pulse.start ? now - clock.pulse.start - RESET_MS : null,
         waiting = clock.pulse && pulse == null,
+        breath = reduced.matches ? 0.5 : 0.5 + 0.5 * Math.sin((now / BREATH_PERIOD_MS) * Math.PI * 2),
+        breathGlow = 0.84 + 0.16 * breath,
         hover = view.hover;
       ctx.lineCap = "round";
 
@@ -377,8 +381,8 @@
       // without erasing them. A pulse denotes a new prediction, even if its route is unchanged.
       const routeEdge = (edge, alpha, upTo, from = 0) => {
         const a = cols[edge.fromLayer], b = cols[edge.toLayer];
-        ctx.strokeStyle = paint(c.signal, (0.5 + 0.45 * edge.level) * alpha);
-        ctx.lineWidth = (compact ? 1.1 : 1.3) + edge.level * (compact ? 1 : 1.5);
+        ctx.strokeStyle = paint(c.signal, (0.42 + 0.48 * edge.level) * alpha * breathGlow);
+        ctx.lineWidth = (compact ? 1.15 : 1.35) + edge.level * (compact ? 1.05 : 1.55);
         ctx.setLineDash(!compact && edge.weight < 0 ? [4, 3] : []);
         const path = curve(a.nodes[edge.from], b.nodes[edge.to], a.radius, b.radius + (b.gauge ? 3 : 0));
         path.stroke(upTo, from);
@@ -402,13 +406,17 @@
         if (t <= 0) return;
         const a = cols[e.fromLayer], b = cols[e.toLayer];
         const path = curve(a.nodes[e.from], b.nodes[e.to], a.radius, b.radius + (b.gauge ? 3 : 0));
-        if (t < 1 && e.opacity > 0.15) sparks.push(path.at(ease(t)));
+        if (t < 1 && e.opacity > 0.15) {
+          const head = ease(t);
+          const tail = Math.max(0, head - 0.22);
+          sparks.push({ pt: path.at(head), path, tail, head, alpha: Math.sin(Math.PI * clamp(t, 0, 1)) * e.opacity });
+        }
         arrivals.set(e.toLayer + ":" + e.to, pulse - (e.fromLayer + 1) * HOP_MS);
         if (!arrivals.has(e.fromLayer + ":" + e.from)) arrivals.set(e.fromLayer + ":" + e.from, pulse - e.fromLayer * HOP_MS);
       }));
       ctx.setLineDash([]);
 
-      // Neurons.
+      // Neurons with gentle breathing aura.
       cols.forEach((col, i) => {
         const fade = layerIn(i);
         if (fade <= 0) return;
@@ -416,11 +424,26 @@
           const light = layerLight(i, now), lit = (litNodes.get(i + ':' + unit) || 0) * light;
           const value = strength(i, unit, now);
           const hovered = hover && hover.layer === i && hover.unit === unit;
-          if (col.gauge) return drawGauge(node, col.radius, view.heads[unit], lit, fade * (.25 + .75 * light), hovered, c);
+          if (col.gauge) {
+            if (!reduced.matches && lit > 0.1) {
+              ctx.beginPath();
+              ctx.arc(node.x, node.y, col.radius + 3.2 + 2.6 * breath, 0, Math.PI * 2);
+              ctx.strokeStyle = paint(c.signal, (0.10 + 0.14 * breath) * lit * fade);
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            }
+            return drawGauge(node, col.radius, view.heads[unit], lit, fade * (.25 + .75 * light), hovered, c);
+          }
           const tone = c.ink.map((v, k) => v + (c.signal[k] - v) * lit);
+          if (!reduced.matches && lit > 0.15) {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, col.radius + 1.8 + 1.8 * breath, 0, Math.PI * 2);
+            ctx.fillStyle = paint(c.signal, (0.06 + 0.10 * breath) * lit * fade);
+            ctx.fill();
+          }
           ctx.beginPath();
           ctx.arc(node.x, node.y, col.radius, 0, Math.PI * 2);
-          ctx.fillStyle = paint(tone, (value == null ? 0 : .08 + .22 * lit + (.84 - .14 * lit) * value) * fade * (.35 + .65 * light));
+          ctx.fillStyle = paint(tone, (value == null ? 0 : .08 + .22 * lit + (.84 - .14 * lit) * value) * fade * (.35 + .65 * light) * breathGlow);
           ctx.fill();
           ctx.strokeStyle = hovered ? paint(c.text, 0.95) : paint(tone, (.46 + .49 * lit) * fade);
           ctx.lineWidth = hovered ? 1.6 : 1 + .3 * lit;
@@ -428,24 +451,30 @@
         });
       });
 
-      // Arrival rings and travelling points follow every new prediction through the layers.
+      // Soft breathing arrival ripples and travelling light ribbons through every layer.
       arrivals.forEach((age, key) => {
         if (age < 0 || age > FLASH_MS) return;
         const [layer, unit] = key.split(":").map(Number), node = cols[layer].nodes[unit], q = age / FLASH_MS;
         ctx.beginPath();
-        ctx.arc(node.x, node.y, cols[layer].radius + 2 + 6 * ease(q), 0, Math.PI * 2);
-        ctx.strokeStyle = paint(c.signal, 0.55 * (1 - q));
-        ctx.lineWidth = 1.2;
+        ctx.arc(node.x, node.y, cols[layer].radius + 2 + 7.5 * ease(q), 0, Math.PI * 2);
+        ctx.strokeStyle = paint(c.signal, 0.52 * Math.sin(Math.PI * (1 - q * 0.85)) * (1 - q));
+        ctx.lineWidth = 1.3;
         ctx.stroke();
       });
-      sparks.forEach(([x, y]) => {
+      sparks.forEach(({ pt: [x, y], path, tail, head, alpha }) => {
+        ctx.save();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = paint(c.signal, 0.42 * alpha);
+        ctx.lineWidth = compact ? 2.4 : 3.2;
+        path.stroke(head, tail);
+        ctx.restore();
         ctx.beginPath();
-        ctx.arc(x, y, compact ? 4.5 : 6, 0, Math.PI * 2);
-        ctx.fillStyle = paint(c.signal, 0.22);
+        ctx.arc(x, y, compact ? 5.2 : 7.0, 0, Math.PI * 2);
+        ctx.fillStyle = paint(c.signal, 0.20 * alpha);
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(x, y, compact ? 1.9 : 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = paint(c.text, 0.95);
+        ctx.arc(x, y, compact ? 2.0 : 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = paint(c.text, 0.92 * alpha);
         ctx.fill();
       });
       ctx.globalAlpha = 1;
@@ -597,13 +626,18 @@
     });
 
     const visible = () => P2.active() && canvas.getClientRects().length > 0;
+    let pendingFull = null;
+    function pulseEnd() {
+      const hops = Math.max(1, view.graph.layers.length - 1);
+      return clock.pulse ? clock.pulse.start + RESET_MS + hops * HOP_MS + Math.max(FLASH_MS, LIGHT_RISE_MS) : 0;
+    }
     function busyUntil() {
       const hops = Math.max(1, view.graph.layers.length - 1);
       return Math.max(
         clock.intro == null ? 0 : clock.intro + view.graph.layers.length * INTRO_STEP_MS + INTRO_FADE_MS,
         clock.tween == null ? 0 : clock.tween + RESET_MS + hops * HOP_MS + TWEEN_MS,
         clock.routeFade == null ? 0 : clock.routeFade + ROUTE_FADE_MS,
-        clock.pulse ? clock.pulse.start + RESET_MS + hops * HOP_MS + Math.max(FLASH_MS, LIGHT_RISE_MS) : 0,
+        pulseEnd(),
       );
     }
     function settle() {
@@ -615,27 +649,49 @@
     }
     function animate(now) {
       frame = 0;
-      if (!visible() || reduced.matches || now >= busyUntil()) {
+      if (!visible() || reduced.matches || !connected) {
         settle();
+        pendingFull = null;
         return render();
       }
+      if (now >= busyUntil()) {
+        settle();
+        if (pendingFull && now >= (clock.lastWaveEnd || 0) + WAVE_GAP_MS) {
+          const queued = pendingFull;
+          pendingFull = null;
+          api.set(queued, true);
+          return;
+        }
+        if (!clock.lastWaveEnd) clock.lastWaveEnd = now;
+      }
       draw(now);
+      // Keep gentle ambient breathing loop alive while connected and visible
       frame = requestAnimationFrame(animate);
     }
     function play(lanes, now, delay = 0, from = null) {
+      clock.lastWaveEnd = 0;
       clock.pulse = { start: now + delay, lanes, from: from || view.graph.layers.map(() => REST_LIGHT) };
       pulses++;
     }
-    reduced.addEventListener('change', () => { if (reduced.matches) { cancelAnimationFrame(frame);frame=0;settle();render(); } });
-    return {
-      set(full) {
+    reduced.addEventListener('change', () => { if (reduced.matches) { cancelAnimationFrame(frame);frame=0;settle();pendingFull=null;render(); } });
+    const api = {
+      set(full, fromQueue = false) {
         const next = full?.prediction_id ?? full?.sample_id ?? null, now = performance.now();
         const capacity = full ? this.capacity(full) : null;
         const fresh = stamp !== next || connected !== !!full;
         // Polling may return the same prediction twice. Keep its in-flight animation intact.
-        if (!fresh && capacity === sampleCapacity) { render(); return; }
+        if (!fresh && capacity === sampleCapacity) { if (!frame && connected && !reduced.matches && visible()) frame = requestAnimationFrame(animate); else render(); return; }
         const key = full ? JSON.stringify([full.topology, full.tasks, full.graph]) : null;
         const sameModel = connected && key === modelKey && capacity === sampleCapacity;
+        // Never abort an in-flight propagation wave mid-journey: queue the latest prediction
+        // so the current wave glides all the way to the output gauges and breathes naturally!
+        if (sameModel && !fromQueue && !reduced.matches && visible() && (now < busyUntil() || (clock.lastWaveEnd && now < clock.lastWaveEnd + WAVE_GAP_MS))) {
+          pendingFull = full;
+          if (full?.heads) view.heads = full.heads;
+          if (!frame) frame = requestAnimationFrame(animate);
+          return;
+        }
+        pendingFull = null;
         const pick = full ? select(full, capacity, compact ? 2 : 3) : null, payload = pick?.payload;
         const previous = sameModel ? routeFrame(now) : null;
         const lights = sameModel ? view.graph.layers.map((_, i) => layerLight(i, now)) : null;
@@ -671,7 +727,7 @@
           }
         }
         render();
-        if (connected && now < busyUntil()) frame = requestAnimationFrame(animate);
+        if (connected && !reduced.matches && visible()) frame = requestAnimationFrame(animate);
       },
       // Entrance for a surface that has just become visible (the detail dialog).
       enter() {
@@ -708,6 +764,7 @@
         outputs: geometry?.columns.at(-1).nodes.map((n) => ({ x: Math.round(n.x), y: Math.round(n.y) })) || [],
       }),
     };
+    return api;
   }
   const main = createRenderer("networkCanvas", "neuralOverlay", true),
     detail = createRenderer("networkDetailCanvas", "networkOverlay", false);

@@ -37,6 +37,7 @@ TOOL_DOMAINS: dict[str, str] = {
     # System health & Shadow / audit operations
     "get_system_health_and_diagnostics": "ops",
     "get_alarm_and_shadow_summary": "ops",
+    "get_model_benchmarks": "ops",
 }
 
 

@@ -20,11 +20,22 @@
   function renderDual(v) {
     const e = v.electrode || {};
     const f = v.feed || {};
+    const subLine = (item) => {
+      const parts = [];
+      if (item.minutes != null) parts.push(say(`${fmt(item.minutes, 0)} 分钟`, `${fmt(item.minutes, 0)} min`));
+      if (Array.isArray(item.interval_hours) && item.interval_hours.length === 2) {
+        parts.push(say(`区间 ${fmt(item.interval_hours[0], 1)}–${fmt(item.interval_hours[1], 1)} h`, `IQR ${fmt(item.interval_hours[0], 1)}–${fmt(item.interval_hours[1], 1)} h`));
+      }
+      if (typeof item.risk_pct === "number" && Number.isFinite(item.risk_pct)) {
+        parts.push(say(`150m 风险 ${fmt(item.risk_pct, 0)}%`, `150m risk ${fmt(item.risk_pct, 0)}%`));
+      }
+      return parts.length ? esc(parts.join(" · ")) : "—";
+    };
     const card = (label, item) => `
       <div class="vv-dual-card" data-alert="${Boolean(item.alert)}">
         <div class="vv-dual-label"><span>${esc(label)}</span><i class="vv-dot" aria-hidden="true"></i></div>
         <div class="vv-dual-val"><strong>${esc(fmt(item.hours, 1))}</strong><span>${esc(say("小时", "h"))}</span></div>
-        <div class="vv-dual-sub">${item.minutes != null ? esc(say(`${fmt(item.minutes, 0)} 分钟`, `${fmt(item.minutes, 0)} min`)) : "—"}</div>
+        <div class="vv-dual-sub">${subLine(item)}</div>
       </div>`;
     return `<div class="vv-dual">${card(say("电极剩余带电时间", "Electrode life"), e)}${card(say("距送粉异常时间", "Time to feed anomaly"), f)}</div>`;
   }

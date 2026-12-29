@@ -10,8 +10,7 @@
     <link href="/static/css/tokens.css" rel="stylesheet" />
     <link href="/static/css/phase2.css" rel="stylesheet" />
     <script>
-      window.__wbRecord = fetch("/api/real/experiments").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      window.__wbResearch = fetch("/static/research/life-research.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      window.__wbResearch = fetch("/static/research/plasmasurvnet-workbench.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
     </script>
     <link as="font" crossorigin href="/static/fonts/DSBodyCopy-Regular.woff2" rel="preload" type="font/woff2" />
     <link as="font" crossorigin href="/static/fonts/DSBodyHeadline-Thin.woff2" rel="preload" type="font/woff2" />

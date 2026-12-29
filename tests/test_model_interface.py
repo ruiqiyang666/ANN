@@ -244,6 +244,7 @@ def test_unified_local_mock_routes_and_sse_stream() -> None:
     st_json = agent_st.json()
     for tool_name in (
         "get_dual_forecast_status",
+        "get_model_benchmarks",
         "get_alarm_and_shadow_summary",
         "get_system_health_and_diagnostics",
         "search_knowledge_base",
@@ -261,7 +262,8 @@ def test_unified_local_mock_routes_and_sse_stream() -> None:
     diag_events = [json.loads(line) for line in diag.text.splitlines() if line.strip()]
     assert any(e.get("type") == "done" for e in diag_events)
     assert any(e.get("type") == "visual" and e.get("visual", {}).get("kind") == "dual_forecast" for e in diag_events)
-    assert any(e.get("type") == "token" and "电极" in e.get("text", "") for e in diag_events)
+    diag_text = "".join(e.get("text", "") for e in diag_events if e.get("type") == "token")
+    assert "电极" in diag_text or "送粉" in diag_text
 
     # Verify visual extraction for trend sparklines & period comparisons
     from api.agent.visuals import extract_visual

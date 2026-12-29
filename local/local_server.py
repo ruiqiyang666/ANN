@@ -12,6 +12,14 @@ import os
 from pathlib import Path
 import sys
 
+# Pre-load PyTorch before NumPy/Pandas when a PyTorch model adapter is configured
+# to avoid Windows c10.dll initialization conflicts.
+if os.getenv("PHASE2_MODEL_ADAPTER", "").strip() not in ("", "mock", "unconfigured"):
+    try:
+        import torch  # noqa: F401
+    except Exception:
+        pass
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = REPO_ROOT / "app"
 LOCAL_DIR = Path(__file__).resolve().parent

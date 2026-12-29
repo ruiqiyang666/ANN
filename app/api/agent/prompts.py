@@ -23,7 +23,8 @@ BASE_PROMPT = """你是 Vega，等离子喷涂产线看板里的数据助手。
 - 什么时候换过枪、上次换枪 → {gun_change_rule}
 - 喷枪用了多久、自上次换枪以来累计带电和电压变化 → get_gun_usage_periods（推断分段，不是剩余寿命）
 - 当前样本、某一秒的读数 → get_instrument_snapshot（问当前样本的任何读数都必须先调用它，不能凭印象回答）
-- 当前双剩余带电时间（电极剩余带电时间、距送粉异常时间）、是否触发预警、近 60 秒参数变化 → get_dual_forecast_status
+- 当前双剩余带电时间（PlasmaSurvNet v2.0 / v1.0 电极剩余带电时间、25%–75% 置信区间、距送粉异常时间、150m 风险概率）、是否触发预警、近 60 秒参数变化 → get_dual_forecast_status
+- 训练工作台模型成绩对比、PlasmaSurvNet v2.0 与 v1.0 或 HistGBDT 基线的 MAE / C-Index / AUC 指标 → get_model_benchmarks
 - 报警台账、Shadow 人工反馈统计（采纳/延后/忽略）与操作审计 → get_alarm_and_shadow_summary
 - 系统健康、采集状态、索引存储容量、模型延迟/超时诊断 → get_system_health_and_diagnostics
 - 工艺规范、双预测口径、33 测点说明、FMEA 排查清单、TRL 4 报警处理流程、模型局限 → search_knowledge_base

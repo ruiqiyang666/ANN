@@ -20,7 +20,7 @@ _TOOL_NAME_RE = re.compile(
     r"get_instrument_snapshot|get_live_status|get_gun_change_records|"
     r"find_gun_change_candidates|get_gun_usage_periods|get_alarm_and_shadow_summary|"
     r"get_system_health_and_diagnostics|search_knowledge_base|draft_inspection_checklist|"
-    r"get_equipment_status)\b"
+    r"get_equipment_status|get_model_benchmarks)\b"
 )
 _MEASUREMENT_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:V|A|kW|g/min|SLPM|L/min|bar|°C|℃|%|小时|分钟|秒|h|min)\b", re.I)
 

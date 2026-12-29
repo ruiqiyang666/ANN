@@ -332,13 +332,29 @@ SPECS = [
     ),
     _schema(
         "get_dual_forecast_status",
-        "查询当前双剩余带电工作时间预测（电极剩余带电时间、距送粉异常时间）、预警状态（150 工作分钟门槛）、"
-        "关键实时传感器读数及近 60 秒变化斜率。问当前剩余时间、是否报警、为什么剩余时间变化时优先调用。",
+        "查询当前双剩余带电工作时间预测（PlasmaSurvNet v2.0 / v1.0：电极剩余带电时间、25%–75% 区间、距送粉异常时间、150 工作分钟风险概率与预警状态）、"
+        "关键实时传感器读数及近 60 秒变化。问当前剩余时间、风险概率、是否报警或切换查看 v1.0 / v2.0 输出时优先调用。",
         {
             "model": {
                 "type": "string",
-                "description": "可选，默认 booth2_display 或当前激活模型",
+                "description": "可选：active（默认 PlasmaSurvNet v2.0）、plasmasurvnet_v1（PlasmaSurvNet v1.0）或 booth2_display",
             }
+        },
+    ),
+    _schema(
+        "get_model_benchmarks",
+        "查询训练工作台已验证的模型评测基准（PlasmaSurvNet v2.0、V2 三架构融合、KAN-LiquidSDE、KAN-WaveConformer、KAN-HierSSM、PlasmaSurvNet v1.0 与 HistGBDT / Ridge 对照基线），"
+        "包含留出测试与跨周期 MAE、C-Index、150m AUC 与召回率。问各模型成绩对比、v2.0 与 v1.0 差距或相对基线提升时调用。",
+        {
+            "model": {
+                "type": "string",
+                "description": "可选，按模型名或 ID 过滤（如 v2.0 / v1.0 / ensemble / histgbdt）",
+            },
+            "task": {
+                "type": "string",
+                "enum": ["all", "electrode", "feed"],
+                "description": "可选，默认 all",
+            },
         },
     ),
     _schema(
@@ -1140,8 +1156,15 @@ class AgentTools(AnalysisTools):
         observer = getattr(self.app.state, "field_observer", None)
         local_mock = getattr(self.app.state, "local_mock", None)
         snap = None
+        available_models = []
         if local_mock is not None:
-            snap = local_mock.snapshot(model or "booth2_display")
+            alt = getattr(local_mock, "alt_predictors", None) or {}
+            chosen = model if (model in ("active", "booth2_display") or model in alt) else "active"
+            snap = local_mock.snapshot(chosen)
+            available_models = [
+                {"id": "active", "name": getattr(local_mock.predictor, "model_name", "active")},
+                *[{"id": mid, "name": getattr(p, "model_name", mid)} for mid, p in alt.items()],
+            ]
         elif observer is not None:
             chosen = model if model in ("active", "booth2_display", "electrode", "life") else "booth2_display"
             snap = observer.snapshot(chosen)
@@ -1169,6 +1192,26 @@ class AgentTools(AnalysisTools):
                 or f_chan.get("alarm_triggered")
                 or (outputs.get("alarm_by_type") or {}).get("feedrate")
             )
+            risk_map = outputs.get("risk_by_type") or {}
+            v_risk = risk_map.get("voltage")
+            f_risk = risk_map.get("feedrate")
+            v_risk_pct = _round(float(v_risk) * 100.0, 1) if isinstance(v_risk, (int, float)) else None
+            f_risk_pct = _round(float(f_risk) * 100.0, 1) if isinstance(f_risk, (int, float)) else None
+            raw_iv = outputs.get("rul_interval_hours")
+            v_interval = (
+                [_round(float(raw_iv[0]), 2), _round(float(raw_iv[1]), 2)]
+                if isinstance(raw_iv, list)
+                and len(raw_iv) == 2
+                and all(isinstance(x, (int, float)) for x in raw_iv)
+                else None
+            )
+            active_model_name = None
+            if local_mock is not None:
+                alt = getattr(local_mock, "alt_predictors", None) or {}
+                pred = alt.get(snap.get("model_id"), local_mock.predictor)
+                active_model_name = getattr(pred, "model_name", None)
+            if not active_model_name:
+                active_model_name = (snap.get("model") or {}).get("name") or snap.get("model_id")
             rows = (snap.get("window") or {}).get("rows") or []
             watch_keys = (
                 "Voltage",
@@ -1204,19 +1247,29 @@ class AgentTools(AnalysisTools):
                 "timestamp": snap.get("generated_at") or inf.get("timestamp"),
                 "connected": bool(snap.get("connected")),
                 "cycle_id": board.get("cycle_id") or snap.get("gun_id"),
+                "model_id": snap.get("model_id"),
+                "model_name": active_model_name,
+                "available_models": available_models or None,
                 "inference_status": inf.get("status"),
                 "warning_threshold_min": 150.0,
+                "risk_threshold_pct": 50.0,
                 "clock_unit": "working_min",
                 "electrode": {
+                    "model": v_chan.get("model_version") or v_chan.get("model_id"),
                     "remaining_hours": v_hours,
                     "remaining_working_min": _round(v_min, 1) if isinstance(v_min, (int, float)) else None,
+                    "interval_25_75_hours": v_interval,
+                    "risk_150m_pct": v_risk_pct,
                     "alert_active": v_alert,
                 },
                 "feed": {
+                    "model": f_chan.get("model_version") or f_chan.get("model_id"),
                     "remaining_hours": f_hours,
                     "remaining_working_min": _round(f_min, 1) if isinstance(f_min, (int, float)) else None,
+                    "risk_150m_pct": f_risk_pct,
                     "alert_active": f_alert,
                 },
+                "warning_reasons": outputs.get("warning_reasons") or [],
                 "key_readings": readings,
                 "recent_60s_changes": trends_60s,
             }
@@ -1241,6 +1294,69 @@ class AgentTools(AnalysisTools):
             "warning_threshold_min": 150.0,
             "electrode": {"remaining_hours": None, "remaining_working_min": None, "alert_active": False},
             "feed": {"remaining_hours": None, "remaining_working_min": None, "alert_active": False},
+        }
+
+    def tool_get_model_benchmarks(self, context, model=None, task="all"):
+        from pathlib import Path
+
+        wb_path = Path(__file__).resolve().parents[1].parent / "static" / "research" / "plasmasurvnet-workbench.json"
+        if not wb_path.exists():
+            return {"error": "未找到训练工作台模型评测文件。"}
+        try:
+            payload = json.loads(wb_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {"error": "读取模型评测数据失败。"}
+        models = payload.get("models") or []
+        q = str(model or "").strip().lower()
+        if q:
+            filtered = [
+                m
+                for m in models
+                if q in str(m.get("id", "")).lower()
+                or q in str(m.get("zh", "")).lower()
+                or q in str(m.get("en", "")).lower()
+                or q in str(m.get("gen", "")).lower()
+            ]
+            if filtered:
+                models = filtered
+        scope = str(task or "all").lower()
+        rows = []
+        for m in models:
+            mt = m.get("metrics") or {}
+            entry = {
+                "id": m.get("id"),
+                "name": m.get("zh"),
+                "architecture": m.get("kind_zh"),
+                "params": m.get("params"),
+                "baseline": bool(m.get("ref")),
+            }
+            if scope in ("all", "electrode"):
+                entry["electrode"] = {
+                    "holdout_final1h_mae_min": mt.get("e_h_f60"),
+                    "holdout_end2h_mae_min": mt.get("e_h_end120"),
+                    "holdout_full_mae_min": mt.get("e_h_full"),
+                    "holdout_c_index": mt.get("e_h_c"),
+                    "cv_end2h_mae_min": mt.get("e_l_end120"),
+                    "cv_full_mae_min": mt.get("e_l_full"),
+                    "cv_c_index": mt.get("e_l_c"),
+                }
+            if scope in ("all", "feed"):
+                entry["feed"] = {
+                    "holdout_final1h_mae_min": mt.get("f_h_f60"),
+                    "holdout_end2h_mae_min": mt.get("f_h_end120"),
+                    "holdout_full_mae_min": mt.get("f_h_full"),
+                    "holdout_150m_auc": mt.get("f_h_auc"),
+                    "holdout_150m_recall_pct": _round(mt["f_h_rec"] * 100.0, 1) if isinstance(mt.get("f_h_rec"), (int, float)) else None,
+                    "cv_full_mae_min": mt.get("f_l_full"),
+                    "cv_150m_auc": mt.get("f_l_auc"),
+                }
+            rows.append(entry)
+        return {
+            "baseline_model": "HistGBDT 树基线",
+            "protocol": "严格零泄露评估（因果特征 + 时间留出测试 + 留一跨周期验证）",
+            "task": scope,
+            "count": len(rows),
+            "models": rows,
         }
 
     def tool_get_alarm_and_shadow_summary(self, context, limit=8):

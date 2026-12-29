@@ -143,7 +143,7 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
 
         @app.get("/api/real/field-snapshot")
         def mock_field_snapshot(model: str = "booth2_display"):
-            if model not in ("active", "booth2_display", "unconfigured"):
+            if model not in ("active", "booth2_display", "unconfigured") and model not in mock_observer.alt_predictors:
                 raise HTTPException(422, "Unknown model")
             return mock_observer.snapshot(model)
 
@@ -164,7 +164,7 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
             interval: float = Query(1.0, ge=0.5, le=5.0),
             max_events: int | None = Query(default=None, ge=1, le=100),
         ):
-            if model not in ("active", "booth2_display", "unconfigured"):
+            if model not in ("active", "booth2_display", "unconfigured") and model not in mock_observer.alt_predictors:
                 raise HTTPException(422, "Unknown model")
 
             async def event_generator():

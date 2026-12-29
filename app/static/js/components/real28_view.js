@@ -96,11 +96,21 @@
   function modelOption(d) {
     const select = $("modelSelect");
     if (!select) return;
-    const name = contract.neural ? say("28 参数神经网络", "28-input neural network") : say("28 参数实测模型", "28-input model");
-    // Further models of the same replay, listed when their bundles are mounted: the electrode
-    // warning (one model) and the electrode life models (any number, described by the server).
+    const realName = d.model?.real_weights && d.model?.name ? d.model.name : null;
+    const name = realName || (contract.neural ? say("28 参数神经网络", "28-input neural network") : say("28 参数实测模型", "28-input model"));
+    // Further models of the same replay, listed when their bundles are mounted: PlasmaSurvNet
+    // sibling versions, the electrode warning (one model), and the electrode life models.
     const extra = [];
-    if (d.booth2_display && document.documentElement.dataset.fieldLive === 'true') {
+    for (const m of (d.models || [])) {
+      if (!m?.selectable || !m.id || m.id === "active" || m.id === "booth2_display") continue;
+      extra.push({
+        id: m.id,
+        label: say(m.label || m.id, m.label_en || m.label || m.id),
+        desc: say(m.desc || "", m.desc_en || m.desc || ""),
+        group: say(m.group || "PlasmaSurvNet 系列", m.group_en || m.group || "PlasmaSurvNet family"),
+      });
+    }
+    if (d.booth2_display && document.documentElement.dataset.fieldLive === 'true' && !(d.local_replay && realName)) {
       extra.push({id:'booth2_display', label:say('Booth2 电压与送粉 · 双剩余工作时间','Booth2 voltage & feed · Working min'),
         desc:say('距下一件低压与送粉越界产品开工的剩余带电工作分钟','Remaining working minutes to next low-voltage and feed anomaly'), group:say('双输出模型接口','Dual-output interface')});
     }
@@ -113,9 +123,13 @@
       extra.push(...window.P2Life.options());
     }
     const current = extra.some((m) => m.id === select.value) ? select.value : "active";
-    const about = say("三路风险网络 + 寿命 AFT：292 项特征", "Three risk networks + lifetime AFT: 292 features");
+    const algs = d.real28?.algorithms;
+    const about = realName && algs?.voltage && algs?.feed
+      ? `${algs.voltage} + ${algs.feed}`
+      : say("三路风险网络 + 寿命 AFT：292 项特征", "Three risk networks + lifetime AFT: 292 features");
+    const activeGroup = realName ? say("PlasmaSurvNet 系列", "PlasmaSurvNet family") : say("风险与预警", "Risk and warning");
     // data-group puts a small heading above the first option of each group in the menu.
-    select.innerHTML = `<option value="active" data-desc="${e(about)}" data-group="${e(say("风险与预警", "Risk and warning"))}">${e(name)}</option>` +
+    select.innerHTML = `<option value="active" data-desc="${e(about)}" data-group="${e(activeGroup)}">${e(name)}</option>` +
       extra.map((m) => `<option value="${e(m.id)}" data-desc="${e(m.desc)}" data-group="${e(m.group || "")}">${e(m.label)}</option>`).join("");
     select.value = current;
     select.disabled = false;

@@ -134,42 +134,103 @@
       .join("");
     return `<svg class="real-input-spark" viewBox="0 0 72 20" aria-hidden="true">${paths}</svg>`;
   }
-  function plot() {
+  // Smoothed per-channel running (mean, sd) prevents the entire 60s curve & Y-axis
+  // from jumping vertically whenever a single spike enters or exits the sliding window.
+  const smoothStats = new Map();
+  function stableStats(key, valid) {
+    const rawMean = valid.reduce((a, b) => a + b, 0) / (valid.length || 1);
+    const rawSd = Math.sqrt(valid.reduce((n, v) => n + (v - rawMean) ** 2, 0) / (valid.length || 1));
+    const floorSd = Math.max(Math.abs(rawMean) * 0.002, 0.05);
+    const safeSd = Math.max(rawSd, floorSd);
+    const prev = smoothStats.get(key);
+    if (!prev) {
+      const init = { mean: rawMean, sd: safeSd };
+      smoothStats.set(key, init);
+      return init;
+    }
+    const alpha = 0.08;
+    const next = {
+      mean: prev.mean + alpha * (rawMean - prev.mean),
+      sd: Math.max(prev.sd + alpha * (safeSd - prev.sd), floorSd),
+    };
+    smoothStats.set(key, next);
+    return next;
+  }
+  let lastPlotSig = "";
+  function plot(force = false) {
     const rows = sample?.window.rows || [];
     const fields = new Map(fieldList().map((field) => [field.key, field]));
     const visible = new Set(groups.flatMap((group) => curveKeys(group, rows)));
-    const traces = [...selected].filter((key) => visible.has(key)).map((key) => {
+    const activeKeys = [...selected].filter((key) => visible.has(key));
+    const lastRow = rows[rows.length - 1];
+    const sig = [
+      P2.lang(),
+      document.documentElement.dataset.theme || "",
+      focusTime || "",
+      activeKeys.join(","),
+      rows.length,
+      lastRow?.seq ?? lastRow?.timestamp ?? "",
+      activeKeys.map((k) => lastRow?.[k] ?? "").join("|"),
+    ].join("#");
+    if (!force && sig === lastPlotSig) return;
+    lastPlotSig = sig;
+    const n = rows.length;
+    const lastMs = n ? localTime(rows[n - 1].timestamp) : 0;
+    const traces = activeKeys.map((key) => {
       const group = groupByKey.get(key);
       const valid = rows.map((row) => curveValue(group, row, key)).filter(Number.isFinite);
-      const mean = valid.reduce((a, b) => a + b, 0) / (valid.length || 1);
-      const sd =
-        Math.sqrt(valid.reduce((n, v) => n + (v - mean) ** 2, 0) / (valid.length || 1)) || 1;
+      const { mean, sd } = stableStats(key, valid);
       const x = [],
         y = [],
-        raw = [];
+        meta = [];
       rows.forEach((row, i) => {
-        if (i && localTime(row.timestamp) - localTime(rows[i - 1].timestamp) > 1000) {
-          x.push(isoTime(localTime(rows[i - 1].timestamp) + 1000).replace("T", " "));
+        const relSec = n > 1 ? Math.round((localTime(row.timestamp) - lastMs) / 1000) : 0;
+        if (i && localTime(row.timestamp) - localTime(rows[i - 1].timestamp) > 1500) {
+          x.push(relSec - 0.5);
           y.push(null);
-          raw.push(null);
+          meta.push([null, ""]);
         }
-        // Instrument timestamps already express local wall time; avoid the simulation UTC conversion.
-        x.push(stamp(row.timestamp).replace("T", " "));
+        x.push(relSec);
         const value = curveValue(group, row, key);
-        raw.push(Number.isFinite(value) ? value : null);
-        y.push(Number.isFinite(value) ? (value - mean) / sd : null);
+        const wall = stamp(row.timestamp).slice(11, 19);
+        meta.push([Number.isFinite(value) ? value : null, wall]);
+        y.push(Number.isFinite(value) ? Math.max(-3.05, Math.min(3.05, (value - mean) / sd)) : null);
       });
       const field = fields.get(key);
       return P2.line(x, y, field.label, {
-        customdata: raw,
+        customdata: meta,
         connectgaps: false,
-        hovertemplate: `%{x}<br>%{customdata:.3f} ${e(field.unit)}<extra>${e(field.label)}</extra>`,
+        line: { width: 1.85, shape: "spline", smoothing: 0.65 },
+        hovertemplate: `%{customdata[1]}<br>%{customdata[0]:.3f} ${e(field.unit)}<extra>${e(field.label)}</extra>`,
       });
     });
+    const focusRel = focusTime && n ? Math.round((localTime(focusTime) - lastMs) / 1000) : null;
     P2.plot("windowChart", traces, {
-      margin: { l: 38, r: 10, t: 27, b: 28 },
-      yaxis: { title: "Z", gridcolor: P2.color("--line") },
-      shapes: focusTime ? [{ type: "line", xref: "x", yref: "paper", x0: focusTime, x1: focusTime, y0: 0, y1: 1, line: { color: P2.color("--accent"), width: 1.5, dash: "dot" } }] : [],
+      margin: { l: 40, r: 22, t: 28, b: 26 },
+      xaxis: {
+        range: [-60, 2],
+        fixedrange: true,
+        automargin: false,
+        tickmode: "array",
+        tickvals: [-60, -45, -30, -15, 0],
+        ticktext: ["-60s", "-45s", "-30s", "-15s", P2.say("现在", "Now")],
+        showgrid: true,
+        zeroline: false,
+      },
+      yaxis: {
+        title: { text: "Z (σ)", standoff: 4 },
+        range: [-3.2, 3.2],
+        fixedrange: true,
+        automargin: false,
+        tickmode: "array",
+        tickvals: [-3, -2, -1, 0, 1, 2, 3],
+        gridcolor: P2.color("--line"),
+        zeroline: true,
+        zerolinewidth: 1,
+      },
+      shapes: focusRel != null && focusRel >= -59 && focusRel <= 0
+        ? [{ type: "line", xref: "x", yref: "paper", x0: focusRel, x1: focusRel, y0: 0, y1: 1, line: { color: P2.color("--accent"), width: 1.5, dash: "dot" } }]
+        : [],
       annotations: traces.length
         ? []
         : [

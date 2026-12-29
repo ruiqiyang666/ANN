@@ -35,15 +35,19 @@ def extract_visual(tool_name: str, result: dict[str, Any] | None) -> dict[str, A
             return None
         return {
             "kind": "dual_forecast",
+            "model_name": result.get("model_name"),
             "timestamp": str(result.get("timestamp") or "")[:19].replace("T", " "),
             "electrode": {
                 "hours": round(e_h, 1) if e_h is not None else None,
                 "minutes": _num(elec.get("remaining_working_min")),
+                "risk_pct": _num(elec.get("risk_150m_pct")),
+                "interval_hours": elec.get("interval_25_75_hours"),
                 "alert": bool(elec.get("alert_active")),
             },
             "feed": {
                 "hours": round(f_h, 1) if f_h is not None else None,
                 "minutes": _num(feed.get("remaining_working_min")),
+                "risk_pct": _num(feed.get("risk_150m_pct")),
                 "alert": bool(feed.get("alert_active")),
             },
         }

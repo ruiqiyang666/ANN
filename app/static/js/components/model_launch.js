@@ -1012,14 +1012,15 @@
       error: ['推理异常，等待恢复', 'Inference error; awaiting recovery'],
     };
     const waitLabel = waitingLabels[preview.status] || ['等待预测', 'Awaiting prediction'];
+    const activeModelTag = service?.config?.model?.real_weights && service?.config?.model?.name ? `${service.config.model.name} · ` : "";
     text("launchStatus", waiting ? say(...waitLabel) + (preview.needed > 0 ? say(` · 还需 ${preview.needed} 秒`, ` · ${preview.needed} s remaining`) : '')
       : live.playing && !live.snapshot?.replay_paused
         ? service?.config?.environment?.id === "local_mock"
-          ? say("本地模拟测试 · 再次点击进入", "Local mock · click again to enter")
+          ? say(`${activeModelTag}本地模拟测试 · 再次点击进入`, `${activeModelTag}Local mock · click again to enter`)
           : service?.config?.local_replay
-            ? say("历史回放中 · 再次点击进入", "Recorded replay · click again to enter")
-            : say("实时更新中 · 再次点击进入", "Live updating · click again to enter")
-        : say("采样已暂停 · 再次点击进入", "Paused · click again to enter"));
+            ? say(`${activeModelTag}历史回放中 · 再次点击进入`, `${activeModelTag}Recorded replay · click again to enter`)
+            : say(`${activeModelTag}实时更新中 · 再次点击进入`, `${activeModelTag}Live updating · click again to enter`)
+        : say(`${activeModelTag}采样已暂停 · 再次点击进入`, `${activeModelTag}Paused · click again to enter`));
   }
   function beginLivePreview() {
     if (phase !== "ready" || previewActive || disposed) return;
