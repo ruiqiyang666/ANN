@@ -24,6 +24,7 @@
     v2b_waveconf: "#34d399",
     v2c_hier: "#f472b6",
     psn_v1: "#f59e0b",
+    ruiqi_v72: "#fb7185",
     histgbdt: "var(--ds-on-surface-muted)",
     ridge: "var(--ds-outline)",
   };
@@ -285,24 +286,33 @@
 
     drawOrder.forEach((m, mi) => {
       const pts = [];
+      const runs = [];
+      let curRun = [];
       keys.forEach((key, ci) => {
         const v = getVal(m, key);
-        if (v == null) return;
+        if (v == null) {
+          if (curRun.length) { runs.push(curRun); curRun = []; }
+          return;
+        }
         const ax = axisOf(key);
         const cx = padL + ci * colW;
         const cy = botY - ax.norm(v) * spanY;
-        pts.push({ x: cx, y: cy, key, v, text: formatVal(ax.mt, v), title: say(ax.mt.zh, ax.mt.en) });
+        const pt = { x: cx, y: cy, key, v, text: formatVal(ax.mt, v), title: say(ax.mt.zh, ax.mt.en) };
+        pts.push(pt);
+        curRun.push(pt);
       });
+      if (curRun.length) runs.push(curRun);
       spots.set(m.id, pts);
-      if (pts.length >= 2) {
-        // Horizontal smooth cubic Bezier curve from left axis to right axis!
-        let d = `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-        for (let i = 1; i < pts.length; i++) {
-          const a = pts[i - 1], b = pts[i];
+      const cls = `wb-curve${m.hero ? " is-hero" : ""}${m.ref ? " is-ref" : ""}`;
+      for (const run of runs) {
+        if (run.length < 2) continue;
+        // Horizontal smooth cubic Bezier curve across contiguous evaluated axes
+        let d = `M${run[0].x.toFixed(1)} ${run[0].y.toFixed(1)}`;
+        for (let i = 1; i < run.length; i++) {
+          const a = run[i - 1], b = run[i];
           const mx = ((a.x + b.x) / 2).toFixed(1);
           d += ` C${mx} ${a.y.toFixed(1)} ${mx} ${b.y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
         }
-        const cls = `wb-curve${m.hero ? " is-hero" : ""}${m.ref ? " is-ref" : ""}`;
         curves.push(`<path class="wb-curve-hit" data-model="${e(m.id)}" d="${d}" data-ds-tip="${e(`${m.label} · ${m.kind}`)}"/>`);
         curves.push(`<path class="${cls}" data-model="${e(m.id)}" style="--c:${m.color};--d:${mi * 45}ms" d="${d}" pathLength="1"/>`);
       }
@@ -385,6 +395,9 @@
     const tile = (key, i) => {
       const mt = METRICS[key];
       const v = getVal(m, key);
+      if (v == null) {
+        return `<div class="wb-out" style="--d:${i * 55}ms"><span>${term(say(mt.zh, mt.en), key)}</span><strong>—</strong><em>${e(say("未测", "N/A"))}</em></div>`;
+      }
       const ax = axisOf(key);
       const pool = list.filter((x) => getVal(x, key) != null);
       const rank = 1 + pool.filter((x) => merit(mt, getVal(x, key)) < merit(mt, v) - 1e-9).length;
@@ -410,11 +423,14 @@
     ];
 
     // Full cross-protocol metrics table (Holdout vs LOCO-CV across Electrode & Feed)
+    const minCell = (k) => { const v = getVal(m, k); return v == null ? say("未测", "N/A") : `${numStr(v, 1)} ${say("分", "m")}`; };
+    const decCell = (k) => { const v = getVal(m, k); return v == null ? say("未测", "N/A") : numStr(v, 3); };
+    const pctCell = (k) => { const v = getVal(m, k); return v == null ? say("未测", "N/A") : pctStr(v); };
     const rows = [
-      [say("电极寿命 · 时间留出", "Electrode · Holdout"), getVal(m, "e_h_f60") != null ? `${numStr(getVal(m, "e_h_f60"), 1)} ${say("分", "m")}` : "—", `${numStr(getVal(m, "e_h_end120"), 1)} ${say("分", "m")}`, `${numStr(getVal(m, "e_h_full"), 1)} ${say("分", "m")}`, numStr(getVal(m, "e_h_c"), 3), numStr(getVal(m, "e_h_auc"), 3)],
-      [say("电极寿命 · 留一跨周期", "Electrode · LOCO-CV"), getVal(m, "e_l_f60") != null ? `${numStr(getVal(m, "e_l_f60"), 1)} ${say("分", "m")}` : "—", `${numStr(getVal(m, "e_l_end120"), 1)} ${say("分", "m")}`, `${numStr(getVal(m, "e_l_full"), 1)} ${say("分", "m")}`, numStr(getVal(m, "e_l_c"), 3), numStr(getVal(m, "e_l_auc"), 3)],
-      [say("送粉异常 · 时间留出", "Feed · Holdout"), getVal(m, "f_h_f60") != null ? `${numStr(getVal(m, "f_h_f60"), 1)} ${say("分", "m")}` : "—", `${numStr(getVal(m, "f_h_end120"), 1)} ${say("分", "m")}`, `${numStr(getVal(m, "f_h_full"), 1)} ${say("分", "m")}`, pctStr(getVal(m, "f_h_rec")), numStr(getVal(m, "f_h_auc"), 3)],
-      [say("送粉异常 · 留一跨周期", "Feed · LOCO-CV"), "—", "—", `${numStr(getVal(m, "f_l_full"), 1)} ${say("分", "m")}`, pctStr(getVal(m, "f_l_rec")), numStr(getVal(m, "f_l_auc"), 3)],
+      [say("电极寿命 · 时间留出", "Electrode · Holdout"), minCell("e_h_f60"), minCell("e_h_end120"), minCell("e_h_full"), decCell("e_h_c"), decCell("e_h_auc")],
+      [say("电极寿命 · 留一跨周期", "Electrode · LOCO-CV"), minCell("e_l_f60"), minCell("e_l_end120"), minCell("e_l_full"), decCell("e_l_c"), decCell("e_l_auc")],
+      [say("送粉异常 · 时间留出", "Feed · Holdout"), minCell("f_h_f60"), minCell("f_h_end120"), minCell("f_h_full"), pctCell("f_h_rec"), decCell("f_h_auc")],
+      [say("送粉异常 · 留一跨周期", "Feed · LOCO-CV"), "—", "—", minCell("f_l_full"), pctCell("f_l_rec"), decCell("f_l_auc")],
     ];
     parts.push(sec(
       term(say("全协议指标对照", "Cross-protocol benchmark"), "protocol"),
