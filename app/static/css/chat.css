@@ -756,8 +756,8 @@ svg {
 .message-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
-  opacity: 0;
+  gap: 2px;
+  opacity: 0.82;
   transition: opacity 0.15s;
 }
 .chat-message:hover .message-actions,
@@ -1336,17 +1336,6 @@ html[data-page="chat"] body { background: var(--ds-surface); color: var(--ds-on-
   color: var(--ds-on-surface-muted, var(--muted, #6b657d));
   font-variant-numeric: tabular-nums;
   user-select: none;
-}
-.token-speed-live {
-  margin-top: 6px;
-}
-.token-speed-live::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ds-primary, #6226d4);
-  animation: gemini-spin 1.2s linear infinite;
 }
 .gemini-act-btn svg {
   width: 16px;

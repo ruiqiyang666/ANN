@@ -235,7 +235,11 @@ class AgentRunner:
                     if total_calls > prev_total:
                         continue
 
-            # No further tool calls: run guardrails; retract/revise only when a correction is actually needed
+            # No further tool calls: run guardrails.
+            # When we already streamed directly to the user from real tool outputs, avoid
+            # wiping the visible answer on benign derived/rounded numbers (e.g. "41K", "低 26.3").
+            # Only retract/revise if the model leaked internal tool names or fabricated numbers
+            # without having called any tool at all.
             check = verify_response(raw_text, ledger, had_tools=total_calls > 0, question=history[-1]["content"])
 
             if check["needs_tools_recovery"] and allow_tools and _round < MAX_ROUNDS - 1:
@@ -255,7 +259,8 @@ class AgentRunner:
                 revised = True
                 continue
 
-            if not check["ok"]:
+            needs_hard_rewrite = check["leaked_tool"] or (not emitted_any and not check["ok"])
+            if needs_hard_rewrite:
                 if emitted_any:
                     yield {"type": "revise"}
                 messages.append({"role": "assistant", "content": check["text"] or raw_text})

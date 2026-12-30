@@ -613,31 +613,17 @@
     if (!body) return;
     let reply = body.querySelector(".markdown");
     const shimmer = body.querySelector(".gemini-shimmer");
-    let liveMeta = body.querySelector(".token-speed-live");
     const text = pending.text ? shownText() : "";
     if (text) {
       shimmer?.remove();
       if (!reply) {
         reply = document.createElement("div");
         reply.className = "markdown is-streaming";
-        body.prepend(reply);
+        body.append(reply);
       }
       streamInto(reply, text);
-      if (pending.firstTokenAt != null) {
-        const elapsed = Math.max(0.15, (performance.now() - pending.firstTokenAt) / 1000);
-        const estTps = (pending.tokenEvents || 0) / elapsed;
-        if (!liveMeta) {
-          liveMeta = document.createElement("div");
-          liveMeta.className = "token-speed token-speed-live";
-          body.append(liveMeta);
-        }
-        liveMeta.textContent = estTps > 0.5
-          ? say(`实时流式输出 · 约 ${estTps.toFixed(1)} tok/s`, `Streaming · ~${estTps.toFixed(1)} tok/s`)
-          : say("实时流式输出中…", "Streaming…");
-      }
     } else {
       reply?.remove();
-      liveMeta?.remove();
       if (!shimmer) body.insertAdjacentHTML("beforeend", geminiShimmer);
     }
   }

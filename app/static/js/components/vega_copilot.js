@@ -283,16 +283,6 @@
             }
           }
           col.appendChild(actions);
-        } else if (m.streaming && m.text && m.firstTokenAt) {
-          const live = document.createElement("div");
-          live.className = "vega-msg-actions";
-          const elapsed = Math.max(0.15, (performance.now() - m.firstTokenAt) / 1000);
-          const est = (m.tokenEvents || 0) / elapsed;
-          const spd = document.createElement("span");
-          spd.className = "vega-token-speed";
-          spd.textContent = est > 0.5 ? `~${est.toFixed(1)} tok/s` : say("流式输出中…", "Streaming…");
-          live.append(spd);
-          col.appendChild(live);
         }
         wrap.append(avatar, col);
         return wrap;
