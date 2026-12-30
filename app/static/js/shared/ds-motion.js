@@ -477,9 +477,9 @@
       if (native.value === value) return shut();
       clearTimeout(choiceTimer);
       native.value = value;
-      render();slide(menu).place();
+      sync();
+      shut(true);
       native.dispatchEvent(new Event("change", { bubbles: true }));
-      if(reduced())shut();else choiceTimer=setTimeout(shut,240);
     };
     button.addEventListener("click", () => (menu.hidden ? open() : shut()));
     button.addEventListener("keydown", (event) => {

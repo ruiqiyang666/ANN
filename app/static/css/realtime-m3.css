@@ -71,7 +71,9 @@ html[data-page="realtime"] body .topbar .ds-select {
   max-width: min(360px, 44vw);
 }
 html[data-page="realtime"] body .topbar .ds-select__button {
+  min-width: 184px;
   max-width: 100%;
+  justify-content: space-between;
   min-height: 40px;
   font-size: 14px;
 }

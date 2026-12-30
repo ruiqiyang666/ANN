@@ -66,7 +66,7 @@
     document.querySelector(".parameter-panel h2").textContent = say("现场读数", "Live readings");
     document.querySelector(".center-stage h2").textContent = say("实时推理流程", "Live inference");
     document.querySelector(".output-panel > .panel-head h2").textContent = say("模型输出", "Model outputs");
-    if (selectedModel === 'active') document.querySelector(".rul-readout span").textContent = say("预计剩余带电寿命", "Estimated energized life");
+    if (selectedModel === 'active' || selectedModel === 'plasmasurvnet_v1') document.querySelector(".rul-readout span").textContent = say("预计剩余带电寿命", "Estimated energized life");
     document.querySelector("[data-i18n=windowStageTitle]").textContent = say("现场趋势 · 最近 60 秒", "Live trend · last 60 seconds");
     $("fieldConnection").textContent = msg();
     $("fieldConnection").title = msgTitle();
@@ -104,7 +104,7 @@
     }
   }
 
-  function render() {
+  function render(inputsChanged = true) {
     window.P2Booth2.draw(boothSelected(),inference,connected);
     if (!readings.length) {
       labels();
@@ -119,7 +119,7 @@
       source, data_source: "kepware_live", inputs, fields,
       timestamp: displayStamp(observationStamp), window: { rows },
     };
-    inputView.setSample(instrument);
+    if (inputsChanged) inputView.setSample(instrument);
     const available=initialized&&connected&&inference.status==='ok';
     const result={...inference};
     if(!available){
@@ -143,17 +143,19 @@
     }
     labels();
     if(!boothSelected()) window.P2ProductionOutputs?.draw(sample, inferenceStatus());
-    inputView.render();
-    inputView.plot();
-    $("inputHealth").textContent = `${Object.values(inputs).filter(Number.isFinite).length} / 28`;
-    $("inputHealth").title = msg();
-    const byKey = new Map(readings.map((r) => [r.key, r]));
-    for (const button of document.querySelectorAll("[data-fields]")) {
-      button.title += "\n" + button.dataset.fields.split("|").map((key) => {
-        const row = byKey.get(key);
-        const age = row?.age_seconds;
-        return `${key} · ${age == null ? say("无更新时间", "No update timestamp") : say(`上次通知 ${age} 秒前`, `last notification ${age} s ago`)}`;
-      }).join("\n");
+    if (inputsChanged) {
+      inputView.render();
+      inputView.plot();
+      $("inputHealth").textContent = `${Object.values(inputs).filter(Number.isFinite).length} / 28`;
+      $("inputHealth").title = msg();
+      const byKey = new Map(readings.map((r) => [r.key, r]));
+      for (const button of document.querySelectorAll("[data-fields]")) {
+        button.title += "\n" + button.dataset.fields.split("|").map((key) => {
+          const row = byKey.get(key);
+          const age = row?.age_seconds;
+          return `${key} · ${age == null ? say("无更新时间", "No update timestamp") : say(`上次通知 ${age} 秒前`, `last notification ${age} s ago`)}`;
+        }).join("\n");
+      }
     }
   }
 
@@ -238,9 +240,16 @@
   model.options[0].value = "active";
   model.disabled = true;
   model.onchange = () => {
-    selectedModel=model.value;remember();inference={status:'warming_up',reason:'正在切换模型'};render();
+    selectedModel = model.value;
+    remember();
+    if (!['unpowered', 'offline', 'stalled'].includes(inference.status)) {
+      inference = { status: 'warming_up', reason: '正在切换模型' };
+    }
+    render(false);
     closeStream();
-    if (!openStream()) poll();
+    requestAnimationFrame(() => {
+      if (!closed && !openStream()) poll();
+    });
   };
   for (const button of document.querySelectorAll("[data-inspect]")) {
     button.onclick = () => {
