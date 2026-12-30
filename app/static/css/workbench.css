@@ -323,6 +323,28 @@ button.wb-end.is-active small { color: inherit; opacity: 0.86; }
 .wb-ev.is-in { background: var(--ds-surface-container-high); box-shadow: none; color: var(--ds-on-surface-muted); }
 .wb-legend .wb-ev { min-width: 0; width: 24px; height: 18px; margin-right: 7px; padding: 0; }
 
+.wb-lanes .col-divider { stroke: color-mix(in srgb, var(--ds-on-surface) 18%, transparent); stroke-width: 1; stroke-dasharray: 4 4; pointer-events: none; }
+.wb-lanes .col-bed.is-aux { fill: color-mix(in srgb, var(--ds-on-surface) 2.5%, transparent); stroke: color-mix(in srgb, var(--ds-on-surface) 13%, transparent); stroke-width: 1; stroke-dasharray: 4 4; }
+.wb-lanes .col-goal.is-aux { fill: var(--ds-outline); filter: none; opacity: 0.45; }
+.wb-lanes .col-track.is-aux { stroke-dasharray: 3 3; opacity: 0.7; }
+.wb-lanes .col-tier-bg { fill: color-mix(in srgb, var(--ds-series-1) 18%, transparent); stroke: color-mix(in srgb, var(--ds-series-1) 36%, transparent); stroke-width: 0.8; pointer-events: none; }
+.wb-lanes .col-tier-bg.is-aux { fill: transparent; stroke: color-mix(in srgb, var(--ds-on-surface) 22%, transparent); stroke-width: 0.9; stroke-dasharray: 2.5 2; }
+.wb-lanes text.col-tier { fill: var(--ds-series-1); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; pointer-events: none; }
+.wb-lanes text.col-tier.is-aux { fill: var(--ds-on-surface-muted); font-weight: 500; opacity: 0.88; }
+.wb-lanes text.col-name.is-aux { fill: var(--ds-on-surface-variant); font-weight: 500; }
+.wb-lanes text.col-empty { fill: var(--ds-on-surface-muted); font-size: 11px; opacity: 0.65; pointer-events: none; }
+.wb-table :is(th, td).is-aux-col { color: var(--ds-on-surface-muted); }
+.wb-table :is(th, td):nth-child(6).is-aux-col { border-left: 1px dashed var(--wb-line); padding-left: 12px; }
+.wb-table thead th.is-aux-col { opacity: 0.85; }
+.wb-head-l { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.wb-head-r { display: flex; align-items: center; gap: 8px; flex: none; }
+.wb-rec.is-empty { cursor: default; opacity: 0.72; }
+.wb-rec.is-empty:hover { background: transparent; }
+.wb-tier { display: inline-flex; align-items: center; margin-right: 6px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--ds-series-1) 14%, transparent); color: var(--ds-series-1); font: 600 10px/1.5 var(--ds-font-body); font-style: normal; vertical-align: middle; }
+.wb-tier.is-aux { background: color-mix(in srgb, var(--ds-on-surface) 8%, transparent); color: var(--ds-on-surface-muted); }
+.wb-out.is-aux { opacity: 0.88; }
+.wb-chips span.is-worst { background: color-mix(in srgb, var(--ds-warning) 16%, transparent); color: var(--ds-on-surface); }
+
 .wb-main.is-enter > * { animation: ds-shared-y-in var(--ds-dur-4) var(--ds-ease-out) both; }
 
 /* A narrow sheet: one column - the list in a window of its own height, then the field - and the record covers both. */
