@@ -68,15 +68,18 @@ def register_data_routes(app, runtime):
             loaded = app.state.real28 is not None
             booth2 = getattr(app.state.field_observer, "booth2", None)
             booth2_enabled = bool(getattr(booth2, "enabled", False))
+            model_loaded = loaded or booth2_enabled
+            adapter = getattr(booth2, "adapter", None)
+            adapter_name = getattr(adapter, "model_name", None) or ("booth2_live" if booth2_enabled else "real28")
             adapter_diag = booth2.adapter_runner.diagnostics() if getattr(booth2, "adapter_runner", None) is not None else None
-            meta = environment_meta("company", model_ready=loaded or booth2_enabled, model_name="booth2_live" if booth2_enabled else "real28")
+            meta = environment_meta("company", model_ready=model_loaded, model_name=adapter_name)
             return dict(
                 status='ok', local_only=True, mode='company_live', company_connected=True,
                 auth_enabled=auth_enabled, contract_version="dual_working_min_v1",
                 training=False, simulation_ready=False,
-                ready=bool(loaded and data['ready'] and current.get('observer', {}).get('healthy')
+                ready=bool(model_loaded and data['ready'] and current.get('observer', {}).get('healthy')
                            and current.get('inference', {}).get('status') not in ('error', 'stalled')),
-                model_ready=loaded, data_index=data, observer=current.get('observer'),
+                model_ready=model_loaded, data_index=data, observer=current.get('observer'),
                 collector_connected=current['connected'],
                 inference_status=current.get('inference', {}).get('status'),
                 missing_artifacts=[], progress=None, neural_training=None,
