@@ -343,10 +343,6 @@
       return;
     }
     const items = filteredCycles();
-    const srcLabel =
-      catalog.source === "site_history"
-        ? say("公司历史库", "Plant DB")
-        : say("本地导出", "Local export");
 
     if (!host.querySelector(".cycles-rail")) {
       host.innerHTML = `
@@ -366,7 +362,7 @@
       });
     }
 
-    host.querySelector("#cyclesCount").textContent = `${items.length}/${catalog.count} · ${srcLabel}`;
+    host.querySelector("#cyclesCount").textContent = `${items.length}/${catalog.count}`;
     const listEl = host.querySelector("#cyclesList");
     listEl.innerHTML = items
       .map(
