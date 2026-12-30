@@ -33,8 +33,8 @@ def _evaluate(*args):
     return predict_field(*args)
 
 
-def state(status, **more):
-    return dict(model_id=MODEL_ID, status=status, reason=REASONS[status], outputs=None, neural=None, features=[], **more)
+def state(status, model_id=MODEL_ID, **more):
+    return dict(model_id=model_id, status=status, reason=REASONS[status], outputs=None, neural=None, features=[], **more)
 
 
 class Booth2Live:
@@ -47,6 +47,17 @@ class Booth2Live:
             adapter = None
         self.adapter = adapter
         self.adapter_runner = IsolatedPredictorRunner(adapter) if adapter is not None else None
+        self.alt_adapters = {}
+        self.alt_runners = {}
+        if getattr(adapter, "model_name", "") == "PlasmaSurvNet v2.0":
+            try:
+                from inference.plasmasurvnet_adapter import PlasmaSurvNetV1Predictor
+
+                v1 = PlasmaSurvNetV1Predictor()
+                self.alt_adapters["plasmasurvnet_v1"] = v1
+                self.alt_runners["plasmasurvnet_v1"] = IsolatedPredictorRunner(v1)
+            except Exception:
+                logging.getLogger(__name__).debug("Optional PlasmaSurvNet v1.0 weights not mounted")
         self.enabled = self.adapter_runner is not None or (self.package / "delivery_config.json").is_file()
         self.lock = threading.Lock()
         self.executor = self.future = self.key = self.last = None
@@ -62,21 +73,44 @@ class Booth2Live:
             self.executor = None
         if self.adapter_runner is not None:
             self.adapter_runner.close()
+        for runner in self.alt_runners.values():
+            runner.close()
 
-    def current(self, sample, healthy):
+    def current(self, sample, healthy, model=MODEL_ID):
         fields = {v["key"]:v.get("value") for v in sample.get("values",[]) if v.get("quality")=="good"}
         gun = sample.get("gun_id")
         status = None
         if not healthy or not sample.get("connected"):
             status = "stalled" if not healthy else "offline"
         elif self.adapter_runner is not None:
+            if fields.get("Current") is None or fields.get("Power") is None:
+                return state("waiting_samples", model_id=model)
+            if fields["Current"] <= 100 or fields["Power"] <= 5:
+                return state("unpowered", model_id=model)
+            runner = self.alt_runners.get(model, self.adapter_runner)
             now_dt = datetime.now(BEIJING_TZ).replace(microsecond=0)
             rows = sample.get("window", {}).get("rows") or []
-            return self.adapter_runner.evaluate(
-                cycle_id=str(gun or "unknown"),
+            res = runner.evaluate(
+                cycle_id=str(gun or "live-cycle"),
                 as_of=now_dt,
                 recent_rows=rows,
             )
+            if isinstance(res, dict):
+                res = dict(res)
+                res["model_id"] = model
+                if res.get("status") == "ok":
+                    board = res.get("booth2") or {}
+                    v_min = (board.get("voltage") or {}).get("predicted_remaining_min")
+                    f_min = (board.get("feed") or {}).get("predicted_remaining_min")
+                    out = dict(res.get("outputs") or {})
+                    if isinstance(v_min, (int, float)):
+                        out.setdefault("rul_hours", round(float(v_min) / 60.0, 2))
+                        out.setdefault("voltage_remaining_min", float(v_min))
+                    if isinstance(f_min, (int, float)):
+                        out.setdefault("feed_remaining_min", float(f_min))
+                    res["outputs"] = out
+                    res.setdefault("timestamp", now_dt.isoformat())
+            return res
         elif not self.enabled or self.index is None:
             status = "model_unavailable"
         elif fields.get("Current") is None or fields.get("Power") is None:

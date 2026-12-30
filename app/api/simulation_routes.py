@@ -159,9 +159,62 @@ def register_simulation_routes(app, runtime):
         if local_mock is not None:
             return local_mock.config()
         from inference.model_interface import environment_meta
+        observer = getattr(app.state, "field_observer", None)
+        booth2 = getattr(observer, "booth2", None)
+        if observer is not None and getattr(booth2, "adapter_runner", None) is not None:
+            adapter = booth2.adapter
+            alt_adapters = getattr(booth2, "alt_adapters", {}) or {}
+            mode = getattr(app.state, "runtime_mode", "company")
+            meta = environment_meta(
+                mode,
+                model_ready=True,
+                model_name=getattr(adapter, "model_name", "PlasmaSurvNet v2.0"),
+                is_mock_model=False,
+            )
+            models = [
+                {
+                    "id": "booth2_display",
+                    "label": f"{adapter.model_name} · 双剩余工作时间",
+                    "label_en": f"{adapter.model_name} · Dual Working-Min",
+                    "clock_unit": "working_min",
+                },
+                *[
+                    {
+                        "id": mid,
+                        "label": pred.model_name,
+                        "label_en": pred.model_name,
+                        "desc": f"{getattr(pred, 'electrode_model_name', pred.model_name)} + {getattr(pred, 'feed_model_name', pred.model_name)}",
+                        "desc_en": f"{getattr(pred, 'electrode_model_name', pred.model_name)} + {getattr(pred, 'feed_model_name', pred.model_name)}",
+                        "group": "PlasmaSurvNet 系列",
+                        "group_en": "PlasmaSurvNet family",
+                        "selectable": True,
+                        "clock_unit": "working_min",
+                    }
+                    for mid, pred in alt_adapters.items()
+                ],
+            ]
+            return dict(
+                model_kind="real28",
+                prediction_ready=True,
+                booth2_display=True,
+                real28={
+                    "version": "dual_working_min_v1",
+                    "period": "Company Live (Kepware)",
+                    "neural": bool(getattr(adapter, "supports_neural", False)),
+                    "algorithms": {
+                        "voltage": getattr(adapter, "electrode_model_name", adapter.model_name),
+                        "feed": getattr(adapter, "feed_model_name", adapter.model_name),
+                    },
+                },
+                fields=REAL_FIELDS,
+                instrument_fields=REAL_FIELDS,
+                states=STATES,
+                simulation_ready=False,
+                models=models,
+                **meta,
+            )
         if replay is not None:
-            observer = getattr(app.state, "field_observer", None)
-            extra = {"booth2_display": True} if getattr(getattr(observer, "booth2", None), "enabled", False) else {}
+            extra = {"booth2_display": True} if getattr(booth2, "enabled", False) else {}
             mode = getattr(app.state, "runtime_mode", "company" if observer is not None else "local_replay")
             meta = environment_meta(mode, model_ready=True, model_name="booth2_live" if extra else "real28")
             return dict(

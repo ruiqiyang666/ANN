@@ -110,7 +110,7 @@
         group: say(m.group || "PlasmaSurvNet 系列", m.group_en || m.group || "PlasmaSurvNet family"),
       });
     }
-    if (d.booth2_display && document.documentElement.dataset.fieldLive === 'true' && !(d.local_replay && realName)) {
+    if (d.booth2_display && document.documentElement.dataset.fieldLive === 'true' && !realName) {
       extra.push({id:'booth2_display', label:say('Booth2 电压与送粉 · 双剩余工作时间','Booth2 voltage & feed · Working min'),
         desc:say('距下一件低压与送粉越界产品开工的剩余带电工作分钟','Remaining working minutes to next low-voltage and feed anomaly'), group:say('双输出模型接口','Dual-output interface')});
     }

@@ -263,12 +263,18 @@ class FieldObserver:
             result['models'] = {key: waiting('stalled', reason)
                                 for key in (self.models.ids() if self.models else [])}
         available = ["active", *(self.models.ids() if self.models else [])]
+        for alt_id in getattr(self.booth2, "alt_runners", {}).keys():
+            if alt_id not in available:
+                available.append(alt_id)
         if self.booth2.enabled:
             available.append("booth2_display")
         result["available_models"] = available
         result["model_id"] = model
-        if model == "booth2_display":
-            result["inference"] = self.booth2.current(result, healthy)
+        if model == "booth2_display" or (
+            self.booth2.adapter_runner is not None
+            and (model == "active" or model in getattr(self.booth2, "alt_runners", {}))
+        ):
+            result["inference"] = self.booth2.current(result, healthy, model=model)
         elif model != "active":
             result["inference"] = dict(result.get("models", {}).get(model, waiting("model_unavailable", "此模型没有可用的现场推理权重")))
             key = 'electrode' if model == 'electrode' else 'life'

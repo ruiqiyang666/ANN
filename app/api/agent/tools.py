@@ -1166,8 +1166,18 @@ class AgentTools(AnalysisTools):
                 *[{"id": mid, "name": getattr(p, "model_name", mid)} for mid, p in alt.items()],
             ]
         elif observer is not None:
-            chosen = model if model in ("active", "booth2_display", "electrode", "life") else "booth2_display"
+            alt = getattr(getattr(observer, "booth2", None), "alt_runners", None) or {}
+            has_adapter = getattr(getattr(observer, "booth2", None), "adapter_runner", None) is not None
+            default_id = "active" if has_adapter else "booth2_display"
+            chosen = model if (model in ("active", "booth2_display", "electrode", "life") or model in alt) else default_id
             snap = observer.snapshot(chosen)
+            if has_adapter:
+                ad = observer.booth2.adapter
+                alt_ad = getattr(observer.booth2, "alt_adapters", None) or {}
+                available_models = [
+                    {"id": "active", "name": getattr(ad, "model_name", "active")},
+                    *[{"id": mid, "name": getattr(p, "model_name", mid)} for mid, p in alt_ad.items()],
+                ]
         if snap is not None:
             inf = snap.get("inference") or {}
             board = inf.get("booth2") or {}
@@ -1209,6 +1219,10 @@ class AgentTools(AnalysisTools):
             if local_mock is not None:
                 alt = getattr(local_mock, "alt_predictors", None) or {}
                 pred = alt.get(snap.get("model_id"), local_mock.predictor)
+                active_model_name = getattr(pred, "model_name", None)
+            elif observer is not None and getattr(getattr(observer, "booth2", None), "adapter", None) is not None:
+                alt_ad = getattr(observer.booth2, "alt_adapters", None) or {}
+                pred = alt_ad.get(snap.get("model_id"), observer.booth2.adapter)
                 active_model_name = getattr(pred, "model_name", None)
             if not active_model_name:
                 active_model_name = (snap.get("model") or {}).get("name") or snap.get("model_id")
