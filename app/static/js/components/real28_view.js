@@ -141,18 +141,21 @@
   function gauge(o) {
     const svg = $("gaugeCanvas"), cx = 160, cy = 119, r = 91;
     const point = (hours, radius) => { const a = Math.PI + (hours / 48) * Math.PI; return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius]; };
-    const band = (from, to, color, width) => {
-      const a = point(from, r), b = point(to, r);
-      return `<path d="M ${a.join(" ")} A ${r} ${r} 0 0 1 ${b.join(" ")}" fill="none" stroke="${P2.color(color)}" stroke-width="${width}"/>`;
+    const band = (from, to, color, width, radius = r, opacity = 1) => {
+      if (to <= from) return "";
+      const a = point(from, radius), b = point(to, radius);
+      return `<path d="M ${a.join(" ")} A ${radius} ${radius} 0 0 1 ${b.join(" ")}" fill="none" stroke="${P2.color(color)}" stroke-width="${width}" stroke-linecap="butt"${opacity < 1 ? ` opacity="${opacity}"` : ""}/>`;
     };
-    // Neutral track plus the model's own 10–90 % span: no validated severity bands exist.
     const ticks = [0, 12, 24, 36, 48].map((value) => {
       const a = point(value, r + 10), b = point(value, r + 15), label = point(value, r + 27);
       return `<path d="M ${a.join(" ")} L ${b.join(" ")}" stroke="${P2.color("--line-strong")}" stroke-width="1"/>` +
         `<text x="${label[0]}" y="${label[1] + 3}" fill="${P2.color("--muted")}" font-size="18" text-anchor="middle">${value}</text>`;
     }).join("");
     const interval = o?.rul_interval_hours;
-    const span = Array.isArray(interval) ? band(Math.min(48, interval[0]), Math.min(48, Math.max(interval[0], interval[1])), "--line-strong", 7) : "";
+    // Draw the confidence interval on a dedicated inner track so it never punches a gray hole through the colored arc.
+    const span = Array.isArray(interval)
+      ? band(Math.min(48, Math.max(0, interval[0])), Math.min(48, Math.max(interval[0], interval[1])), "--text", 3.5, r - 11, 0.55)
+      : "";
     const value = Number.isFinite(o?.rul_hours) ? Math.min(48, Math.max(0, o.rul_hours)) : null;
     const angle = Math.PI + ((value ?? 0) / 48) * Math.PI, tip = point(value ?? 0, r - 12);
     const dx = -Math.sin(angle) * 3, dy = Math.cos(angle) * 3;
