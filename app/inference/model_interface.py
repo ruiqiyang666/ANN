@@ -463,8 +463,8 @@ def environment_meta(
         "company": {
             "id": "company",
             "live_company": True,
-            "zh": "公司现场 · 只读",
-            "en": "Company live · Read-only",
+            "zh": "",
+            "en": "",
             "tone": "live",
         },
         "local_replay": {

@@ -50,7 +50,7 @@
 .quality-empty { color:var(--muted); padding:28px 0; font-size:14px; text-align:center; }
 .quality-pages { flex:none; display:flex; align-items:center; justify-content:space-between; padding:10px 22px; border-top:1px solid var(--line); font-size:13px; font-variant-numeric:tabular-nums; }
 .quality-pages button { min-width:38px; min-height:34px; }
-@media(max-width:1180px) { .quality-lead strong { display:none; } }
+@media(max-width:1360px) { .quality-lead strong { display:none; } .quality-lead { padding:0 10px; } #qualitySummary { padding:0 10px 0 2px; } }
 @media(max-width:800px) {
   .data-quality { height:36px; padding:2px; }
   .quality-lead { min-height:30px; padding:0 8px; }

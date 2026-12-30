@@ -48,8 +48,9 @@
   const isLocalMock = () => document.documentElement.dataset.localReplay === "true";
   const msg = () => {
     if (!connected) return say("采集连接暂不可用", "Collector unavailable");
-    if (config?.environment) {
-      return say(config.environment.zh, config.environment.en);
+    const envText = config?.environment ? say(config.environment.zh, config.environment.en) : "";
+    if (envText) {
+      return envText;
     }
     return isLocalMock()
       ? say("本地模拟测试 · 非现场", "Local mock · Not live")

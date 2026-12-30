@@ -334,13 +334,12 @@
       root.dataset.streamState = current.status;
       const envBadge = state.config?.environment;
       const modelBadge = state.config?.model;
-      const badgeLabel = envBadge
-        ? (lang === "en" ? envBadge.en : envBadge.zh) +
-          (modelBadge ? " · " + (lang === "en" ? modelBadge.en : modelBadge.zh) : "")
-        : primary.statusText;
+      const envText = envBadge ? (lang === "en" ? envBadge.en : envBadge.zh) : "";
+      const modelText = modelBadge ? (lang === "en" ? modelBadge.en : modelBadge.zh) : "";
+      const badgeLabel = [envText, modelText].filter(Boolean).join(" · ") || primary.statusText;
       text("systemStatus", primary.stale ? primary.statusText : badgeLabel);
       $("systemStatus").dataset.state = primary.stale ? "error" : envBadge?.live_company ? "ready" : "partial";
-      $("systemStatus").hidden = !primary.stale && !envBadge;
+      $("systemStatus").hidden = !primary.stale && !envText && !modelText;
       $("equipmentPause").hidden = !primary.stale;
       $("overviewError").hidden = !state.error;
       text(

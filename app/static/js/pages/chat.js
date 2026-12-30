@@ -748,10 +748,18 @@
       (connected ? `${models.length} 个本地模型可用` : "请启动本地 Ollama 后重新检查。");
     const current = $("chatModel").value,
       preferred = localStorage.getItem(MODEL_KEY);
-    const profiles = s.model_profiles || [];
+    const rawProfiles = s.model_profiles;
+    const profileOf = (m) =>
+      Array.isArray(rawProfiles)
+        ? rawProfiles.find((x) => x.name === m)
+        : rawProfiles && typeof rawProfiles === "object"
+          ? rawProfiles[m]
+          : null;
     const formatModel = (m) => {
-      const p = profiles.find((x) => x.name === m);
-      return p?.parameter_size ? `${m} (${p.parameter_size}${p.quantization ? " " + p.quantization : ""})` : m;
+      const p = profileOf(m);
+      const size = p?.parameter_size || (Number.isFinite(p?.params_b) ? `${p.params_b}B` : "");
+      const quant = p?.quantization || p?.quant || "";
+      return size ? `${m} (${size}${quant ? " " + quant : ""})` : m;
     };
     $("chatModel").innerHTML = models.length
       ? `<option value="auto">${e(say("智能路由（快/深自动）", "Auto router (Fast/Deep)"))}</option>` +

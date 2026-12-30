@@ -70,7 +70,7 @@
       lifeState: text("待预测", "Pending"),
       lifeHint: "",
       lifeLabel: text("电极剩余带电时间", "Remaining electrode life"),
-      source: config?.environment ? text(config.environment.zh, config.environment.en) : text("实时监测", "Live monitoring"),
+      source: (config?.environment && text(config.environment.zh, config.environment.en)) || text("实时监测", "Live monitoring"),
       sample: String(snapshot?.timestamp || "").replace("T", " ").slice(0, 19),
       numericLife: null,
       modelName: config?.model ? text(config.model.zh, config.model.en) : text("双剩余工作时间接口", "Dual working-time interface"),
