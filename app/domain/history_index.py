@@ -230,23 +230,30 @@ class Conflict(Exception):
 
 
 class HistoryIndex:
-    def __init__(self, path, archive_key="plasma2-a", source_epoch="1", equipment_key="booth2-plasma2"):
+    def __init__(self, path, archive_key="plasma2-a", source_epoch="1", equipment_key="booth2-plasma2", read_only=False):
         self.path = Path(path)
         self.archive_key, self.source_epoch, self.equipment_key = archive_key, source_epoch, equipment_key
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.connect(write=True) as db:
-            built = db.execute("PRAGMA user_version").fetchone()[0]
-            if built not in (0, SCHEMA_VERSION) or (built == 0 and db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()[0]):
-                # The index is a rebuildable copy: an old layout is set aside by hand, never converted silently.
-                raise RuntimeError(f"History index {self.path} has layout {built}, this version writes layout {SCHEMA_VERSION}: move the file away to rebuild it")
-            db.executescript(SCHEMA)
-            db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-            db.execute("INSERT OR IGNORE INTO ingest_cursor (archive_key, committed_history_id) VALUES (?, 0)", (archive_key,))
+        self.read_only = bool(read_only)
+        if not self.read_only:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.connect(write=True) as db:
+                built = db.execute("PRAGMA user_version").fetchone()[0]
+                if built not in (0, SCHEMA_VERSION) or (built == 0 and db.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()[0]):
+                    # The index is a rebuildable copy: an old layout is set aside by hand, never converted silently.
+                    raise RuntimeError(f"History index {self.path} has layout {built}, this version writes layout {SCHEMA_VERSION}: move the file away to rebuild it")
+                db.executescript(SCHEMA)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                db.execute("INSERT OR IGNORE INTO ingest_cursor (archive_key, committed_history_id) VALUES (?, 0)", (archive_key,))
 
     @contextmanager
     def connect(self, write=False):
         """A connection of its own for every caller; closed on exit. Readers cannot write."""
-        db = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        if self.read_only and write:
+            raise RuntimeError("HistoryIndex is opened read-only")
+        if self.read_only:
+            db = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=30, isolation_level=None)
+        else:
+            db = sqlite3.connect(self.path, timeout=30, isolation_level=None)
         try:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA foreign_keys = ON")

@@ -213,8 +213,44 @@ def read_key(env=os.environ):
     return (env.get("PHASE2_HISTORY_API_KEY") or "").strip()
 
 
+class _ReadOnlyHistorySync:
+    """Zero-write reader adapter over a live WAL SQLite history index maintained by another process."""
+
+    def __init__(self, index: HistoryIndex, interval: float = 5.0):
+        self.index = index
+        self.interval = float(interval)
+
+    @property
+    def state(self) -> dict:
+        s = self.index.summary()
+        return dict(
+            status="caught_up",
+            detail="read-only WAL view",
+            source_max_id=s.get("source_max_id") or s.get("committed_history_id"),
+            last_success_ms=s.get("last_success_ms"),
+        )
+
+    def start(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
 def from_environment(index_root, env=os.environ):
-    """(index, sync) when the plant history API is configured, else None. Raises on a half-made configuration."""
+    """(index, sync) when the plant history API or read-only WAL index is configured, else None."""
+    ro_path = (env.get("PHASE2_HISTORY_READONLY_PATH") or "").strip()
+    if ro_path:
+        p = Path(ro_path)
+        if not p.is_file():
+            raise RuntimeError(f"PHASE2_HISTORY_READONLY_PATH not found: {ro_path}")
+        index = HistoryIndex(
+            p,
+            archive_key=env.get("PHASE2_HISTORY_ARCHIVE_KEY", "plasma2-a"),
+            source_epoch=env.get("PHASE2_HISTORY_SOURCE_EPOCH", "1"),
+            read_only=True,
+        )
+        return index, _ReadOnlyHistorySync(index, interval=float(env.get("PHASE2_HISTORY_SYNC_SECONDS", "5")))
     url = (env.get("PHASE2_HISTORY_API_URL") or "").strip()
     if not url:
         return None
