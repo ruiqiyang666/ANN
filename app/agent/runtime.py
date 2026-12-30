@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any, Iterator
 
@@ -13,6 +14,7 @@ from api.agent.intent_router import route_initial_query
 
 MAX_ROUNDS = 6
 MAX_TOOL_CALLS = 10
+_REF_TAG_RE = re.compile(r"[ \t]*\[(?:E|KB)\d+(?:\s*[,，、]\s*(?:E|KB)?\d+)*\](?!\()", flags=re.I)
 
 
 class AgentRunner:
@@ -47,6 +49,7 @@ class AgentRunner:
         total_calls = 0
         generated_tokens = 0
         generation_seconds = 0.0
+        first_token_seconds: float | None = None
         revised = False
 
         def _run_tool_batch(queries: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
@@ -95,10 +98,68 @@ class AgentRunner:
             messages.append({"role": "assistant", "content": "", "tool_calls": tool_call_msgs})
             messages.extend(tool_resp_msgs)
 
-        def _invoke_model(use_tools: bool) -> tuple[str, list[dict[str, Any]]]:
-            nonlocal generated_tokens, generation_seconds
+        def _invoke_model_stream(use_tools: bool) -> Iterator[dict[str, Any]]:
+            """Stream LLM tokens live to the client while collecting raw text & tool calls."""
+            nonlocal generated_tokens, generation_seconds, first_token_seconds
             text_parts: list[str] = []
             tool_calls: list[dict[str, Any]] = []
+            stream_buf = ""
+            in_think = False
+            emitted_think = False
+            emitted_any = False
+
+            def _drain(flush: bool = False) -> list[dict[str, Any]]:
+                nonlocal stream_buf, in_think, emitted_think, emitted_any, first_token_seconds
+                out: list[dict[str, Any]] = []
+                while stream_buf:
+                    if in_think:
+                        end_idx = stream_buf.lower().find("</think>")
+                        if end_idx == -1:
+                            stream_buf = stream_buf[-8:] if len(stream_buf) > 8 else stream_buf
+                            break
+                        stream_buf = stream_buf[end_idx + 8 :]
+                        in_think = False
+                        continue
+                    low = stream_buf.lower()
+                    t_idx = low.find("<think>")
+                    if t_idx != -1:
+                        before = stream_buf[:t_idx]
+                        stream_buf = stream_buf[t_idx + 7 :]
+                        in_think = True
+                        if not emitted_think:
+                            emitted_think = True
+                            out.append({"type": "thinking"})
+                        if before:
+                            cleaned = _REF_TAG_RE.sub("", before)
+                            if cleaned:
+                                if first_token_seconds is None:
+                                    first_token_seconds = round(time.monotonic() - started, 2)
+                                emitted_any = True
+                                out.append({"type": "token", "text": cleaned})
+                        continue
+                    if not flush:
+                        hold = len(stream_buf)
+                        lt = stream_buf.rfind("<")
+                        if lt != -1 and len(stream_buf) - lt < 8 and "<think>".startswith(low[lt:]):
+                            hold = min(hold, lt)
+                        lb = stream_buf.rfind("[")
+                        if lb != -1 and "]" not in stream_buf[lb:] and len(stream_buf) - lb < 20:
+                            hold = min(hold, lb)
+                        if hold == 0:
+                            break
+                        piece = stream_buf[:hold]
+                        stream_buf = stream_buf[hold:]
+                    else:
+                        piece = stream_buf
+                        stream_buf = ""
+                    cleaned = _REF_TAG_RE.sub("", piece)
+                    if cleaned:
+                        if first_token_seconds is None:
+                            first_token_seconds = round(time.monotonic() - started, 2)
+                        emitted_any = True
+                        out.append({"type": "token", "text": cleaned})
+                return out
+
             for chunk in self.provider.chat_stream(
                 model,
                 messages,
@@ -106,28 +167,54 @@ class AgentRunner:
                 think=think,
                 job=job,
             ):
+                if chunk.get("thinking") and not emitted_think:
+                    emitted_think = True
+                    yield {"type": "thinking"}
                 if chunk.get("text"):
-                    text_parts.append(chunk["text"])
+                    piece = chunk["text"]
+                    text_parts.append(piece)
+                    if not tool_calls:
+                        stream_buf += piece
+                        for ev in _drain(flush=False):
+                            yield ev
                 if chunk.get("tool_calls"):
                     tool_calls.extend(chunk["tool_calls"])
                 if chunk.get("done"):
                     generated_tokens += int(chunk.get("eval_count") or 0)
                     generation_seconds += float(chunk.get("eval_duration") or 0) / 1e9
-            return "".join(text_parts), tool_calls
+            if not tool_calls:
+                for ev in _drain(flush=True):
+                    yield ev
+            yield {
+                "type": "_model_result",
+                "text": "".join(text_parts),
+                "tool_calls": tool_calls,
+                "emitted": emitted_any,
+            }
 
         # 1. Proactive deterministic pre-fetch (single or parallel batch)
         if initial_queries:
             yield from _run_tool_batch(initial_queries)
 
-        # 2. Standard ReAct / Tool-Use execution loop
+        # 2. Standard ReAct / Tool-Use execution loop with direct token streaming
         final_text = ""
+        streamed_final = False
         for _round in range(MAX_ROUNDS):
             if job:
                 job.check()
             allow_tools = total_calls < MAX_TOOL_CALLS
-            raw_text, calls = _invoke_model(use_tools=allow_tools)
+            raw_text, calls, emitted_any = "", [], False
+            for ev in _invoke_model_stream(use_tools=allow_tools):
+                if ev.get("type") == "_model_result":
+                    raw_text = ev["text"]
+                    calls = ev["tool_calls"]
+                    emitted_any = bool(ev["emitted"])
+                else:
+                    yield ev
 
             if calls and allow_tools:
+                if emitted_any:
+                    yield {"type": "retract"}
                 parsed = []
                 for c in calls:
                     fn = c.get("function") or {}
@@ -148,11 +235,12 @@ class AgentRunner:
                     if total_calls > prev_total:
                         continue
 
-            # No further tool calls: run silent guardrails BEFORE emitting to client (zero UI flash!)
+            # No further tool calls: run guardrails; retract/revise only when a correction is actually needed
             check = verify_response(raw_text, ledger, had_tools=total_calls > 0, question=history[-1]["content"])
 
-            # Silent recovery when a small local model talks about calling tools instead of actually calling them
             if check["needs_tools_recovery"] and allow_tools and _round < MAX_ROUNDS - 1:
+                if emitted_any:
+                    yield {"type": "retract"}
                 routed = route_initial_query(self.app, history[-1]["content"]) if self.app is not None else None
                 if routed:
                     yield from _run_tool_batch([routed])
@@ -167,30 +255,43 @@ class AgentRunner:
                 revised = True
                 continue
 
-            # One silent correction pass if numeric grounding / causal / tool-name guardrail tripped
             if not check["ok"]:
+                if emitted_any:
+                    yield {"type": "revise"}
                 messages.append({"role": "assistant", "content": check["text"] or raw_text})
                 messages.append({"role": "user", "content": build_correction_prompt(check)})
-                corrected_raw, _ = _invoke_model(use_tools=False)
+                corrected_raw, corrected_emitted = "", False
+                for ev in _invoke_model_stream(use_tools=False):
+                    if ev.get("type") == "_model_result":
+                        corrected_raw = ev["text"]
+                        corrected_emitted = bool(ev["emitted"])
+                    else:
+                        yield ev
                 corrected = verify_response(corrected_raw, ledger, had_tools=total_calls > 0, question=history[-1]["content"])
                 final_text = corrected["text"] or check["text"]
+                streamed_final = corrected_emitted and bool(corrected["text"])
                 revised = True
             else:
                 final_text = check["text"]
+                streamed_final = emitted_any
             break
 
         final_text = sanitize_output(final_text)
         if not final_text:
+            if streamed_final:
+                yield {"type": "retract"}
             final_text = "未能从当前工具结果中生成有效回复，请尝试换一种问法或指定具体时间段。"
+            streamed_final = False
 
         # Store captured tool context back on context dict for SessionStore persistence
         session_ctx = self.registry.extract_session_context(all_results)
         if session_ctx:
             context["session_tool_context"] = session_ctx
 
-        yield {"type": "token", "text": final_text}
+        if not streamed_final:
+            yield {"type": "token", "text": final_text}
         elapsed = round(time.monotonic() - started, 2)
-        tps = round(generated_tokens / generation_seconds, 1) if generation_seconds > 0 else None
+        tps = round(generated_tokens / generation_seconds, 1) if generation_seconds > 0 and generated_tokens > 0 else None
         yield {
             "type": "done",
             "model": model,
@@ -198,6 +299,8 @@ class AgentRunner:
             "tool_calls": total_calls,
             "revised": revised,
             "seconds": elapsed,
+            "first_token_seconds": first_token_seconds,
+            "tokens": generated_tokens or None,
             "tokens_per_second": tps,
             "verification": {"ok": True, "unverified": [], "causal": []},
         }
