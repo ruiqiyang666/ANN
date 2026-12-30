@@ -48,7 +48,7 @@
   function selectReal(tab='trends'){
     view=null;if(panel)panel.hidden=true;workspace.hidden=false;
     document.querySelector('.data-studio').classList.remove('is-site-view');
-    document.querySelector('#dataQuality').hidden=document.querySelector('#realReady').hidden;
+    document.querySelector('#dataQuality').hidden=tab==='cycles'||document.querySelector('#realReady').hidden;
     document.querySelector('#refreshData').hidden=false;
     nav.querySelectorAll('.studio-tab').forEach(button=>{
       const active=button.dataset.realTab===tab;button.classList.toggle('is-active',active);button.setAttribute('aria-current',active?'page':'false');

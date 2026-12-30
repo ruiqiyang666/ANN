@@ -49,26 +49,28 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
         mode = "company" if (suite and os.environ.get("PHASE2_FIELD_LIVE") == "1") else "local_replay"
     app.state.runtime_mode = mode
     app.state.local_mock = None
-    portal_assets = PortalAssets(ROOT)
+    dev_reload = (mode != "company") or (os.environ.get("PHASE2_DEV_RELOAD") == "1")
+    portal_assets = PortalAssets(ROOT, watch_mtime=dev_reload)
     portal_document = None
     data_documents = {}
 
     def data_page(name):
-        if name not in data_documents:
+        if dev_reload or name not in data_documents:
             document = (ROOT / 'static' / name).read_text(encoding='utf-8')
             if history is not None and name == 'real-data.html':
                 document = document.replace('data-page="real-data"', 'data-page="real-data" data-site-history="true"', 1)
             data_documents[name] = portal_assets.render(document)
-        return HTMLResponse(data_documents[name])
+        return HTMLResponse(data_documents[name], headers={"Cache-Control": "no-store"} if dev_reload else None)
 
     @app.get('/static/portal-assets/{name}', include_in_schema=False)
     def portal_asset(name: str):
         if name not in portal_assets.bundles and suite:
             # A worker may receive an asset before it has served the page itself.
             suite_page()
-        if name not in portal_assets.bundles and history is not None:
+        if name not in portal_assets.bundles:
             data_page('real-data.html')
-            data_page('site-data.html')
+            if history is not None:
+                data_page('site-data.html')
         payload = portal_assets.bundles.get(name)
         if payload is None:
             raise HTTPException(404)
@@ -285,7 +287,7 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
 
     def suite_page():
         nonlocal portal_document
-        if portal_document is not None:
+        if not dev_reload and portal_document is not None:
             return HTMLResponse(portal_document)
         # The unified dashboard opens on the launch stage and names the stream it shows,
         # so recorded or mock readings are labelled as such from the first paint.
@@ -308,7 +310,7 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
             document = document.replace(marker,
                 '<script defer src="/static/js/components/model_launch.js"></script>\n    ' + marker, 1)
         portal_document = portal_assets.render(document.replace('data-page="portal"', marks, 1))
-        return HTMLResponse(portal_document)
+        return HTMLResponse(portal_document, headers={"Cache-Control": "no-store"} if dev_reload else None)
 
     if history is not None:
         from api.history_routes import register_history_routes
@@ -322,6 +324,7 @@ def create_app(output, real_data=None, *, demo=False, index_output=None, real28=
         app.add_api_route("/data/site", lambda: data_page('site-data.html'), methods=["GET"], include_in_schema=False)
         app.add_api_route("/data/offline", lambda: data_page('real-data.html'), methods=["GET"], include_in_schema=False)
     else:
+        app.add_api_route("/data/", lambda: data_page('real-data.html'), methods=["GET"], include_in_schema=False)
         @app.get("/api/site/status")
         def site_status_unavailable():
             return {

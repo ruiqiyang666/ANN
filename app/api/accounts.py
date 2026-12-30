@@ -15,7 +15,7 @@ READ_PATHS = {
     '/api/real/sources', '/api/real/monitor', '/api/real/status', '/api/real/overview',
     '/api/real/series', '/api/real/analysis', '/api/real/anomalies', '/api/real/highlights',
     '/api/real/events', '/api/real/data-quality', '/api/real/annotation-rules',
-    '/api/real/annotated-events', '/api/real/files', '/api/real/sample', '/api/real/field-snapshot', '/api/real/stream',
+    '/api/real/annotated-events', '/api/real/files', '/api/real/sample', '/api/real/field-snapshot', '/api/real/stream', '/api/real/gun-cycles',
     '/api/site/status', '/api/site/gun-records', '/api/site/overview', '/api/site/series',
     '/api/site/events', '/api/site/quality', '/api/site/sources', '/api/simulation/config',
     '/api/agent/status', '/api/agent/readiness', '/api/agent/briefing', '/api/agent/kb', '/api/chat/status',
@@ -39,7 +39,7 @@ def required(path, method):
         return 'ai.use'
     if (path == '/api/agent/sessions' or path.startswith('/api/agent/sessions/')) and method in ['GET', 'DELETE']:
         return 'ai.use'
-    if method in ['GET', 'HEAD'] and (path in READ_PATHS or path.startswith('/api/portal-health/')):
+    if method in ['GET', 'HEAD'] and (path in READ_PATHS or path.startswith(('/api/portal-health/', '/api/real/gun-cycles/'))):
         return 'data.read'
     # Existing writes ingest data or alter simulation state; only the developer has these.
     if path.startswith(('/api/', '/workbench/api/')):

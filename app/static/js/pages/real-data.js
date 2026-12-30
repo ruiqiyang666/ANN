@@ -45,6 +45,7 @@
     $("parameterSearch").placeholder = say("搜索参数", "Search parameters");
     for (const [id, zh, en] of [["parameterSearch", "搜索参数", "Search parameters"], ["parameterOpener", "选择参数", "Select parameter"], ["rangeOpener", "选择时间段", "Choose a time range"], ["realStart", "起始时间", "Start time"], ["windowDuration", "时间跨度", "Time span"], ["previousRange", "上一时间段", "Previous time window"], ["nextRange", "下一时间段", "Next time window"], ["realTimeline", "采集时间轴，拖动选择时间段，左右方向键切换时段", "Recording timeline. Drag to select; use left and right arrows to move the time range."]]) $(id).setAttribute("aria-label", say(zh, en));
     quality.render();
+    window.P2GunCycles?.refreshThemeOrLang();
     if (!overview) return;
     renderFields(); renderLabels(); renderLanes(); renderEvents(); renderRules(); updateTimeline(); schedulePlot();
   }
@@ -499,11 +500,26 @@
   }
   function show(next, keepOffset = false) {
     if (next === "anomalies" && eventReturn) return returnToEvents();
-    tab = next === "anomalies" ? "anomalies" : "trends";
+    tab = next === "anomalies" ? "anomalies" : next === "cycles" ? "cycles" : "trends";
     requestedTab=tab;
+    const isCycles = tab === "cycles";
+    if ($("cyclesView")) $("cyclesView").hidden = !isCycles;
+    if (isCycles) {
+      $("indexStatus").hidden = true;
+      $("realReady").hidden = true;
+      $("dataQuality").hidden = true;
+    } else {
+      $("indexStatus").hidden = !!overview;
+      $("realReady").hidden = !overview;
+      $("dataQuality").hidden = !overview || document.querySelector('.data-workspace').hidden;
+    }
     $("signalView").hidden = tab !== "trends"; $("eventsView").hidden = tab !== "anomalies";
     $("plotControls").hidden = tab !== "trends"; $("eventControls").hidden = tab !== "anomalies";
     document.querySelectorAll("[data-real-tab]").forEach((button) => { const active = !document.querySelector('.data-workspace').hidden && button.dataset.realTab === tab; button.classList.toggle("is-active", active); button.setAttribute("aria-current", active ? "page" : "false"); });
+    if (isCycles) {
+      try { sessionStorage.setItem('phase2DataTab', 'cycles'); } catch {}
+      return window.P2GunCycles?.open();
+    }
     if (overview) { renderFields(); return load({reuse:true}); }
     return ensureReady();
   }
@@ -565,7 +581,7 @@
         onSelect: (a, b) => { if (setRange(a, b)) { offset = 0; load(); } },
       });
       $("realStart").min = overview.start; $("realStart").max = overview.end;
-      $("indexStatus").hidden = true; $("realReady").hidden = false; $("dataQuality").hidden = document.querySelector('.data-workspace').hidden; translate();
+      $("indexStatus").hidden = true; $("realReady").hidden = tab === "cycles"; $("dataQuality").hidden = tab === "cycles" || document.querySelector('.data-workspace').hidden; translate();
       if(pendingExplore){const pending=pendingExplore;pendingExplore=null;await explore(pending.nextStart,pending.nextEnd,pending.keys);return;}
       await show(requestedTab||new URLSearchParams(location.search).get("view")||sessionStorage.getItem('phase2DataTab')||tab);
     } catch {

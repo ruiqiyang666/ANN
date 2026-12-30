@@ -228,4 +228,28 @@ def register_real_routes(app, output, source=None):
             },
         )
 
+    from domain.gun_cycles import GunCycleService
+
+    history_pair = getattr(app.state, "history", None)
+    gun_cycles = GunCycleService(
+        history_index=history_pair[0] if history_pair else None,
+        real_store=store,
+    )
+    app.state.gun_cycles = gun_cycles
+
+    @app.get("/api/real/gun-cycles")
+    def list_gun_cycles():
+        return gun_cycles.catalog()
+
+    @app.get("/api/real/gun-cycles/{cycle_id}/series")
+    def gun_cycle_series(
+        cycle_id: str,
+        clock: Literal["energized", "calendar"] = "energized",
+        points: int = Query(420, ge=60, le=800),
+    ):
+        try:
+            return gun_cycles.series(cycle_id, clock=clock, points=points)
+        except KeyError:
+            raise HTTPException(404, f"未找到喷枪周期 {cycle_id}")
+
     return store

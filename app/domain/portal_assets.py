@@ -7,8 +7,9 @@ from urllib.parse import urlsplit
 
 
 class PortalAssets:
-    def __init__(self, root):
+    def __init__(self, root, *, watch_mtime=True):
         self.root = Path(root)
+        self.watch_mtime = bool(watch_mtime)
         self.bundles = {}
         self._versions = {}
 
@@ -23,13 +24,20 @@ class PortalAssets:
 
     def version(self, url):
         path = urlsplit(url).path
-        if path not in self._versions:
-            file = self._file(url)
-            if not file.is_file():
-                return path
-            digest = hashlib.sha256(file.read_bytes()).hexdigest()[:16]
-            self._versions[path] = path + '?h=' + digest
-        return self._versions[path]
+        cached = self._versions.get(path)
+        if cached is not None and not self.watch_mtime:
+            return cached[2]
+        file = self._file(url)
+        if not file.is_file():
+            return path
+        st = file.stat()
+        sig = (st.st_mtime_ns, st.st_size)
+        if cached is not None and cached[0] == sig[0] and cached[1] == sig[1]:
+            return cached[2]
+        digest = hashlib.sha256(file.read_bytes()).hexdigest()[:16]
+        stamped = path + '?h=' + digest
+        self._versions[path] = (sig[0], sig[1], stamped)
+        return stamped
 
     def stamp_urls(self, document):
         """Append content-derived SHA-256 query hashes to all local /static/ src & href attributes."""

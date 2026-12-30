@@ -15,8 +15,10 @@
   <script defer src="/static/js/shared/ds-motion.js"></script>
   <script defer src="/static/js/components/real_timeline.js"></script>
   <script defer src="/static/js/components/real_quality.js"></script>
+  <script defer src="/static/js/components/gun_cycles.js"></script>
   <script defer src="/static/js/pages/real-data.js"></script>
   <link rel="stylesheet" href="/static/css/real-quality.css" />
+  <link rel="stylesheet" href="/static/css/gun-cycles.css" />
   <link rel="stylesheet" href="/static/css/ds-system.css" />
   <link rel="stylesheet" href="/static/css/depuy-synthes.css" />
 <script defer src="/static/js/components/site_records.js"></script>
@@ -36,6 +38,7 @@
     <nav class="studio-nav" aria-label="数据视图" data-studio-nav data-studio-defer data-studio-stage=".data-workspace, .site-data-panel">
       <button class="studio-tab is-active" data-real-tab="trends" aria-current="page" data-zh="参数对照" data-en="Signals">参数对照</button>
       <button class="studio-tab" data-real-tab="anomalies" aria-current="false" data-zh="异常记录" data-en="Events">异常记录</button>
+      <button class="studio-tab" data-real-tab="cycles" aria-current="false" data-zh="喷枪周期" data-en="Gun cycles">喷枪周期</button>
     </nav>
     <div class="studio-actions">
       <section id="dataQuality" class="data-quality" aria-label="数据质量" hidden></section>
@@ -47,6 +50,7 @@
   </header>
   <section class="data-workspace studio-content">
     <section id="indexStatus" class="index-state" role="status"><h2 id="indexTitle">正在读取数据</h2><p id="indexMessage"></p><button id="retryIndex" hidden data-zh="重试" data-en="Retry">重试</button></section>
+    <section class="cycles-view" id="cyclesView" hidden></section>
     <div class="data-content" id="realReady" hidden>
       <section class="timeline-panel" aria-label="采集时间轴">
         <header class="timeline-heading">

@@ -7,9 +7,10 @@ import numpy as np
 import pandas as pd
 from functools import lru_cache
 from fastapi import HTTPException
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from domain.contract import ROOT, FIELDS, NUMERIC, STATES, REG_TARGETS
 from domain.features import feature_rows
+from domain.portal_assets import PortalAssets
 
 
 def records(f):
@@ -17,6 +18,7 @@ def records(f):
 
 
 def register_portal(app, out, gun_frame, model, manifest, read, snapshot):
+    assets = PortalAssets(ROOT, watch_mtime=True)
     paths = {
         "/portal/": "portal.html",
         "/workbench/": "training.html",
@@ -27,7 +29,8 @@ def register_portal(app, out, gun_frame, model, manifest, read, snapshot):
 
     def make_page(filename):
         def serve():
-            return FileResponse(ROOT / "static" / filename)
+            doc = (ROOT / "static" / filename).read_text(encoding="utf-8")
+            return HTMLResponse(assets.stamp_urls(doc), headers={"Cache-Control": "no-store"})
 
         return serve
 
