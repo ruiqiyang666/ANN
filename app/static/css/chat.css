@@ -1167,7 +1167,10 @@ html[data-page="chat"] body { background: var(--ds-surface); color: var(--ds-on-
 .composer-footer { gap: 10px; margin-top: 10px; }
 .model-chip { height: 36px; padding: 0 6px 0 12px; color: var(--ds-on-surface-variant); background: var(--ds-surface-container-high); border-radius: var(--ds-shape-full); }
 .model-chip svg { width: 16px; height: 16px; color: inherit; }
-.model-chip select { height: 34px; color: inherit; font: var(--ds-type-label-sm); }
+.model-chip select { height: 34px; color: var(--ds-on-surface); font: var(--ds-type-label-sm); color-scheme: dark; }
+.model-chip select option { background-color: #1f1b2b; color: #f2eefb; }
+:root[data-theme="light"] .model-chip select { color-scheme: light; }
+:root[data-theme="light"] .model-chip select option { background-color: #ffffff; color: #1d1b26; }
 .composer-hint { color: var(--ds-on-surface-muted); font-size: 12px; }
 #sendMessage, #stopMessage { position: relative; width: 44px; height: 44px; border-radius: 50%; transition: background-color var(--ds-dur-2) var(--ds-ease), transform var(--ds-dur-1) var(--ds-ease), box-shadow var(--ds-dur-2) var(--ds-ease); }
 #sendMessage { color: var(--ds-on-primary); background: var(--ds-primary); }

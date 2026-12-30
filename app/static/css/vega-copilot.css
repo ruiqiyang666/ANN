@@ -472,10 +472,18 @@
   border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #d5d0e6) 85%, transparent);
   background: transparent;
   color: inherit;
+  color-scheme: light;
 }
-:root[data-theme="dark"] .vega-model-select option {
-  background: #1b1724;
-  color: #f3eff7;
+.vega-model-select option {
+  background: #ffffff;
+  color: #1d1b26;
+}
+:root:not([data-theme="light"]) .vega-model-select {
+  color-scheme: dark;
+}
+:root:not([data-theme="light"]) .vega-model-select option {
+  background: #1f1b2b;
+  color: #f2eefb;
 }
 .vega-think-label {
   display: inline-flex;
