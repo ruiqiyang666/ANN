@@ -184,9 +184,9 @@ body:is([data-nav="rail"], [data-nav="bar"]) .john-dock {
 }
 .john-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
 }
 /* Override the sheet's dl margin reset without raising the grid's specificity. */
 .john-panel .john-metrics { margin-top: 12px; }

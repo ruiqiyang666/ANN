@@ -10,11 +10,10 @@
   panel.className = "john-panel ds-sheet";
   panel.setAttribute("aria-labelledby", "johnTitle");
   panel.innerHTML = `<header class="john-header"><img src="/static/img/vega.svg?v=20261127-orbit" alt=""><div><h2 id="johnTitle">Vega</h2><p id="johnRole"></p></div><button id="johnClose" class="ds-btn ds-btn--icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div id="johnAlert" class="john-alert" hidden><strong id="johnAlertText" role="status"></strong><button id="johnInspect" class="ds-btn ds-btn--text ds-btn--sm" type="button"></button></div>
     <section id="johnBrief" class="john-brief" aria-live="polite"><header><h3 id="johnBriefTitle"></h3><span id="johnBriefDate"></span></header>
-      <div id="johnNote" class="john-note" hidden><p id="johnNoteText"></p><small id="johnNoteMeta"></small></div>
       <dl id="johnMetrics" class="john-metrics"></dl><div id="johnFindings" class="john-findings"></div>
       <button id="johnSuggestions" class="john-suggestions" type="button" hidden></button><p id="johnBriefState" class="john-brief-state"></p></section>
-    <div id="johnAlert" class="john-alert" hidden><strong id="johnAlertText" role="status"></strong><button id="johnInspect" class="ds-btn ds-btn--text ds-btn--sm" type="button"></button></div>
     <section id="johnQuality" class="john-quality" hidden><h3 id="johnQualityTitle"></h3><p id="johnQualityRange"></p><strong id="johnQualityText" role="status"></strong><button id="johnQualityOpen" class="ds-btn ds-btn--tonal ds-btn--sm" type="button"></button></section>
     <div class="john-actions"><button id="johnPlan" class="ds-btn ds-btn--tonal" type="button"></button><button id="johnChat" class="ds-btn ds-btn--filled" type="button"></button></div>`;
   document.body.append(panel);
@@ -69,13 +68,12 @@
       $("johnMetrics").replaceChildren();
       $("johnFindings").replaceChildren();
       $("johnSuggestions").hidden = true;
-      $("johnNote").hidden = true;
       return;
     }
     const day = brief.latest;
     $("johnBriefDate").textContent = say(
-      `${day.date} · 数据截至 ${brief.data_end.slice(11, 16)}`,
-      `${day.date} · data ends ${brief.data_end.slice(11, 16)}`,
+      `${day.date} · 截至 ${brief.data_end.slice(11, 16)}`,
+      `${day.date} · through ${brief.data_end.slice(11, 16)}`,
     );
     const base = brief.energized_baseline_hours;
     const lower = base != null && day.energized_hours < base - 1;
@@ -90,19 +88,13 @@
         lower ? "watch" : "",
       ),
       metric(
-        say("越界样本", "Exceedances"),
+        say("工艺越界", "Exceedances"),
         fmt(day.threshold_samples, 0),
         say("秒", "s"),
-        "",
+        day.rules?.length
+          ? say(`涉及 ${day.rules.length} 项参数`, `${day.rules.length} signal(s)`)
+          : say("全天正常", "Normal all day"),
         day.threshold_samples ? "watch" : "",
-      ),
-      metric(say("采集断档", "Gaps"), fmt(day.gaps, 0), say("处", ""), "", ""),
-      metric(
-        say("无效值", "Invalid"),
-        fmt(day.invalid_values, 0),
-        "",
-        "",
-        day.invalid_values ? "watch" : "",
       ),
     );
     const rows = day.rules.slice(0, 3).map((rule) => {
@@ -146,21 +138,6 @@
       : say("查看维护日历 →", "Open calendar →");
     $("johnSuggestions").replaceChildren(head, tail);
     $("johnSuggestions").dataset.pending = String(waiting.length > 0);
-    $("johnNote").hidden = noteState === "idle" || noteState === "dropped";
-    $("johnNote").dataset.state = noteState;
-    $("johnNoteText").textContent =
-      noteState === "ready"
-        ? note.text
-        : noteState === "loading"
-          ? say("Vega 正在写解读…", "Vega is writing a note…")
-          : "";
-    $("johnNoteMeta").textContent =
-      noteState === "ready"
-        ? say(
-            `Vega 解读 · ${note.model} · 已核对 ${note.verification.checked} 处数字`,
-            `Vega's note · ${note.model} · ${note.verification.checked} figures checked`,
-          )
-        : "";
   }
   function loadBrief() {
     P2Briefing.load()
@@ -176,30 +153,13 @@
         briefError = false;
         drawBrief();
         caption();
-        if (noteState === "idle" && panel.open) loadNote();
       })
       .catch(() => {
         briefError = true;
         drawBrief();
       });
   }
-  function loadNote() {
-    noteState = "loading";
-    drawBrief();
-    fetch("/api/agent/briefing/note", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Phase2-Request": "1" },
-      body: JSON.stringify({ language: say("zh", "en") }),
-    })
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data) => {
-        note = data;
-        // A note whose numbers could not be traced is dropped, not shown.
-        noteState = data.text ? "ready" : "dropped";
-      })
-      .catch(() => (noteState = "dropped"))
-      .finally(drawBrief);
-  }
+  function loadNote() {}
   function caption() {
     const dataScope = HAportal.getView() === "data";
     $("johnRole").textContent = dataScope
