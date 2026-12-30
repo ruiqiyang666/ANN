@@ -377,6 +377,62 @@ def run(
             ]
         content, tool_calls = [], []
         completed = False
+        emitted_any = False
+        stream_buf = ""
+        in_think = False
+        emitted_think = False
+        ref_tag_re = re.compile(r"[ \t]*\[(?:E|KB)\d+(?:\s*[,，、]\s*(?:E|KB)?\d+)*\](?!\()", flags=re.I)
+
+        def _drain_stream(flush: bool = False):
+            nonlocal stream_buf, in_think, emitted_think, emitted_any
+            out_chunks = []
+            while stream_buf:
+                if in_think:
+                    end_idx = stream_buf.lower().find("</think>")
+                    if end_idx == -1:
+                        # Keep only trailing partial "</think>" prefix
+                        stream_buf = stream_buf[-8:] if len(stream_buf) > 8 else stream_buf
+                        break
+                    stream_buf = stream_buf[end_idx + 8 :]
+                    in_think = False
+                    continue
+                low = stream_buf.lower()
+                t_idx = low.find("<think>")
+                if t_idx != -1:
+                    before = stream_buf[:t_idx]
+                    stream_buf = stream_buf[t_idx + 7 :]
+                    in_think = True
+                    if not emitted_think:
+                        emitted_think = True
+                        out_chunks.append(dict(type="thinking"))
+                    if before:
+                        cleaned = ref_tag_re.sub("", before)
+                        if cleaned:
+                            emitted_any = True
+                            out_chunks.append(dict(type="token", text=cleaned))
+                    continue
+                if not flush:
+                    # Hold trailing partial "<think" or "[E..." tag across chunk boundaries
+                    hold = len(stream_buf)
+                    lt = stream_buf.rfind("<")
+                    if lt != -1 and len(stream_buf) - lt < 8 and "<think>".startswith(low[lt:]):
+                        hold = min(hold, lt)
+                    lb = stream_buf.rfind("[")
+                    if lb != -1 and "]" not in stream_buf[lb:] and len(stream_buf) - lb < 20:
+                        hold = min(hold, lb)
+                    if hold == 0:
+                        break
+                    piece = stream_buf[:hold]
+                    stream_buf = stream_buf[hold:]
+                else:
+                    piece = stream_buf
+                    stream_buf = ""
+                cleaned = ref_tag_re.sub("", piece)
+                if cleaned:
+                    emitted_any = True
+                    out_chunks.append(dict(type="token", text=cleaned))
+            return out_chunks
+
         try:
             with _chat_open(payload, job) as response:
                 for raw in response:
@@ -388,12 +444,21 @@ def run(
                     if chunk.get("error"):
                         raise OSError("upstream stream error")
                     message = chunk.get("message") or {}
+                    if message.get("thinking") and not emitted_think:
+                        emitted_think = True
+                        yield dict(type="thinking")
                     if message.get("content"):
                         if first_token is None:
                             first_token = time.time() - started
-                        content.append(message["content"])
-                    tool_calls.extend((message.get("tool_calls") or [])[:MAX_CALLS])
-                    tool_calls = tool_calls[:MAX_CALLS]
+                        piece = message["content"]
+                        content.append(piece)
+                        if not tool_calls:
+                            stream_buf += piece
+                            for ev in _drain_stream(flush=False):
+                                yield ev
+                    if message.get("tool_calls"):
+                        tool_calls.extend((message.get("tool_calls") or [])[:MAX_CALLS])
+                        tool_calls = tool_calls[:MAX_CALLS]
                     if chunk.get("done"):
                         completed = True
                         generated += chunk.get("eval_count", 0)
@@ -404,6 +469,9 @@ def run(
         except (OSError, ValueError, http.client.HTTPException, urllib.error.URLError):
             if job:
                 job.check()
+            if emitted_any:
+                yield dict(type="retract")
+                emitted_any = False
             if not content and not resampled and not final:
                 # Ollama 0.40 answers a malformed qwen3.5 tool call with HTTP 500 ("expected
                 # element type <function>"); a low temperature repeats it, so the round is
@@ -429,6 +497,8 @@ def run(
         resample = False
         answer = re.sub(r"<think>[\s\S]*?(?:</think>|$)", "", "".join(content), flags=re.I)
         if final and tool_calls and not answer.strip():
+            if emitted_any:
+                yield dict(type="retract")
             yield dict(type="error", message="查询步骤过多，已停止。请把问题拆小后重试。")
             return
         if not tool_calls or final:
@@ -438,6 +508,8 @@ def run(
             causal = verification["causal"]
             # Silently recover in the backend if the model forgot to call tools or fabricated a number.
             if (unverified or causal) and not revised and not final:
+                if emitted_any:
+                    yield dict(type="revise")
                 revised = True
                 rule = CAUSAL_RULE if causal else ""
                 gap = _gap(question, answer, unverified, evidence) if unverified else []
@@ -470,35 +542,40 @@ def run(
                     ]
                 continue
             if unverified and not evidence.results:
+                if emitted_any:
+                    yield dict(type="retract")
                 yield dict(type="error", message="本轮未取得可核对的数据，请明确参数和时段后重试。")
                 return
-            clean_answer = re.sub(r"[ \t]*\[(?:E|KB)\d+(?:\s*[,，、]\s*(?:E|KB)?\d+)*\](?!\()", "", answer, flags=re.I).strip()
+            # Flush remaining tail buffer from live stream
+            for ev in _drain_stream(flush=True):
+                yield ev
+            clean_answer = ref_tag_re.sub("", answer).strip()
+            if not emitted_any and clean_answer:
+                yield dict(type="token", text=clean_answer)
             if (
                 evidence.results
                 and WHY.search(question)
                 and not re.search(r"原因|\bcause", clean_answer, re.I)
                 and not HEDGE.search(clean_answer)
             ):
-                clean_answer += "\n\n" + CAUSE_LIMIT[question.isascii()]
-            # Emit the single verified final answer smoothly in small chunks — zero retract/flash!
-            step_size = 18
-            for pos in range(0, len(clean_answer), step_size):
-                yield dict(type="token", text=clean_answer[pos : pos + step_size])
+                yield dict(type="token", text="\n\n" + CAUSE_LIMIT[question.isascii()])
             yield dict(
                 type="done",
                 model=model,
                 tool_calls=calls,
                 revised=revised,
                 seconds=round(time.time() - started, 1),
-                first_token_seconds=None if first_token is None else round(first_token, 1),
+                first_token_seconds=None if first_token is None else round(first_token, 2),
                 tokens=generated,
                 tokens_per_second=round(generated / generation_seconds, 1)
-                if generation_seconds
+                if generation_seconds > 0 and generated > 0
                 else None,
                 verification=verification,
             )
             return
-        # Pre-tool narration was never sent to the client, so simply proceed to execute tools silently.
+        # Pre-tool narration was never meant as the final answer; retract if streamed.
+        if emitted_any:
+            yield dict(type="retract")
         messages.append({"role": "assistant", "content": answer, "tool_calls": tool_calls})
         pending_exec = []
         dup_names = []

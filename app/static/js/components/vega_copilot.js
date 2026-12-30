@@ -264,7 +264,35 @@
             });
           };
           actions.append(copyBtn);
+          if (m.stats) {
+            const parts = [];
+            if (Number.isFinite(m.stats.tokens_per_second) && m.stats.tokens_per_second > 0) {
+              parts.push(`${m.stats.tokens_per_second.toFixed(1)} tok/s`);
+            }
+            if (Number.isFinite(m.stats.tokens) && m.stats.tokens > 0) {
+              parts.push(`${m.stats.tokens} tok`);
+            }
+            if (Number.isFinite(m.stats.seconds) && m.stats.seconds > 0) {
+              parts.push(`${m.stats.seconds.toFixed(1)}s`);
+            }
+            if (parts.length) {
+              const spd = document.createElement("span");
+              spd.className = "vega-token-speed";
+              spd.textContent = parts.join(" · ");
+              actions.append(spd);
+            }
+          }
           col.appendChild(actions);
+        } else if (m.streaming && m.text && m.firstTokenAt) {
+          const live = document.createElement("div");
+          live.className = "vega-msg-actions";
+          const elapsed = Math.max(0.15, (performance.now() - m.firstTokenAt) / 1000);
+          const est = (m.tokenEvents || 0) / elapsed;
+          const spd = document.createElement("span");
+          spd.className = "vega-token-speed";
+          spd.textContent = est > 0.5 ? `~${est.toFixed(1)} tok/s` : say("流式输出中…", "Streaming…");
+          live.append(spd);
+          col.appendChild(live);
         }
         wrap.append(avatar, col);
         return wrap;
@@ -345,10 +373,16 @@
             // Keep thinking internal; do not display raw reasoning trace in the drawer.
           } else if (ev.type === "retract" || ev.type === "revise") {
             assistantMsg.text = "";
+            assistantMsg.tokenEvents = 0;
+            assistantMsg.firstTokenAt = null;
             assistantMsg.revising = ev.type === "revise";
           } else if (ev.type === "token") {
             assistantMsg.revising = false;
+            if (!assistantMsg.firstTokenAt) assistantMsg.firstTokenAt = performance.now();
+            assistantMsg.tokenEvents = (assistantMsg.tokenEvents || 0) + 1;
             assistantMsg.text += ev.text || "";
+          } else if (ev.type === "done") {
+            assistantMsg.stats = ev;
           } else if (ev.type === "error") {
             assistantMsg.text = ev.message || say("已中断。", "Interrupted.");
           }

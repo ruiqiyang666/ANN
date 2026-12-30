@@ -403,9 +403,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11px;
   color: var(--ds-on-surface-muted, #6b657d);
+}
+.vega-token-speed {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
 }
 .vega-mini-btn {
   border: 1px solid color-mix(in srgb, var(--ds-outline-variant, #d5d0e6) 80%, transparent);

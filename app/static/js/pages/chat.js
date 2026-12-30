@@ -410,14 +410,16 @@
     if (!pending) return;
     const now = performance.now();
     pending.text += text;
+    pending.tokenEvents = (pending.tokenEvents || 0) + 1;
+    if (pending.firstTokenAt == null) pending.firstTokenAt = now;
     pending.lastTokenAt = now;
-    pending.releaseAt ??= now + 180;
+    pending.releaseAt ??= now;
     if (pending.arrivalAt == null) {
       pending.arrivalAt = now;
       pending.arrivalChars = pending.text.length;
-    } else if (now - pending.arrivalAt >= 180) {
+    } else if (now - pending.arrivalAt >= 120) {
       const rate = (pending.text.length - pending.arrivalChars) * 1000 / (now - pending.arrivalAt);
-      pending.arrivalRate = (pending.arrivalRate ?? 45) * 0.6 + Math.min(260, Math.max(12, rate)) * 0.4;
+      pending.arrivalRate = (pending.arrivalRate ?? 120) * 0.5 + Math.min(1200, Math.max(24, rate)) * 0.5;
       pending.arrivalAt = now;
       pending.arrivalChars = pending.text.length;
     }
@@ -426,7 +428,7 @@
   function resetReveal() {
     Object.assign(pending, { text: "", shown: 0, renderedShown: -1, releaseAt: null,
       arrivalAt: null, arrivalChars: 0, arrivalRate: undefined, displayRate: undefined,
-      lastTokenAt: undefined, metaDirty: true });
+      lastTokenAt: undefined, tokenEvents: 0, firstTokenAt: null, metaDirty: true });
   }
   function paint() {
     if (flowing || !pending) return;
@@ -447,14 +449,14 @@
         // Keep a small reserve instead of draining each token faster than the
         // model produces it. The rate follows arrivals; a genuine upstream pause
         // releases the reserve, and completion drains the remaining text.
-        const rate = pending.arrivalRate ?? 45;
-        const reserve = !pending.complete && now - pending.lastTokenAt < 350
-          ? Math.min(48, Math.max(4, rate * 0.28)) : 0;
+        const rate = pending.arrivalRate ?? 120;
+        const reserve = !pending.complete && now - pending.lastTokenAt < 250
+          ? Math.min(12, Math.max(2, rate * 0.05)) : 0;
         const available = waiting;
-        const target = pending.complete ? Math.min(320, Math.max(60, waiting / 0.7))
-          : Math.min(260, Math.max(10, rate * 0.94 + (waiting - reserve) * 0.8));
-        pending.displayRate ??= 45;
-        pending.displayRate += (target - pending.displayRate) * Math.min(1, seconds * 5);
+        const target = pending.complete ? Math.min(1800, Math.max(180, waiting / 0.18))
+          : Math.min(1200, Math.max(24, rate * 1.05 + (waiting - reserve) * 2.5));
+        pending.displayRate ??= 120;
+        pending.displayRate += (target - pending.displayRate) * Math.min(1, seconds * 12);
         pending.shown += Math.min(available, pending.displayRate * seconds);
       }
     }
@@ -590,23 +592,52 @@
   const geminiShimmer =
     '<div class="gemini-shimmer" aria-label="正在生成回答"><span style="width:82%"></span><span style="width:94%"></span><span style="width:58%"></span></div>';
 
+  function speedBadge(stats) {
+    if (!stats) return "";
+    const parts = [];
+    if (Number.isFinite(stats.tokens_per_second) && stats.tokens_per_second > 0) {
+      parts.push(`${stats.tokens_per_second.toFixed(1)} tok/s`);
+    }
+    if (Number.isFinite(stats.tokens) && stats.tokens > 0) {
+      parts.push(`${stats.tokens} tokens`);
+    }
+    if (Number.isFinite(stats.seconds) && stats.seconds > 0) {
+      parts.push(`${stats.seconds.toFixed(1)}s`);
+    }
+    return parts.length ? `<span class="token-speed">${e(parts.join(" · "))}</span>` : "";
+  }
+
   function updatePending() {
     if (!pending) return;
     const body = document.querySelector(".chat-message.is-pending .message-body");
     if (!body) return;
     let reply = body.querySelector(".markdown");
     const shimmer = body.querySelector(".gemini-shimmer");
+    let liveMeta = body.querySelector(".token-speed-live");
     const text = pending.text ? shownText() : "";
     if (text) {
       shimmer?.remove();
       if (!reply) {
         reply = document.createElement("div");
         reply.className = "markdown is-streaming";
-        body.append(reply);
+        body.prepend(reply);
       }
       streamInto(reply, text);
+      if (pending.firstTokenAt != null) {
+        const elapsed = Math.max(0.15, (performance.now() - pending.firstTokenAt) / 1000);
+        const estTps = (pending.tokenEvents || 0) / elapsed;
+        if (!liveMeta) {
+          liveMeta = document.createElement("div");
+          liveMeta.className = "token-speed token-speed-live";
+          body.append(liveMeta);
+        }
+        liveMeta.textContent = estTps > 0.5
+          ? say(`实时流式输出 · 约 ${estTps.toFixed(1)} tok/s`, `Streaming · ~${estTps.toFixed(1)} tok/s`)
+          : say("实时流式输出中…", "Streaming…");
+      }
     } else {
       reply?.remove();
+      liveMeta?.remove();
       if (!shimmer) body.insertAdjacentHTML("beforeend", geminiShimmer);
     }
   }
@@ -642,7 +673,7 @@
           const visualsHtml =
             window.P2VegaVisuals && m.visuals?.length ? window.P2VegaVisuals.renderHtml(m.visuals) : "";
           const hasVisualLink = Array.isArray(m.visuals) && m.visuals.some((v) => v?.link);
-          return `<article class="chat-message assistant" data-msg-index="${index}">${johnAvatar}<div class="message-body"><div class="markdown">${answer(m.content)}</div>${visualsHtml}${hasVisualLink ? "" : links(m.links, index)}<footer class="message-footer"><div class="message-actions"><button type="button" class="gemini-act-btn" data-copy="${index}" title="${e(say("复制", "Copy"))}">${copyIcon}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div></footer></div></article>`;
+          return `<article class="chat-message assistant" data-msg-index="${index}">${johnAvatar}<div class="message-body"><div class="markdown">${answer(m.content)}</div>${visualsHtml}${hasVisualLink ? "" : links(m.links, index)}<footer class="message-footer"><div class="message-actions"><button type="button" class="gemini-act-btn" data-copy="${index}" title="${e(say("复制", "Copy"))}">${copyIcon}</button>${regenerate}${m.stopped ? `<small>${e(say("已停止", "Stopped"))}</small>` : ""}</div>${speedBadge(m.stats)}</footer></div></article>`;
         })
         .join("") + (pending?.retryIndex == null ? waiting : "");
     if (window.P2VegaVisuals) {
